@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  type DocumentReference,
   getDoc,
   getDocs,
   limit,
@@ -12,22 +13,34 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
-import type { DiagnosticoCalculado } from '../engine/archetypeEngine';
-import { normalizarCorreo } from '../engine/archetypeEngine';
+import {
+  calcularConsistenciaValidacion,
+  type DiagnosticoCalculado,
+  normalizarCorreo,
+} from '../engine/archetypeEngine';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import {
   BLUEPRINT_LIMITS,
   CANAL_CAPTACION_REFERIDO,
   CitaPublica,
   Cliente,
+  PERFIL_ESTUDIO_INICIAL,
+  PerfilEstudio,
   Sesion,
+  STUDIO_OWNER_EMAIL,
 } from '../types/dinky';
 import {
   analizarPresupuestoCliente,
   formatearLineaAnalisisPresupuesto,
 } from '../utils/presupuestoAnalisis';
+import {
+  actualizarVerbalizacionEnNotas,
+  calcularSintesisPublica,
+  VERBALIZACION_VACIA,
+} from '../utils/verbalizacion';
 
 const CLIENTES_COL = 'clientes';
 const SESIONES_COL = 'sesiones';
@@ -224,6 +237,11 @@ async function calcularEnBackend(input: {
   Bloque_III: string;
   Bloque_IV: string;
   Matiz_III?: string;
+  Nombre_V?: string;
+  Consistencia_peso?: string;
+  Consistencia_ritmo?: string;
+  Consistencia_vacio?: string;
+  Consistencia_puntaje?: number | null;
 }): Promise<DiagnosticoCalculado> {
   const user = auth.currentUser;
   if (!user) {
@@ -305,6 +323,13 @@ function construirSesionConDiagnostico(
   >,
   diag: DiagnosticoCalculado,
 ): Sesion {
+  const consistenciaCalc = calcularConsistenciaValidacion({
+    Consistencia_peso: s.Consistencia_peso,
+    Consistencia_ritmo: s.Consistencia_ritmo,
+    Consistencia_vacio: s.Consistencia_vacio,
+    Consistencia_puntaje: s.Consistencia_puntaje,
+  });
+
   return {
     ID_sesion: recortar(s.ID_sesion, BLUEPRINT_LIMITS.sesion.ID_sesion),
     Cliente_ID: recortar(s.Cliente_ID, BLUEPRINT_LIMITS.sesion.Cliente_ID),
@@ -355,6 +380,19 @@ function construirSesionConDiagnostico(
     ),
     Frase_autor: recortar(diag.Frase_autor, BLUEPRINT_LIMITS.sesion.Frase_autor),
     Matiz_III: recortar(s.Matiz_III, BLUEPRINT_LIMITS.sesion.Matiz_III),
+    Consistencia_peso: recortar(
+      s.Consistencia_peso,
+      BLUEPRINT_LIMITS.sesion.Consistencia_peso,
+    ),
+    Consistencia_ritmo: recortar(
+      s.Consistencia_ritmo,
+      BLUEPRINT_LIMITS.sesion.Consistencia_ritmo,
+    ),
+    Consistencia_vacio: recortar(
+      s.Consistencia_vacio,
+      BLUEPRINT_LIMITS.sesion.Consistencia_vacio,
+    ),
+    Consistencia_puntaje: consistenciaCalc.puntaje,
     ...(s.Codigo_cita && esCodigoCitaValido(s.Codigo_cita)
       ? { Codigo_cita: normalizarCodigoCita(s.Codigo_cita) }
       : {}),
@@ -503,6 +541,192 @@ export async function obtenerDatosParaEstadisticas(): Promise<{
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, `${CLIENTES_COL},${SESIONES_COL}`);
+  }
+}
+
+function assertStudioOwnerAuth(): void {
+  const user = auth.currentUser;
+  const email = (user?.email ?? '').trim().toLowerCase();
+  if (
+    !user ||
+    !user.emailVerified ||
+    email !== STUDIO_OWNER_EMAIL.toLowerCase()
+  ) {
+    throw new Error('Acceso restringido al tatuador autenticado.');
+  }
+}
+
+async function commitBatchDeletes(refs: DocumentReference[]): Promise<void> {
+  const unicas = new Map<string, DocumentReference>();
+  for (const ref of refs) {
+    unicas.set(ref.path, ref);
+  }
+  const lista = Array.from(unicas.values());
+  for (let i = 0; i < lista.length; i += 400) {
+    const lote = lista.slice(i, i + 400);
+    const batch = writeBatch(db);
+    for (const ref of lote) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+  }
+}
+
+async function recolectarRefsRelacionadasSesiones(
+  sesiones: Sesion[],
+): Promise<DocumentReference[]> {
+  const refs: DocumentReference[] = [];
+  const sesionIds = sesiones
+    .map((s) => s.ID_sesion)
+    .filter((id) => Boolean(id && BLUEPRINT_LIMITS.ID_PATTERN.test(id)));
+
+  for (const s of sesiones) {
+    if (!s.ID_sesion || !BLUEPRINT_LIMITS.ID_PATTERN.test(s.ID_sesion)) continue;
+    refs.push(doc(db, SESIONES_COL, s.ID_sesion));
+    refs.push(doc(db, SESION_CODIGOS_COL, s.ID_sesion));
+    if (s.Codigo_cita && esCodigoCitaValido(s.Codigo_cita)) {
+      refs.push(
+        doc(
+          db,
+          CITAS_PUBLICAS_COL,
+          construirCitaLookupKey(s.ID_sesion, s.Codigo_cita),
+        ),
+      );
+    }
+  }
+
+  for (let i = 0; i < sesionIds.length; i += 30) {
+    const chunk = sesionIds.slice(i, i + 30);
+    const citasSnap = await getDocs(
+      query(collection(db, CITAS_PUBLICAS_COL), where('Sesion_ID', 'in', chunk)),
+    ).catch(() => null);
+    if (citasSnap) {
+      for (const d of citasSnap.docs) {
+        refs.push(d.ref);
+      }
+    }
+  }
+
+  return refs;
+}
+
+export async function eliminarClienteYSesiones(cliente: Cliente): Promise<{
+  sesionesEliminadas: number;
+  sesionIds: string[];
+}> {
+  assertStudioOwnerAuth();
+
+  if (!cliente.ID_cliente || !BLUEPRINT_LIMITS.ID_PATTERN.test(cliente.ID_cliente)) {
+    throw new Error('ID de cliente inválido.');
+  }
+
+  const correoNorm = normalizarCorreo(cliente.Correo || '');
+  const path = `${CLIENTES_COL}/${cliente.ID_cliente}`;
+
+  try {
+    const [porIdSnap, porCorreoSnap] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, SESIONES_COL),
+          where('Cliente_ID', '==', cliente.ID_cliente),
+        ),
+      ),
+      correoNorm
+        ? getDocs(
+            query(
+              collection(db, SESIONES_COL),
+              where('Correo_cliente', '==', correoNorm),
+            ),
+          )
+        : Promise.resolve(null),
+    ]);
+
+    const mapaSesiones = new Map<string, Sesion>();
+    for (const d of porIdSnap.docs) {
+      const ses = d.data() as Sesion;
+      mapaSesiones.set(ses.ID_sesion || d.id, {
+        ...ses,
+        ID_sesion: ses.ID_sesion || d.id,
+      });
+    }
+    if (porCorreoSnap) {
+      for (const d of porCorreoSnap.docs) {
+        const ses = d.data() as Sesion;
+        mapaSesiones.set(ses.ID_sesion || d.id, {
+          ...ses,
+          ID_sesion: ses.ID_sesion || d.id,
+        });
+      }
+    }
+
+    const sesionesCliente = Array.from(mapaSesiones.values());
+    const refs = await recolectarRefsRelacionadasSesiones(sesionesCliente);
+    refs.push(doc(db, CLIENTES_COL, cliente.ID_cliente));
+
+    if (correoNorm) {
+      const correoRef = doc(db, CORREOS_COL, correoNorm);
+      const correoSnap = await getDoc(correoRef).catch(() => null);
+      if (correoSnap?.exists()) {
+        const ownerId = (correoSnap.data() as { clienteId?: string }).clienteId;
+        if (!ownerId || ownerId === cliente.ID_cliente) {
+          refs.push(correoRef);
+        }
+      }
+    }
+
+    await commitBatchDeletes(refs);
+    return {
+      sesionesEliminadas: sesionesCliente.length,
+      sesionIds: sesionesCliente.map((s) => s.ID_sesion),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function eliminarSesion(
+  sesion: Sesion,
+  codigoCitaAlternativo?: string,
+): Promise<void> {
+  assertStudioOwnerAuth();
+
+  const sesionId = (sesion.ID_sesion ?? '').trim();
+  if (!sesionId || !BLUEPRINT_LIMITS.ID_PATTERN.test(sesionId)) {
+    throw new Error('ID de sesión inválido.');
+  }
+
+  const path = `${SESIONES_COL}/${sesionId}`;
+  try {
+    const refs = await recolectarRefsRelacionadasSesiones([sesion]);
+
+    const codigoAlt = codigoCitaAlternativo
+      ? normalizarCodigoCita(codigoCitaAlternativo)
+      : '';
+    if (codigoAlt && esCodigoCitaValido(codigoAlt)) {
+      refs.push(
+        doc(db, CITAS_PUBLICAS_COL, construirCitaLookupKey(sesionId, codigoAlt)),
+      );
+    }
+
+    const codigoSnap = await getDoc(doc(db, SESION_CODIGOS_COL, sesionId)).catch(
+      () => null,
+    );
+    if (codigoSnap?.exists()) {
+      const codigoDoc = (codigoSnap.data() as { Codigo_cita?: string }).Codigo_cita;
+      if (codigoDoc && esCodigoCitaValido(codigoDoc)) {
+        refs.push(
+          doc(
+            db,
+            CITAS_PUBLICAS_COL,
+            construirCitaLookupKey(sesionId, normalizarCodigoCita(codigoDoc)),
+          ),
+        );
+      }
+    }
+
+    await commitBatchDeletes(refs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -746,6 +970,11 @@ export async function crearSesion(
     Bloque_III: datos.Bloque_III,
     Bloque_IV: datos.Bloque_IV,
     Matiz_III: datos.Matiz_III,
+    Nombre_V: datos.Nombre_V,
+    Consistencia_peso: datos.Consistencia_peso,
+    Consistencia_ritmo: datos.Consistencia_ritmo,
+    Consistencia_vacio: datos.Consistencia_vacio,
+    Consistencia_puntaje: datos.Consistencia_puntaje,
   });
 
   let id =
@@ -811,6 +1040,11 @@ export async function actualizarSesion(
     Bloque_III: sesion.Bloque_III,
     Bloque_IV: sesion.Bloque_IV,
     Matiz_III: sesion.Matiz_III,
+    Nombre_V: sesion.Nombre_V,
+    Consistencia_peso: sesion.Consistencia_peso,
+    Consistencia_ritmo: sesion.Consistencia_ritmo,
+    Consistencia_vacio: sesion.Consistencia_vacio,
+    Consistencia_puntaje: sesion.Consistencia_puntaje,
   });
 
   const path = `${SESIONES_COL}/${sesion.ID_sesion}`;
@@ -867,6 +1101,10 @@ export async function actualizarSesion(
       Presupuesto_estimado: limpia.Presupuesto_estimado,
       Frase_autor: limpia.Frase_autor,
       Matiz_III: limpia.Matiz_III,
+      Consistencia_peso: limpia.Consistencia_peso ?? '',
+      Consistencia_ritmo: limpia.Consistencia_ritmo ?? '',
+      Consistencia_vacio: limpia.Consistencia_vacio ?? '',
+      Consistencia_puntaje: limpia.Consistencia_puntaje ?? null,
       Codigo_cita: codigoFinal,
     });
     batch.set(doc(db, SESION_CODIGOS_COL, limpia.ID_sesion), {
@@ -967,6 +1205,10 @@ export interface FormularioPublicoData {
   matizIII?: string;
   rangoPresupuesto?: string;
   diagnostico?: DiagnosticoCalculado;
+  intento1?: string;
+  intento2?: string;
+  categoriaVerbalizacion?: string;
+  sintesisFigura?: string;
 }
 
 const RATE_LIMIT_ERROR_MSG =
@@ -1179,6 +1421,26 @@ export async function enviarFormularioPublico(
   const bloqueIVVal = tieneBloquesPreseleccionados ? (form.bloqueIV ?? '') : '';
   const matizIIIVal = tieneBloquesPreseleccionados ? (form.matizIII ?? '') : '';
 
+  const verbalizacionPublica = tieneBloquesPreseleccionados
+    ? {
+        ...VERBALIZACION_VACIA,
+        Intento_1: (form.intento1 ?? '').trim(),
+        Intento_2: (form.intento2 ?? '').trim(),
+        Categoria: (form.categoriaVerbalizacion ?? '').trim(),
+        Sintesis_figura:
+          (form.sintesisFigura ?? '').trim() ||
+          calcularSintesisPublica({
+            intento1: form.intento1 ?? '',
+            intento2: form.intento2 ?? '',
+          }),
+      }
+    : VERBALIZACION_VACIA;
+
+  const notasSesionBaseConVerbalizacion = actualizarVerbalizacionEnNotas(
+    notasSesionBase,
+    verbalizacionPublica,
+  );
+
   if (clienteExistenteId) {
     let { sesionId } = await reservarSecuencia({
       cliente: false,
@@ -1200,9 +1462,10 @@ export async function enviarFormularioPublico(
     ]
       .filter(Boolean)
       .join('\n');
-    const notasSesionRecurrente = [constanciaDatosRecurrente, notasSesionBase]
-      .filter(Boolean)
-      .join('\n');
+    const notasSesionRecurrente = actualizarVerbalizacionEnNotas(
+      [constanciaDatosRecurrente, notasSesionBase].filter(Boolean).join('\n'),
+      verbalizacionPublica,
+    );
 
     const codigoCita = generarCodigoCita();
     const sesionPendiente: Sesion = construirSesionConDiagnostico(
@@ -1317,7 +1580,7 @@ export async function enviarFormularioPublico(
       Origen_V: '',
       Transformación_V: '',
       Nombre_V: '',
-      Notas_sesión: notasSesionBase,
+      Notas_sesión: notasSesionBaseConVerbalizacion,
       Estilo: '',
       Tamaño: '',
       Zona: form.zonaCuerpo.trim(),
@@ -1513,3 +1776,380 @@ export async function reagendarCitaPublica(
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
+
+export async function guardarArquetipoPendienteSinCita(input: {
+  correo: string;
+  nombre?: string;
+  bloqueI: string;
+  bloqueII: string;
+  bloqueIII: string;
+  bloqueIV: string;
+  rangoPresupuesto?: string;
+  diagnostico: DiagnosticoCalculado;
+  intento1?: string;
+  intento2?: string;
+  categoriaVerbalizacion?: string;
+  sintesisFigura?: string;
+}): Promise<{
+  correo: string;
+  sesionId: string;
+  codigoCita: string;
+  clienteExistente: boolean;
+}> {
+  const ahoraMs = Date.now();
+  const verificacionesRecientes = leerTimestampsVentana(
+    RATE_LIMIT_VERIFICACIONES_KEY,
+    VENTANA_VERIFICACION_MS,
+  );
+  const enviosRecientes = leerTimestampsVentana(
+    RATE_LIMIT_ENVIOS_KEY,
+    VENTANA_ENVIO_MS,
+  );
+
+  if (
+    verificacionesRecientes.length >= MAX_VERIFICACIONES_POR_MINUTO ||
+    enviosRecientes.length >= MAX_ENVIOS_POR_HORA
+  ) {
+    throw new Error(RATE_LIMIT_ERROR_MSG);
+  }
+
+  guardarTimestampsVentana(RATE_LIMIT_VERIFICACIONES_KEY, [
+    ...verificacionesRecientes,
+    ahoraMs,
+  ]);
+
+  const correoNormalizado = normalizarCorreo(
+    recortar(input.correo, BLUEPRINT_LIMITS.cliente.Correo),
+  );
+  if (
+    !correoNormalizado ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoNormalizado)
+  ) {
+    throw new Error('Ingresa un correo electrónico válido.');
+  }
+
+  const nombreBase =
+    (input.nombre ?? '').trim() ||
+    correoNormalizado.split('@')[0]?.slice(0, 60) ||
+    'Cliente Ritual';
+  const ahora = new Date().toISOString();
+
+  let clienteExistenteId: string | null = null;
+  try {
+    const idxSnap = await getDoc(doc(db, CORREOS_COL, correoNormalizado));
+    if (idxSnap.exists()) {
+      const data = idxSnap.data() as { clienteId?: string };
+      if (data.clienteId) {
+        clienteExistenteId = data.clienteId;
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.GET,
+      `${CORREOS_COL}/${correoNormalizado}`,
+    );
+  }
+
+  const presupuestoClienteLimpio = (input.rangoPresupuesto ?? '').trim();
+  const analisisPresupuesto = presupuestoClienteLimpio
+    ? analizarPresupuestoCliente(presupuestoClienteLimpio, input.diagnostico)
+    : null;
+  const lineaPresupuesto = analisisPresupuesto
+    ? formatearLineaAnalisisPresupuesto(analisisPresupuesto)
+    : presupuestoClienteLimpio
+      ? `Presupuesto del cliente: ${presupuestoClienteLimpio}`
+      : '';
+
+  const verbalizacion = {
+    ...VERBALIZACION_VACIA,
+    Intento_1: (input.intento1 ?? '').trim(),
+    Intento_2: (input.intento2 ?? '').trim(),
+    Categoria: (input.categoriaVerbalizacion ?? '').trim(),
+    Sintesis_figura:
+      (input.sintesisFigura ?? '').trim() ||
+      calcularSintesisPublica({
+        intento1: input.intento1 ?? '',
+        intento2: input.intento2 ?? '',
+      }),
+  };
+
+  const notasBase = [
+    'Solicitud de envío de arquetipo por correo (sesión sin fecha agendada).',
+    lineaPresupuesto,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const notasConVerbalizacion = actualizarVerbalizacionEnNotas(
+    notasBase,
+    verbalizacion,
+  );
+
+  if (clienteExistenteId) {
+    let { sesionId } = await reservarSecuencia({
+      cliente: false,
+      sesion: true,
+    });
+    for (let i = 0; i < 5; i += 1) {
+      const existingSes = await getDoc(doc(db, SESIONES_COL, sesionId!)).catch(
+        () => null,
+      );
+      if (!existingSes || !existingSes.exists()) break;
+      sesionId = (await reservarSecuencia({ cliente: false, sesion: true }))
+        .sesionId!;
+    }
+
+    const codigoCita = generarCodigoCita();
+    const sesionPendiente: Sesion = construirSesionConDiagnostico(
+      {
+        ID_sesion: sesionId!,
+        Cliente_ID: clienteExistenteId,
+        Correo_cliente: correoNormalizado,
+        Fecha_sesión: '',
+        Bloque_I: input.bloqueI,
+        Bloque_II: input.bloqueII,
+        Bloque_III: input.bloqueIII,
+        Bloque_IV: input.bloqueIV,
+        Detalle_V: '',
+        Origen_V: '',
+        Transformación_V: '',
+        Nombre_V: '',
+        Notas_sesión: notasConVerbalizacion,
+        Estilo: '',
+        Tamaño: '',
+        Zona: 'Por definir',
+        Sesiones_estimadas: '',
+        Nivel_detalle: '',
+        Cover_up: '',
+        Monto_acordado: '',
+        Estado: 'Pendiente',
+        Matiz_III: '',
+        Codigo_cita: codigoCita,
+      },
+      input.diagnostico,
+    );
+
+    const path = `${SESIONES_COL}/${sesionPendiente.ID_sesion}`;
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(db, SESIONES_COL, sesionPendiente.ID_sesion), sesionPendiente);
+      batch.set(doc(db, SESION_CODIGOS_COL, sesionPendiente.ID_sesion), {
+        Sesion_ID: sesionPendiente.ID_sesion,
+        Codigo_cita: codigoCita,
+      });
+      batch.set(
+        doc(
+          db,
+          CITAS_PUBLICAS_COL,
+          construirCitaLookupKey(sesionPendiente.ID_sesion, codigoCita),
+        ),
+        construirCitaPublicaDoc(sesionPendiente, codigoCita),
+      );
+      await batch.commit();
+      guardarTimestampsVentana(RATE_LIMIT_ENVIOS_KEY, [
+        ...leerTimestampsVentana(RATE_LIMIT_ENVIOS_KEY, VENTANA_ENVIO_MS),
+        Date.now(),
+      ]);
+      return {
+        correo: correoNormalizado,
+        sesionId: sesionPendiente.ID_sesion,
+        codigoCita,
+        clienteExistente: true,
+      };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  }
+
+  let { clienteId, sesionId } = await reservarSecuencia({
+    cliente: true,
+    sesion: true,
+  });
+  for (let i = 0; i < 5; i += 1) {
+    const existingCli = await getDoc(doc(db, CLIENTES_COL, clienteId!)).catch(
+      () => null,
+    );
+    if (!existingCli || !existingCli.exists()) break;
+    clienteId = (await reservarSecuencia({ cliente: true, sesion: false }))
+      .clienteId!;
+  }
+  for (let i = 0; i < 5; i += 1) {
+    const existingSes = await getDoc(doc(db, SESIONES_COL, sesionId!)).catch(
+      () => null,
+    );
+    if (!existingSes || !existingSes.exists()) break;
+    sesionId = (await reservarSecuencia({ cliente: false, sesion: true }))
+      .sesionId!;
+  }
+
+  const cliente = sanitizarCliente({
+    ID_cliente: clienteId!,
+    Nombre: nombreBase,
+    Correo: correoNormalizado,
+    Teléfono: '',
+    Nro_cedula: '',
+    Edad: null,
+    Género: '',
+    Canal_captacion: '',
+    Alergias: '',
+    Consentimiento: true,
+    Timestamp_consentimiento: ahora,
+    Tipo_cliente: 'Nuevo',
+    Notas: 'Registro rápido desde revelación de arquetipo (pendiente de agendar cita).',
+    Estilo_deseado: input.diagnostico.Estilo_recomendado || '',
+    Color_deseado: '',
+    Nivel_detalle_deseado: '',
+    Imagen_referencia_url: '',
+    Fecha_registro: ahora,
+  });
+
+  const codigoCita = generarCodigoCita();
+  const sesionPendiente: Sesion = construirSesionConDiagnostico(
+    {
+      ID_sesion: sesionId!,
+      Cliente_ID: cliente.ID_cliente,
+      Correo_cliente: correoNormalizado,
+      Fecha_sesión: '',
+      Bloque_I: input.bloqueI,
+      Bloque_II: input.bloqueII,
+      Bloque_III: input.bloqueIII,
+      Bloque_IV: input.bloqueIV,
+      Detalle_V: '',
+      Origen_V: '',
+      Transformación_V: '',
+      Nombre_V: '',
+      Notas_sesión: notasConVerbalizacion,
+      Estilo: '',
+      Tamaño: '',
+      Zona: 'Por definir',
+      Sesiones_estimadas: '',
+      Nivel_detalle: '',
+      Cover_up: '',
+      Monto_acordado: '',
+      Estado: 'Pendiente',
+      Matiz_III: '',
+      Codigo_cita: codigoCita,
+    },
+    input.diagnostico,
+  );
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, CORREOS_COL, correoNormalizado), {
+      clienteId: cliente.ID_cliente,
+    });
+    batch.set(doc(db, CLIENTES_COL, cliente.ID_cliente), cliente);
+    batch.set(doc(db, SESIONES_COL, sesionPendiente.ID_sesion), sesionPendiente);
+    batch.set(doc(db, SESION_CODIGOS_COL, sesionPendiente.ID_sesion), {
+      Sesion_ID: sesionPendiente.ID_sesion,
+      Codigo_cita: codigoCita,
+    });
+    batch.set(
+      doc(
+        db,
+        CITAS_PUBLICAS_COL,
+        construirCitaLookupKey(sesionPendiente.ID_sesion, codigoCita),
+      ),
+      construirCitaPublicaDoc(sesionPendiente, codigoCita),
+    );
+    await batch.commit();
+    guardarTimestampsVentana(RATE_LIMIT_ENVIOS_KEY, [
+      ...leerTimestampsVentana(RATE_LIMIT_ENVIOS_KEY, VENTANA_ENVIO_MS),
+      Date.now(),
+    ]);
+    return {
+      correo: correoNormalizado,
+      sesionId: sesionPendiente.ID_sesion,
+      codigoCita,
+      clienteExistente: false,
+    };
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.CREATE,
+      `${CLIENTES_COL}/${cliente.ID_cliente}`,
+    );
+  }
+}
+
+const PERFIL_ESTUDIO_LOCAL_KEY = 'dinky_perfil_estudio_cache_v1';
+
+function leerPerfilLocalBrowser(): PerfilEstudio | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(PERFIL_ESTUDIO_LOCAL_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PerfilEstudio>;
+    return {
+      ...PERFIL_ESTUDIO_INICIAL,
+      ...parsed,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function guardarPerfilLocalBrowser(perfil: PerfilEstudio): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(PERFIL_ESTUDIO_LOCAL_KEY, JSON.stringify(perfil));
+  } catch {
+    // Ignorar errores de almacenamiento local
+  }
+}
+
+export async function obtenerPerfilEstudio(): Promise<PerfilEstudio> {
+  try {
+    const res = await fetch('/api/perfil-estudio');
+    if (res.ok) {
+      const data = (await res.json()) as { perfil?: Partial<PerfilEstudio> };
+      if (data.perfil) {
+        const combinado: PerfilEstudio = {
+          ...PERFIL_ESTUDIO_INICIAL,
+          ...data.perfil,
+        };
+        guardarPerfilLocalBrowser(combinado);
+        return combinado;
+      }
+    }
+  } catch {
+    // Fallback a caché local si el servidor no responde
+  }
+  return leerPerfilLocalBrowser() ?? PERFIL_ESTUDIO_INICIAL;
+}
+
+export async function guardarPerfilEstudio(perfil: PerfilEstudio): Promise<{
+  perfil: PerfilEstudio;
+  persistidoFirestore: boolean;
+}> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Debes iniciar sesión como tatuador para guardar el perfil.');
+  }
+  const token = await user.getIdToken();
+  const res = await fetch('/api/perfil-estudio', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(perfil),
+  });
+
+  const body = (await res.json().catch(() => ({}))) as {
+    perfil?: PerfilEstudio;
+    persistidoFirestore?: boolean;
+    error?: string;
+  };
+
+  if (!res.ok || !body.perfil) {
+    throw new Error(body.error || 'No se pudo guardar el perfil del estudio.');
+  }
+
+  guardarPerfilLocalBrowser(body.perfil);
+  return {
+    perfil: body.perfil,
+    persistidoFirestore: Boolean(body.persistidoFirestore),
+  };
+}
+

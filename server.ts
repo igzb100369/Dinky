@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
@@ -19,12 +20,16 @@ const STUDIO_OWNER_EMAIL = 'ibrahimgomez13@gmail.com';
 const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
 const firebaseConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
   projectId: string;
+  firestoreDatabaseId?: string;
 };
 
 const adminApp = getApps().length
   ? getApp()
   : initializeApp({ projectId: firebaseConfig.projectId });
 const adminAuth = getAuth(adminApp);
+const adminDb = firebaseConfig.firestoreDatabaseId
+  ? getFirestore(adminApp, firebaseConfig.firestoreDatabaseId)
+  : getFirestore(adminApp);
 
 async function startServer() {
   const app = express();
@@ -129,6 +134,10 @@ async function startServer() {
 
       const body = (req.body ?? {}) as Record<string, unknown>;
       const str = (key: string) => (typeof body[key] === 'string' ? body[key] : '');
+      const numOrNull = (key: string): number | null =>
+        typeof body[key] === 'number' && Number.isInteger(body[key])
+          ? body[key]
+          : null;
 
       const diagnostico = calcularDiagnosticoSesion({
         Bloque_I: str('Bloque_I'),
@@ -136,6 +145,11 @@ async function startServer() {
         Bloque_III: str('Bloque_III'),
         Bloque_IV: str('Bloque_IV'),
         Matiz_III: str('Matiz_III'),
+        Nombre_V: str('Nombre_V'),
+        Consistencia_peso: str('Consistencia_peso'),
+        Consistencia_ritmo: str('Consistencia_ritmo'),
+        Consistencia_vacio: str('Consistencia_vacio'),
+        Consistencia_puntaje: numOrNull('Consistencia_puntaje'),
       });
 
       res.json({ diagnostico });
@@ -448,6 +462,341 @@ async function startServer() {
         motivo: 'INTERNAL_ERROR',
         error: 'Error procesando la notificación por correo.',
       });
+    }
+  });
+
+  // Consultas de servicios (Lienzo / Programa de referido)
+  interface ConsultaServicioRegistro {
+    id: string;
+    nombre: string;
+    correo: string;
+    interes: string;
+    creadaEn: string;
+    correoEnviado: boolean;
+  }
+
+  const CONSULTAS_TMP_PATH = '/tmp/dinky-consultas-servicios.json';
+  const leerConsultasLocal = (): ConsultaServicioRegistro[] => {
+    try {
+      if (!fs.existsSync(CONSULTAS_TMP_PATH)) return [];
+      const raw = fs.readFileSync(CONSULTAS_TMP_PATH, 'utf-8');
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as ConsultaServicioRegistro[]) : [];
+    } catch {
+      return [];
+    }
+  };
+  const guardarConsultaLocal = (registro: ConsultaServicioRegistro): void => {
+    try {
+      const actuales = leerConsultasLocal();
+      const siguientes = [registro, ...actuales].slice(0, 200);
+      fs.writeFileSync(
+        CONSULTAS_TMP_PATH,
+        JSON.stringify(siguientes, null, 2),
+        'utf-8',
+      );
+    } catch (err) {
+      console.error('No se pudo guardar consulta local en /tmp:', err);
+    }
+  };
+
+  app.post('/api/consultas-servicios', async (req, res) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const rate = verificarRateLimitPublico(clientIp);
+    if (!rate.permitido) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'Demasiadas peticiones. Espera un minuto e inténtalo de nuevo.',
+      });
+      return;
+    }
+
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      res.status(400).json({ error: 'Cuerpo de petición inválido.' });
+      return;
+    }
+
+    const body = req.body as Record<string, unknown>;
+    const limpiar = (key: string, max: number) =>
+      typeof body[key] === 'string' ? body[key].trim().slice(0, max) : '';
+
+    const nombre = limpiar('nombre', 160);
+    const correo = limpiar('correo', 180).toLowerCase();
+    const interes = limpiar('interes', 1500);
+
+    if (!nombre) {
+      res.status(400).json({ error: 'El nombre es obligatorio.' });
+      return;
+    }
+    if (!correo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      res.status(400).json({ error: 'Ingresa un correo electrónico válido.' });
+      return;
+    }
+    if (!interes) {
+      res
+        .status(400)
+        .json({ error: 'Cuéntanos qué te interesa para poder contactarte.' });
+      return;
+    }
+
+    const registro: ConsultaServicioRegistro = {
+      id: `CON-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+      nombre,
+      correo,
+      interes,
+      creadaEn: new Date().toISOString(),
+      correoEnviado: false,
+    };
+
+    const apiKey = (process.env.SENDGRID_API_KEY || '').trim();
+    const fromEmail = (process.env.SENDGRID_FROM_EMAIL || '').trim();
+    if (apiKey && fromEmail) {
+      try {
+        const sgResponse = await fetch('https://api.sendgrid.com/v3/mail/send', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            personalizations: [
+              {
+                to: [{ email: STUDIO_OWNER_EMAIL, name: 'DINKY Estudio' }],
+                subject: `Nueva consulta de servicios — ${nombre}`,
+              },
+            ],
+            from: { email: fromEmail, name: 'DINKY Estudio de Tatuajes' },
+            reply_to: { email: correo, name: nombre },
+            content: [
+              {
+                type: 'text/plain',
+                value: [
+                  'Nueva consulta desde Consulta de servicios:',
+                  '',
+                  `Nombre: ${nombre}`,
+                  `Correo: ${correo}`,
+                  '',
+                  '¿Qué te interesa?:',
+                  interes,
+                ].join('\n'),
+              },
+              {
+                type: 'text/html',
+                value: `<div style="font-family: sans-serif; color: #141413; line-height: 1.6;">
+                  <h2 style="margin-bottom: 12px;">Nueva consulta de servicios — DINKY</h2>
+                  <p><strong>Nombre:</strong> ${escapeHtml(nombre)}</p>
+                  <p><strong>Correo:</strong> ${escapeHtml(correo)}</p>
+                  <p><strong>¿Qué te interesa?:</strong></p>
+                  <p style="white-space: pre-line; background: #FAF9F6; padding: 12px; border: 1px solid #E5E3DD; border-radius: 8px;">${escapeHtml(interes)}</p>
+                </div>`,
+              },
+            ],
+          }),
+        });
+        registro.correoEnviado = sgResponse.ok;
+      } catch (err) {
+        console.error('Error enviando correo de consulta de servicios:', err);
+      }
+    }
+
+    let persistidoRemoto = false;
+    try {
+      await adminDb.collection('consultas_servicios').doc(registro.id).set(registro);
+      persistidoRemoto = true;
+    } catch {
+      // Si no hay credenciales de administrador de Firestore en el entorno, se respalda en almacenamiento local del servidor
+    }
+
+    guardarConsultaLocal(registro);
+
+    res.status(201).json({
+      ok: true,
+      id: registro.id,
+      correoEnviado: registro.correoEnviado,
+      persistidoRemoto,
+    });
+  });
+
+  app.get('/api/consultas-servicios', async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization || '';
+      const token = authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : '';
+
+      if (!token) {
+        res.status(401).json({ error: 'Token de autenticación requerido.' });
+        return;
+      }
+
+      const decoded = await adminAuth.verifyIdToken(token);
+      const email = (decoded.email || '').trim().toLowerCase();
+      if (!decoded.email_verified || email !== STUDIO_OWNER_EMAIL) {
+        res.status(403).json({ error: 'Acceso restringido al tatuador autorizado.' });
+        return;
+      }
+
+      const mapa = new Map<string, ConsultaServicioRegistro>();
+      for (const localItem of leerConsultasLocal()) {
+        mapa.set(localItem.id, localItem);
+      }
+      try {
+        const snap = await adminDb
+          .collection('consultas_servicios')
+          .orderBy('creadaEn', 'desc')
+          .limit(100)
+          .get();
+        snap.forEach((docSnap) => {
+          const item = docSnap.data() as ConsultaServicioRegistro;
+          if (item?.id) {
+            mapa.set(item.id, item);
+          }
+        });
+      } catch {
+        // Fallback silencioso a las consultas guardadas localmente en el servidor
+      }
+
+      const lista = Array.from(mapa.values()).sort((a, b) =>
+        b.creadaEn.localeCompare(a.creadaEn),
+      );
+      res.json({ consultas: lista });
+    } catch (err) {
+      console.error('Error listando consultas de servicios:', err);
+      res.status(401).json({ error: 'Sesión inválida o expirada.' });
+    }
+  });
+
+  // Perfil del estudio (F.4): colección `perfil_estudio` en Firestore con respaldo local
+  interface PerfilEstudioPayload {
+    nombreTatuador: string;
+    telefono: string;
+    correo: string;
+    instagram: string;
+    whatsapp: string;
+    direccion: string;
+    horarios: string;
+    actualizadoEn: string;
+  }
+
+  const PERFIL_ESTUDIO_DEFAULT: PerfilEstudioPayload = {
+    nombreTatuador: 'DINKY',
+    telefono: '',
+    correo: 'IbrahimGomez13@gmail.com',
+    instagram: '',
+    whatsapp: '',
+    direccion: '',
+    horarios: '',
+    actualizadoEn: '',
+  };
+
+  const PERFIL_TMP_PATH = '/tmp/dinky-perfil-estudio.json';
+
+  const sanitizarPerfilPayload = (
+    raw: Record<string, unknown>,
+  ): PerfilEstudioPayload => {
+    const leer = (key: string, max: number) =>
+      typeof raw[key] === 'string' ? raw[key].trim().slice(0, max) : '';
+    return {
+      nombreTatuador: leer('nombreTatuador', 120) || 'DINKY',
+      telefono: leer('telefono', 40),
+      correo: leer('correo', 180),
+      instagram: leer('instagram', 80),
+      whatsapp: leer('whatsapp', 40),
+      direccion: leer('direccion', 260),
+      horarios: leer('horarios', 220),
+      actualizadoEn:
+        leer('actualizadoEn', 64) || new Date().toISOString(),
+    };
+  };
+
+  const leerPerfilLocal = (): PerfilEstudioPayload | null => {
+    try {
+      if (!fs.existsSync(PERFIL_TMP_PATH)) return null;
+      const raw = JSON.parse(fs.readFileSync(PERFIL_TMP_PATH, 'utf-8')) as Record<
+        string,
+        unknown
+      >;
+      return sanitizarPerfilPayload(raw);
+    } catch {
+      return null;
+    }
+  };
+
+  const guardarPerfilLocal = (perfil: PerfilEstudioPayload): void => {
+    try {
+      fs.writeFileSync(PERFIL_TMP_PATH, JSON.stringify(perfil, null, 2), 'utf-8');
+    } catch (err) {
+      console.error('No se pudo respaldar perfil del estudio localmente:', err);
+    }
+  };
+
+  app.get('/api/perfil-estudio', async (_req, res) => {
+    let perfilRemoto: PerfilEstudioPayload | null = null;
+    try {
+      const snap = await adminDb
+        .collection('perfil_estudio')
+        .doc('principal')
+        .get();
+      if (snap.exists) {
+        const data = snap.data() as Record<string, unknown> | undefined;
+        if (data) {
+          perfilRemoto = sanitizarPerfilPayload(data);
+        }
+      }
+    } catch {
+      // Fallback silencioso al respaldo local si no hay credenciales Admin SDK de Firestore
+    }
+
+    const perfil = perfilRemoto ?? leerPerfilLocal() ?? PERFIL_ESTUDIO_DEFAULT;
+    res.json({ perfil });
+  });
+
+  app.put('/api/perfil-estudio', async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization || '';
+      const token = authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : '';
+
+      if (!token) {
+        res.status(401).json({ error: 'Token de autenticación requerido.' });
+        return;
+      }
+
+      const decoded = await adminAuth.verifyIdToken(token);
+      const email = (decoded.email || '').trim().toLowerCase();
+      if (!decoded.email_verified || email !== STUDIO_OWNER_EMAIL) {
+        res.status(403).json({ error: 'Acceso restringido al tatuador autorizado.' });
+        return;
+      }
+
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+        res.status(400).json({ error: 'Datos de perfil inválidos.' });
+        return;
+      }
+
+      const body = req.body as Record<string, unknown>;
+      const perfil = sanitizarPerfilPayload({
+        ...body,
+        actualizadoEn: new Date().toISOString(),
+      });
+
+      let persistidoFirestore = false;
+      try {
+        await adminDb
+          .collection('perfil_estudio')
+          .doc('principal')
+          .set(perfil, { merge: true });
+        persistidoFirestore = true;
+      } catch {
+        // Sin credenciales Admin SDK en este entorno; se guarda respaldo local del servidor
+      }
+
+      guardarPerfilLocal(perfil);
+      res.json({ ok: true, perfil, persistidoFirestore });
+    } catch (err) {
+      console.error('Error guardando perfil del estudio:', err);
+      res.status(401).json({ error: 'Sesión inválida o expirada.' });
     }
   });
 

@@ -3,11 +3,12 @@
 ## 1. Data Invariants
 1. Solo el administrador interno verificado del estudio (`IbrahimGomez13@gmail.com` con `email_verified == true` o documento en `/admins/{uid}`) puede leer (`get`/`list`), crear manualmente, o eliminar registros en `/clientes`, `/sesiones` y `/sesion_codigos`.
 2. Todo documento en `/clientes/{clienteId}` debe contener exactamente las 18 llaves definidas en `firebase-blueprint.json` sin campos fantasma.
-3. Todo documento en `/sesiones/{sesionId}` debe contener únicamente las llaves definidas en `firebase-blueprint.json` (28 campos base + opcionales `Matiz_III` y `Codigo_cita` de 6 caracteres `[A-Z0-9]{6}`), referenciar un `Cliente_ID` existente en `/clientes/{Cliente_ID}`, y mantener inmutables `ID_sesion` y `Cliente_ID` tras la creación.
+3. Todo documento en `/sesiones/{sesionId}` debe contener únicamente las llaves definidas en `firebase-blueprint.json` (28 campos base + opcionales `Matiz_III`, `Codigo_cita`, `Consistencia_peso`, `Consistencia_ritmo`, `Consistencia_vacio`, `Consistencia_puntaje`), referenciar un `Cliente_ID` existente en `/clientes/{Cliente_ID}`, y mantener inmutables `ID_sesion` y `Cliente_ID` tras la creación.
 4. Ningún identificador (`clienteId`, `sesionId`, `ID_cliente`, `ID_sesion`, `Cliente_ID`) puede exceder 128 caracteres ni contener caracteres fuera de `^[a-zA-Z0-9_\-]+$`.
 5. Cada campo string tiene límite de longitud explícito (`.size()`) para evitar ataques de agotamiento de almacenamiento.
 6. `/citas_publicas/{lookupKey}` (clave `{ID_sesion}_{Codigo_cita}`) nunca almacena PII sensible (sin correo, teléfono, cédula, alergias, notas clínicas, monto ni datos de tutor). `list` está bloqueado para usuarios no autenticados (`isStudioOwner()` únicamente) y `get` exige conocer exactamente tanto `ID_sesion` como el `Codigo_cita` de 6 caracteres.
 7. Las actualizaciones públicas sobre `/citas_publicas/{lookupKey}` y `/sesiones/{sesionId}` únicamente permiten modificar `Fecha_sesión` (prohibido modificar `Estado`, `Monto_acordado` u otros campos) cuando la sesión está `Pendiente` o `Confirmada`, exigen coincidencia de `Codigo_cita` y fecha nueva con al menos 48 horas de anticipación, y exigen mutación atómica emparejada con `Actualizado_cliente_at == request.time`.
+8. En el alta pública con descubrimiento, `Bloque_III` solo acepta los 4 valores vigentes, `Arquetipo` debe coincidir exactamente con el motor de cruce de Bloque II (prohibido inventar o alterar el arquetipo), `Tamaño_recomendado` con Bloque III, y `Consistencia` permanece vacía (`""`) hasta la validación del tatuador en estudio.
 
 ## 2. The "Dirty Dozen" Payloads (Expected: PERMISSION_DENIED)
 1. **Unauthenticated read on `/clientes`**: `request.auth == null`.

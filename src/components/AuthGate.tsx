@@ -164,7 +164,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             className="mt-4 w-full py-2.5 px-4 border border-[#E5E3DD] text-xs font-medium text-[#141413] hover:bg-[#FAF9F6] rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            Volver al formulario público
+            Volver al portal público
           </button>
         </div>
       </div>

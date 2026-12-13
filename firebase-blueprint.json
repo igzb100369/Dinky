@@ -124,7 +124,7 @@
     },
     "Sesion": {
       "title": "Sesión",
-      "description": "Registro de sesión de tatuaje y diagnóstico de arquetipo (29 campos, incluyendo Matiz_III).",
+      "description": "Registro de sesión de tatuaje y diagnóstico de arquetipo (28 campos base + Matiz_III, Codigo_cita y validación de consistencia 0-6).",
       "type": "object",
       "properties": {
         "ID_sesion": {
@@ -247,7 +247,7 @@
         "Consistencia": {
           "type": "string",
           "maxLength": 40,
-          "description": "Campo calculado desde Bloque IV."
+          "description": "Nivel calculado desde la validación de consistencia 0-6 (Muy alta, Alta, Media, Baja o vacío si aún no se valida)."
         },
         "Estilo_recomendado": {
           "type": "string",
@@ -257,7 +257,7 @@
         "Tamaño_recomendado": {
           "type": "string",
           "maxLength": 80,
-          "description": "Campo calculado según reglas de Bloque III."
+          "description": "Campo calculado según Bloque III (III.A 15-20 cm, III.B 5-10 cm, III.C 10-15 cm, III.D Variable)."
         },
         "Sesiones_recomendadas": {
           "type": "string",
@@ -277,7 +277,7 @@
         "Matiz_III": {
           "type": "string",
           "maxLength": 40,
-          "description": "Matiz condicional de Bloque III (Grande, Pequeño, Efímero o vacío)."
+          "description": "Campo heredado opcional (vacío en sesiones nuevas)."
         },
         "Codigo_cita": {
           "type": "string",
@@ -285,6 +285,28 @@
           "maxLength": 6,
           "pattern": "^[A-Z0-9]{6}$",
           "description": "Código único de 6 caracteres alfanuméricos para consulta y reagendado."
+        },
+        "Consistencia_peso": {
+          "type": "string",
+          "enum": ["", "Explicó", "No supo", "Todas iguales"],
+          "maxLength": 40,
+          "description": "Respuesta 1 de validación de consistencia (El Peso)."
+        },
+        "Consistencia_ritmo": {
+          "type": "string",
+          "enum": ["", "Natural", "Un poco forzado", "Muy forzado"],
+          "maxLength": 40,
+          "description": "Respuesta 2 de validación de consistencia (El Ritmo)."
+        },
+        "Consistencia_vacio": {
+          "type": "string",
+          "enum": ["", "Cubren", "Falta algo", "Falta algo importante"],
+          "maxLength": 40,
+          "description": "Respuesta 3 de validación de consistencia (El Vacío)."
+        },
+        "Consistencia_puntaje": {
+          "type": "number",
+          "description": "Puntaje entero (0-6) de validación de consistencia o null si aún no se valida."
         }
       },
       "required": [

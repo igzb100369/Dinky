@@ -1,6 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, CalendarPlus, CheckCircle2, Info } from 'lucide-react';
-import { normalizarCorreo } from '../engine/archetypeEngine';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarPlus,
+  CheckCircle2,
+  Info,
+  Search,
+} from 'lucide-react';
+import {
+  calcularConsistenciaValidacion,
+  normalizarCorreo,
+} from '../engine/archetypeEngine';
 import {
   crearSesion,
   ResultadoNotificacionCorreo,
@@ -12,9 +22,13 @@ import {
   BLOQUE_III_OPCIONES,
   BLOQUE_IV_OPCIONES,
   Cliente,
+  CONSISTENCIA_PESO_OPCIONES,
+  CONSISTENCIA_RITMO_OPCIONES,
+  CONSISTENCIA_VACIO_OPCIONES,
   DETALLE_V_OPCIONES,
   ESTADOS_SESION,
   ORIGEN_V_OPCIONES,
+  PerfilEstudio,
   Sesion,
   sesionTieneArquetipoPendienteDeAnalizar,
   TRANSFORMACION_V_OPCIONES,
@@ -28,12 +42,20 @@ import {
 } from './MontoAcordadoField';
 import { TamanoSelectField } from './TamanoSelectField';
 import { ZonaSelectField } from './ZonaSelectField';
+import {
+  BLOQUE_INTRODUCCIONES,
+  obtenerPersonalidadCarta,
+} from '../utils/narrativaRitual';
 
 interface SesionesViewProps {
   clientes: Cliente[];
   sesiones: Sesion[];
+  sesionCodigos?: Record<string, string>;
+  perfilEstudio?: PerfilEstudio | null;
   cargando: boolean;
   clientePreseleccionadoId: string | null;
+  mensajeNotificacion?: string | null;
+  onLimpiarMensajeNotificacion?: () => void;
   onLimpiarPreseleccion: () => void;
   onVerDetalleSesion: (sesionId: string) => void;
 }
@@ -41,8 +63,12 @@ interface SesionesViewProps {
 export const SesionesView: React.FC<SesionesViewProps> = ({
   clientes,
   sesiones,
+  sesionCodigos = {},
+  perfilEstudio,
   cargando,
   clientePreseleccionadoId,
+  mensajeNotificacion,
+  onLimpiarMensajeNotificacion,
   onLimpiarPreseleccion,
   onVerDetalleSesion,
 }) => {
@@ -55,6 +81,9 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
   const [bloqueIII, setBloqueIII] = useState<string>('');
   const [matizIII, setMatizIII] = useState<string>('');
   const [bloqueIV, setBloqueIV] = useState<string>('');
+  const [consistenciaPeso, setConsistenciaPeso] = useState<string>('');
+  const [consistenciaRitmo, setConsistenciaRitmo] = useState<string>('');
+  const [consistenciaVacio, setConsistenciaVacio] = useState<string>('');
   const [detalleV, setDetalleV] = useState<string>('');
   const [origenV, setOrigenV] = useState<string>('');
   const [transformacionV, setTransformacionV] = useState<string>('');
@@ -77,7 +106,8 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
     null,
   );
 
-  // Filtros: cliente, estado, arquetipo
+  // Filtros: código de cita, cliente, estado, arquetipo
+  const [busquedaCodigo, setBusquedaCodigo] = useState<string>('');
   const [filtroClienteId, setFiltroClienteId] = useState<string>('TODOS');
   const [filtroEstado, setFiltroEstado] = useState<string>('TODOS');
   const [filtroArquetipo, setFiltroArquetipo] = useState<string>('TODOS');
@@ -104,7 +134,20 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
   );
 
   const sesionesFiltradas = useMemo(() => {
+    const codigoFiltro = busquedaCodigo.trim().toUpperCase();
     return sesiones.filter((s) => {
+      if (codigoFiltro) {
+        const codigoSesion = (
+          s.Codigo_cita ||
+          sesionCodigos[s.ID_sesion] ||
+          ''
+        )
+          .trim()
+          .toUpperCase();
+        if (!codigoSesion.includes(codigoFiltro)) {
+          return false;
+        }
+      }
       if (filtroClienteId !== 'TODOS') {
         const cli = mapaClientes.get(filtroClienteId);
         const coincideId = s.Cliente_ID === filtroClienteId;
@@ -120,11 +163,29 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
       }
       return true;
     });
-  }, [sesiones, filtroClienteId, filtroEstado, filtroArquetipo, mapaClientes]);
+  }, [
+    sesiones,
+    sesionCodigos,
+    busquedaCodigo,
+    filtroClienteId,
+    filtroEstado,
+    filtroArquetipo,
+    mapaClientes,
+  ]);
 
   const sesionesPendientesAnalizar = useMemo(
     () => sesionesFiltradas.filter(sesionTieneArquetipoPendienteDeAnalizar),
     [sesionesFiltradas],
+  );
+
+  const consistenciaPreview = useMemo(
+    () =>
+      calcularConsistenciaValidacion({
+        Consistencia_peso: consistenciaPeso,
+        Consistencia_ritmo: consistenciaRitmo,
+        Consistencia_vacio: consistenciaVacio,
+      }),
+    [consistenciaPeso, consistenciaRitmo, consistenciaVacio],
   );
 
   const handleSeleccionBloqueIII = (valor: string) => {
@@ -138,6 +199,9 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
     setBloqueIII('');
     setMatizIII('');
     setBloqueIV('');
+    setConsistenciaPeso('');
+    setConsistenciaRitmo('');
+    setConsistenciaVacio('');
     setDetalleV('');
     setOrigenV('');
     setTransformacionV('');
@@ -175,6 +239,10 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
           Bloque_III: bloqueIII,
           Matiz_III: matizIII,
           Bloque_IV: bloqueIV,
+          Consistencia_peso: consistenciaPeso,
+          Consistencia_ritmo: consistenciaRitmo,
+          Consistencia_vacio: consistenciaVacio,
+          Consistencia_puntaje: consistenciaPreview.puntaje,
           Detalle_V: detalleV,
           Origen_V: origenV,
           Transformación_V: transformacionV,
@@ -209,6 +277,20 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
 
   return (
     <div className="space-y-8">
+      {mensajeNotificacion && (
+        <div className="no-print px-4 py-3 bg-white border border-[#E5E3DD] rounded-lg text-sm text-[#141413] flex items-center justify-between gap-3">
+          <span>{mensajeNotificacion}</span>
+          {onLimpiarMensajeNotificacion && (
+            <button
+              type="button"
+              onClick={onLimpiarMensajeNotificacion}
+              className="text-xs text-[#5C5B57] hover:text-[#141413] whitespace-nowrap"
+            >
+              Cerrar
+            </button>
+          )}
+        </div>
+      )}
       {/* Resultado automático + Cédula de Autor tras guardar */}
       {ultimaSesionGuardada && (
         <section
@@ -285,6 +367,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
           <CedulaAutorCard
             sesion={ultimaSesionGuardada}
             cliente={mapaClientes.get(ultimaSesionGuardada.Cliente_ID) ?? null}
+            perfilEstudio={perfilEstudio}
           />
         </section>
       )}
@@ -348,9 +431,12 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[#141413] mb-1">
+                <label className="block text-xs font-medium text-[#141413] mb-0.5">
                   Bloque I
                 </label>
+                <p className="text-[11px] text-[#5C5B57] mb-1.5">
+                  {BLOQUE_INTRODUCCIONES[1]}
+                </p>
                 <select
                   value={bloqueI}
                   onChange={(e) => setBloqueI(e.target.value)}
@@ -363,12 +449,20 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                     </option>
                   ))}
                 </select>
+                {obtenerPersonalidadCarta(bloqueI) && (
+                  <p className="mt-1.5 text-xs text-[#5C5B57] leading-relaxed">
+                    {obtenerPersonalidadCarta(bloqueI)}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#141413] mb-1">
+                <label className="block text-xs font-medium text-[#141413] mb-0.5">
                   Bloque II
                 </label>
+                <p className="text-[11px] text-[#5C5B57] mb-1.5">
+                  {BLOQUE_INTRODUCCIONES[2]}
+                </p>
                 <select
                   value={bloqueII}
                   onChange={(e) => setBloqueII(e.target.value)}
@@ -381,12 +475,20 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                     </option>
                   ))}
                 </select>
+                {obtenerPersonalidadCarta(bloqueII) && (
+                  <p className="mt-1.5 text-xs text-[#5C5B57] leading-relaxed">
+                    {obtenerPersonalidadCarta(bloqueII)}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#141413] mb-1">
+                <label className="block text-xs font-medium text-[#141413] mb-0.5">
                   Bloque III
                 </label>
+                <p className="text-[11px] text-[#5C5B57] mb-1.5">
+                  {BLOQUE_INTRODUCCIONES[3]}
+                </p>
                 <select
                   value={bloqueIII}
                   onChange={(e) => handleSeleccionBloqueIII(e.target.value)}
@@ -399,45 +501,20 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                     </option>
                   ))}
                 </select>
-
-                {bloqueIII.startsWith('III.A') && (
-                  <div className="mt-2">
-                    <label className="block text-xs text-[#5C5B57] mb-1">
-                      Matiz del bloque III (Tamaño recomendado)
-                    </label>
-                    <select
-                      value={matizIII}
-                      onChange={(e) => setMatizIII(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-[#FAF9F6] border border-[#E5E3DD] rounded-lg text-xs focus:outline-none focus:border-[#141413]"
-                    >
-                      <option value="">Sin detalle (10-15 cm)</option>
-                      <option value="Grande">Grande (15-20 cm)</option>
-                      <option value="Pequeño">Pequeño (5-10 cm)</option>
-                    </select>
-                  </div>
-                )}
-
-                {bloqueIII.startsWith('III.D') && (
-                  <div className="mt-2">
-                    <label className="block text-xs text-[#5C5B57] mb-1">
-                      Matiz del bloque III (Tamaño recomendado)
-                    </label>
-                    <select
-                      value={matizIII}
-                      onChange={(e) => setMatizIII(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-[#FAF9F6] border border-[#E5E3DD] rounded-lg text-xs focus:outline-none focus:border-[#141413]"
-                    >
-                      <option value="">Sin detalle (10-15 cm)</option>
-                      <option value="Efímero">Efímero (5-10 cm)</option>
-                    </select>
-                  </div>
+                {obtenerPersonalidadCarta(bloqueIII) && (
+                  <p className="mt-1.5 text-xs text-[#5C5B57] leading-relaxed">
+                    {obtenerPersonalidadCarta(bloqueIII)}
+                  </p>
                 )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#141413] mb-1">
+                <label className="block text-xs font-medium text-[#141413] mb-0.5">
                   Bloque IV
                 </label>
+                <p className="text-[11px] text-[#5C5B57] mb-1.5">
+                  {BLOQUE_INTRODUCCIONES[4]}
+                </p>
                 <select
                   value={bloqueIV}
                   onChange={(e) => setBloqueIV(e.target.value)}
@@ -450,6 +527,85 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                     </option>
                   ))}
                 </select>
+                {obtenerPersonalidadCarta(bloqueIV) && (
+                  <p className="mt-1.5 text-xs text-[#5C5B57] leading-relaxed">
+                    {obtenerPersonalidadCarta(bloqueIV)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-6 pt-5 border-t border-[#E5E3DD] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-semibold text-[#141413]">
+                    Validación de consistencia (0–6 puntos)
+                  </h4>
+                  <p className="text-xs text-[#5C5B57] mt-0.5">
+                    Completa estas tres preguntas en estudio después del Bloque IV.
+                  </p>
+                </div>
+                <div className="text-xs font-mono tabular-nums px-2.5 py-1 bg-[#FAF9F6] border border-[#E5E3DD] rounded-md text-[#141413] self-start sm:self-auto">
+                  {consistenciaPreview.puntaje !== null
+                    ? `${consistenciaPreview.puntaje}/6 · ${consistenciaPreview.nivel}`
+                    : 'Sin validar'}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#141413] mb-1">
+                    1. El Peso: ¿Hubo una opción más pesada o ligera que las otras? ¿Cuál y por qué?
+                  </label>
+                  <select
+                    value={consistenciaPeso}
+                    onChange={(e) => setConsistenciaPeso(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                  >
+                    <option value="">Seleccionar...</option>
+                    {CONSISTENCIA_PESO_OPCIONES.map((op) => (
+                      <option key={op.value} value={op.value}>
+                        {op.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#141413] mb-1">
+                    2. El Ritmo: ¿Fue un proceso natural o tuviste que forzarlo?
+                  </label>
+                  <select
+                    value={consistenciaRitmo}
+                    onChange={(e) => setConsistenciaRitmo(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                  >
+                    <option value="">Seleccionar...</option>
+                    {CONSISTENCIA_RITMO_OPCIONES.map((op) => (
+                      <option key={op.value} value={op.value}>
+                        {op.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#141413] mb-1">
+                    3. El Vacío: ¿Sientes que falta algo o las opciones cubren lo que necesitas?
+                  </label>
+                  <select
+                    value={consistenciaVacio}
+                    onChange={(e) => setConsistenciaVacio(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                  >
+                    <option value="">Seleccionar...</option>
+                    {CONSISTENCIA_VACIO_OPCIONES.map((op) => (
+                      <option key={op.value} value={op.value}>
+                        {op.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
           </div>
@@ -666,6 +822,21 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <div className="relative">
+              <Search
+                className="w-3.5 h-3.5 text-[#8A8882] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={busquedaCodigo}
+                onChange={(e) => setBusquedaCodigo(e.target.value)}
+                placeholder="Código de cita (ej. BGRR63)"
+                aria-label="Buscar por código de cita"
+                className="w-full sm:w-56 pl-8 pr-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-xs font-mono uppercase placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-[#141413]"
+              />
+            </div>
+
             <select
               value={filtroClienteId}
               onChange={(e) => setFiltroClienteId(e.target.value)}
@@ -771,6 +942,11 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
               <tbody className="divide-y divide-[#E5E3DD] text-sm">
                 {sesionesFiltradas.map((s) => {
                   const cli = mapaClientes.get(s.Cliente_ID);
+                  const codigoSesion = (
+                    s.Codigo_cita ||
+                    sesionCodigos[s.ID_sesion] ||
+                    ''
+                  ).trim();
                   return (
                     <tr
                       key={s.ID_sesion}
@@ -778,8 +954,13 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                       className="cursor-pointer hover:bg-[#FAF9F6] transition-colors"
                     >
                       <td className="py-3 px-4">
-                        <div className="font-mono text-xs text-[#141413] tabular-nums">
-                          {s.ID_sesion}
+                        <div className="font-mono text-xs text-[#141413] tabular-nums flex items-center gap-1.5">
+                          <span>{s.ID_sesion}</span>
+                          {codigoSesion && (
+                            <span className="px-1.5 py-0.5 bg-[#FAF9F6] border border-[#E5E3DD] rounded text-[11px] text-[#5C5B57]">
+                              {codigoSesion}
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-[#5C5B57] truncate max-w-[180px]">
                           {s.Zona || 'Zona sin definir'}
@@ -803,6 +984,11 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                         <div className="text-sm font-medium text-[#141413] whitespace-nowrap">
                           {s.Arquetipo || 'No definido'}
                         </div>
+                        {!s.Fecha_sesión && s.Arquetipo && s.Arquetipo !== 'No definido' && (
+                          <div className="mt-0.5 text-[11px] font-medium text-[#9E2A2B] whitespace-nowrap">
+                            Sin fecha · Enviar arquetipo
+                          </div>
+                        )}
                         {sesionTieneArquetipoPendienteDeAnalizar(s) && (
                           <div
                             className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-[#B45309] whitespace-nowrap"

@@ -3,47 +3,66 @@ import {
   Award,
   BarChart3,
   Calendar,
+  ExternalLink,
   LogOut,
-  Menu,
+  MessageSquare,
+  Store,
   Users,
-  X,
 } from 'lucide-react';
 import { AuthGate, verificarIdentidadTatuador } from './components/AuthGate';
 import { CedulaAutorCard } from './components/CedulaAutorCard';
 import { ClientesView } from './components/ClientesView';
+import { ConsultasServiciosPanelView } from './components/ConsultasServiciosPanelView';
 import { DetalleSesionView } from './components/DetalleSesionView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { EstadisticasView } from './components/EstadisticasView';
 import { FormularioPublicoView } from './components/FormularioPublicoView';
+import { PerfilEstudioView } from './components/PerfilEstudioView';
 import { SesionesView } from './components/SesionesView';
 import { auth } from './firebase';
 import {
   asegurarCodigosCitasFaltantes,
+  obtenerPerfilEstudio,
   subscribeClientes,
   subscribeSesionCodigos,
   subscribeSesiones,
 } from './services/dinkyDb';
-import { Cliente, Sesion } from './types/dinky';
+import {
+  Cliente,
+  PERFIL_ESTUDIO_INICIAL,
+  PerfilEstudio,
+  Sesion,
+} from './types/dinky';
 
 type NivelApp = 'publico' | 'tatuador';
-type VistaTatuador = 'clientes' | 'sesiones' | 'diagnostico' | 'estadisticas';
+type VistaTatuador =
+  | 'clientes'
+  | 'sesiones'
+  | 'diagnostico'
+  | 'estadisticas'
+  | 'consultas'
+  | 'perfil';
 
 const TITULOS_VISTA: Record<VistaTatuador, string> = {
   clientes: 'Clientes',
   sesiones: 'Sesiones',
   diagnostico: 'Diagnóstico · Cédula de Autor',
   estadisticas: 'Estadísticas',
+  consultas: 'Consultas de servicios',
+  perfil: 'Perfil del estudio',
 };
 
 function DiagnosticoView({
   sesiones,
   clientes,
+  perfilEstudio,
   sesionSeleccionadaId,
   onSeleccionarSesion,
   onIrASesiones,
 }: {
   sesiones: Sesion[];
   clientes: Cliente[];
+  perfilEstudio: PerfilEstudio;
   sesionSeleccionadaId: string | null;
   onSeleccionarSesion: (id: string) => void;
   onIrASesiones: () => void;
@@ -108,7 +127,11 @@ function DiagnosticoView({
       </div>
 
       {sesionActiva && (
-        <CedulaAutorCard sesion={sesionActiva} cliente={clienteActiva} />
+        <CedulaAutorCard
+          sesion={sesionActiva}
+          cliente={clienteActiva}
+          perfilEstudio={perfilEstudio}
+        />
       )}
     </div>
   );
@@ -124,7 +147,6 @@ function PanelTatuador({
   onVerFormularioPublico: () => void;
 }) {
   const [vista, setVista] = useState<VistaTatuador>('clientes');
-  const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
 
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [sesiones, setSesiones] = useState<Sesion[]>([]);
@@ -138,6 +160,11 @@ function PanelTatuador({
   const [clientePreseleccionadoId, setClientePreseleccionadoId] = useState<
     string | null
   >(null);
+  const [mensajeSesion, setMensajeSesion] = useState<string | null>(null);
+  const [perfilEstudio, setPerfilEstudio] = useState<PerfilEstudio>(
+    PERFIL_ESTUDIO_INICIAL,
+  );
+  const [cargandoPerfil, setCargandoPerfil] = useState(true);
 
   const [identidadVerificada, setIdentidadVerificada] = useState<
     'verificando' | 'autorizado' | 'denegado'
@@ -199,7 +226,18 @@ function PanelTatuador({
       },
     );
 
+    let perfilCancelado = false;
+    setCargandoPerfil(true);
+    void obtenerPerfilEstudio()
+      .then((perfil) => {
+        if (!perfilCancelado) setPerfilEstudio(perfil);
+      })
+      .finally(() => {
+        if (!perfilCancelado) setCargandoPerfil(false);
+      });
+
     return () => {
+      perfilCancelado = true;
       unsubClientes();
       unsubSesiones();
       unsubCodigos();
@@ -228,24 +266,30 @@ function PanelTatuador({
   );
 
   const abrirDetalleSesion = (sesionId: string) => {
+    setMensajeSesion(null);
     setSesionDetalleId(sesionId);
     setVista('sesiones');
-    setMenuMovilAbierto(false);
   };
 
   const abrirNuevaSesionParaCliente = (clienteId: string) => {
+    setMensajeSesion(null);
     setClientePreseleccionadoId(clienteId);
     setSesionDetalleId(null);
     setVista('sesiones');
-    setMenuMovilAbierto(false);
   };
 
   const navegar = (destino: VistaTatuador) => {
+    setMensajeSesion(null);
     setVista(destino);
-    if (destino !== 'sesiones') {
+    if (destino !== 'sesiones' || vista === 'sesiones') {
       setSesionDetalleId(null);
     }
-    setMenuMovilAbierto(false);
+  };
+
+  const irADashboard = () => {
+    setMensajeSesion(null);
+    setSesionDetalleId(null);
+    setVista('clientes');
   };
 
   const navItems: { id: VistaTatuador; label: string; icon: React.ReactNode }[] = [
@@ -260,14 +304,24 @@ function PanelTatuador({
       icon: <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />,
     },
     {
-      id: 'diagnostico',
-      label: 'Diagnóstico',
-      icon: <Award className="w-4 h-4 shrink-0" aria-hidden="true" />,
+      id: 'perfil',
+      label: 'Perfil del estudio',
+      icon: <Store className="w-4 h-4 shrink-0" aria-hidden="true" />,
     },
     {
       id: 'estadisticas',
       label: 'Estadísticas',
       icon: <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />,
+    },
+    {
+      id: 'diagnostico',
+      label: 'Cédula de Autor',
+      icon: <Award className="w-4 h-4 shrink-0" aria-hidden="true" />,
+    },
+    {
+      id: 'consultas',
+      label: 'Consultas',
+      icon: <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />,
     },
   ];
 
@@ -280,19 +334,26 @@ function PanelTatuador({
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F6F3] flex">
-      {/* Sidebar escritorio */}
+    <div className="min-h-screen bg-[#F7F6F3] flex flex-col md:flex-row">
+      {/* Sidebar fija en escritorio */}
       <aside className="no-print hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-white border-r border-[#E5E3DD]">
         <div className="px-6 py-5 border-b border-[#E5E3DD]">
-          <div className="font-display text-2xl font-bold tracking-tight text-[#141413]">
-            DINKY
-          </div>
-          <div className="text-xs text-[#5C5B57] mt-0.5">
-            Panel del Tatuador
-          </div>
+          <button
+            type="button"
+            onClick={irADashboard}
+            title="Ir al dashboard principal"
+            className="text-left group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141413] rounded"
+          >
+            <div className="font-display text-2xl font-bold tracking-tight text-[#141413] group-hover:opacity-75 transition-opacity">
+              DINKY
+            </div>
+            <div className="text-xs text-[#5C5B57] mt-0.5">
+              Panel del Tatuador
+            </div>
+          </button>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        <nav aria-label="Navegación del panel" className="flex-1 px-3 py-4 space-y-1">
           {navItems.map((item) => {
             const activo = vista === item.id;
             return (
@@ -316,122 +377,121 @@ function PanelTatuador({
           })}
         </nav>
 
-        <div className="p-4 border-t border-[#E5E3DD] space-y-3">
+        <div className="p-4 border-t border-[#E5E3DD] space-y-2.5">
           <div className="text-xs text-[#5C5B57] truncate" title={userEmail}>
             {userEmail}
           </div>
           <button
             type="button"
             onClick={() => void onLogout()}
-            className="w-full px-3 py-2 border border-[#E5E3DD] rounded-lg text-xs font-medium text-[#141413] hover:bg-[#FAF9F6] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+            className="w-full px-3 py-2 rounded-lg text-xs font-medium text-[#5C5B57] hover:text-[#141413] hover:bg-[#FAF9F6] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
           >
-            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+            <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             Cerrar sesión
           </button>
         </div>
       </aside>
 
-      {/* Drawer móvil */}
-      {menuMovilAbierto && (
-        <div className="no-print fixed inset-0 z-50 md:hidden flex">
-          <div
-            className="fixed inset-0 bg-black/40"
-            onClick={() => setMenuMovilAbierto(false)}
-          />
-          <aside className="relative w-64 max-w-[80vw] bg-white border-r border-[#E5E3DD] flex flex-col z-10">
-            <div className="px-5 py-4 border-b border-[#E5E3DD] flex items-center justify-between">
-              <div>
-                <div className="font-display text-xl font-bold text-[#141413]">
-                  DINKY
-                </div>
-                <div className="text-xs text-[#5C5B57]">Panel del Tatuador</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMenuMovilAbierto(false)}
-                aria-label="Cerrar menú"
-                className="p-1.5 text-[#5C5B57] hover:text-[#141413]"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-            <nav className="flex-1 p-3 space-y-1">
-              {navItems.map((item) => {
-                const activo = vista === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      if (item.id === 'sesiones') setSesionDetalleId(null);
-                      navegar(item.id);
-                    }}
-                    className={`w-full px-3.5 py-2.5 rounded-lg text-sm font-medium flex items-center gap-3 transition-colors whitespace-nowrap ${
-                      activo
-                        ? 'bg-[#141413] text-white'
-                        : 'text-[#5C5B57] hover:text-[#141413] hover:bg-[#FAF9F6]'
-                    }`}
-                  >
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-            <div className="p-4 border-t border-[#E5E3DD] space-y-2">
-              <div className="text-xs text-[#5C5B57] truncate">{userEmail}</div>
-              <button
-                type="button"
-                onClick={() => void onLogout()}
-                className="w-full px-3 py-2 border border-[#E5E3DD] rounded-lg text-xs font-medium text-[#141413] inline-flex items-center justify-center gap-2 whitespace-nowrap"
-              >
-                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                Cerrar sesión
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
-
-      {/* Contenido principal */}
-      <div className="flex-1 md:pl-64 flex flex-col min-w-0">
-        <header className="no-print bg-white border-b border-[#E5E3DD] px-6 py-4 flex items-center justify-between gap-8">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMenuMovilAbierto(true)}
-              aria-label="Abrir menú"
-              className="md:hidden p-1.5 text-[#141413] border border-[#E5E3DD] rounded-lg"
-            >
-              <Menu className="w-5 h-5" aria-hidden="true" />
-            </button>
-            <h1 className="text-lg font-semibold text-[#141413] truncate">
-              {vista === 'sesiones' && sesionDetalle
-                ? `Detalle de Sesión · ${sesionDetalle.ID_sesion}`
-                : TITULOS_VISTA[vista]}
-            </h1>
-          </div>
+      {/* Barra superior fija en móvil */}
+      <header className="no-print md:hidden sticky top-0 z-30 bg-white border-b border-[#E5E3DD]">
+        <div className="h-12 px-4 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={irADashboard}
+            title="Ir al dashboard principal"
+            className="font-display text-lg font-bold tracking-tight text-[#141413] whitespace-nowrap shrink-0"
+          >
+            DINKY
+          </button>
 
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onVerFormularioPublico}
-              className="px-3.5 py-2 border border-[#E5E3DD] bg-white text-[#141413] text-xs font-medium rounded-lg hover:bg-[#FAF9F6] transition-colors whitespace-nowrap shrink-0"
+              className="px-2.5 py-1.5 text-xs font-medium text-[#5C5B57] hover:text-[#141413] rounded-md inline-flex items-center gap-1 whitespace-nowrap"
             >
-              Ver formulario público
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              Portal
             </button>
             <button
               type="button"
               onClick={() => void onLogout()}
-              className="px-3.5 py-2 border border-[#141413] bg-[#141413] text-white text-xs font-medium rounded-lg hover:bg-[#2B2B29] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-2.5 py-1.5 text-xs font-medium text-[#5C5B57] hover:text-[#141413] rounded-md inline-flex items-center gap-1 whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
               Cerrar sesión
             </button>
           </div>
+        </div>
+
+        <nav
+          aria-label="Navegación móvil del panel"
+          className="px-3 pb-2 flex items-center gap-1 overflow-x-auto"
+        >
+          {navItems.map((item) => {
+            const activo = vista === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (item.id === 'sesiones') setSesionDetalleId(null);
+                  navegar(item.id);
+                }}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                  activo
+                    ? 'bg-[#141413] text-white'
+                    : 'text-[#5C5B57] hover:text-[#141413] hover:bg-[#FAF9F6]'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+
+      {/* Contenido principal */}
+      <div className="flex-1 md:pl-64 flex flex-col min-w-0">
+        <header className="no-print hidden md:flex bg-white border-b border-[#E5E3DD] px-6 py-4 items-center justify-between gap-8">
+          <div className="flex items-center gap-2 min-w-0">
+            {vista === 'sesiones' && sesionDetalle ? (
+              <div className="flex items-center gap-2 text-lg font-semibold text-[#141413] truncate">
+                <button
+                  type="button"
+                  onClick={() => setSesionDetalleId(null)}
+                  className="text-[#5C5B57] hover:text-[#141413] transition-colors whitespace-nowrap"
+                >
+                  Sesiones
+                </button>
+                <span aria-hidden="true" className="text-[#8A8882]">
+                  /
+                </span>
+                <span className="font-mono tabular-nums truncate">
+                  {sesionDetalle.ID_sesion}
+                </span>
+              </div>
+            ) : (
+              <h1 className="text-lg font-semibold text-[#141413] truncate">
+                {TITULOS_VISTA[vista]}
+              </h1>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={onVerFormularioPublico}
+              className="px-3.5 py-2 border border-[#E5E3DD] bg-white text-[#141413] text-xs font-medium rounded-lg hover:bg-[#FAF9F6] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              Ver formulario público
+            </button>
+          </div>
         </header>
 
-        <main className="flex-1 p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {dbError && (
             <div className="no-print mb-6 p-4 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-xs text-[#991B1B]">
               Error al sincronizar con la base de datos: {dbError}
@@ -454,14 +514,22 @@ function PanelTatuador({
                 sesion={sesionDetalle}
                 clientes={clientes}
                 codigoCita={sesionDetalle.Codigo_cita || sesionCodigos[sesionDetalle.ID_sesion]}
-                onVolver={() => setSesionDetalleId(null)}
+                perfilEstudio={perfilEstudio}
+                onSesionEliminada={(sesionId) => {
+                  setSesionDetalleId(null);
+                  setMensajeSesion(`Cita ${sesionId} eliminada.`);
+                }}
               />
             ) : (
               <SesionesView
                 clientes={clientes}
                 sesiones={sesiones}
+                sesionCodigos={sesionCodigos}
+                perfilEstudio={perfilEstudio}
                 cargando={cargandoClientes || cargandoSesiones}
                 clientePreseleccionadoId={clientePreseleccionadoId}
+                mensajeNotificacion={mensajeSesion}
+                onLimpiarMensajeNotificacion={() => setMensajeSesion(null)}
                 onLimpiarPreseleccion={() => setClientePreseleccionadoId(null)}
                 onVerDetalleSesion={abrirDetalleSesion}
               />
@@ -471,6 +539,7 @@ function PanelTatuador({
             <DiagnosticoView
               sesiones={sesiones}
               clientes={clientes}
+              perfilEstudio={perfilEstudio}
               sesionSeleccionadaId={sesionDetalleId}
               onSeleccionarSesion={setSesionDetalleId}
               onIrASesiones={() => navegar('sesiones')}
@@ -479,6 +548,16 @@ function PanelTatuador({
 
           {vista === 'estadisticas' && (
             <EstadisticasView onIrASesiones={() => navegar('sesiones')} />
+          )}
+
+          {vista === 'consultas' && <ConsultasServiciosPanelView />}
+
+          {vista === 'perfil' && (
+            <PerfilEstudioView
+              perfilActual={perfilEstudio}
+              cargando={cargandoPerfil}
+              onPerfilGuardado={(nuevo) => setPerfilEstudio(nuevo)}
+            />
           )}
         </main>
       </div>

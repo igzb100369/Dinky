@@ -126,7 +126,7 @@ export const ConsentimientoTutorModal: React.FC<ConsentimientoTutorModalProps> =
           <button
             type="button"
             onClick={onCerrar}
-            aria-label="Cerrar formulario de consentimiento"
+            aria-label="Cerrar autorización de consentimiento"
             className="p-1.5 text-[#5C5B57] hover:text-[#141413] border border-[#E5E3DD] rounded-lg transition-colors shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />

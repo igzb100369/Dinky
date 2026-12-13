@@ -4,6 +4,11 @@ import {
   TIPOS_MONTO_OPCIONES,
   TipoMonto,
 } from '../types/dinky';
+import {
+  actualizarVerbalizacionEnNotas,
+  extraerVerbalizacion,
+  quitarBloqueVerbalizacionDeNotas,
+} from '../utils/verbalizacion';
 
 interface MontoAcordadoFieldProps {
   montoAcordado: string;
@@ -79,18 +84,21 @@ export function combinarNotasYPago(
 }
 
 export function obtenerNotasGenerales(notasSesion: string): string {
-  return separarNotasYPago(notasSesion).notasGenerales;
+  return quitarBloqueVerbalizacionDeNotas(
+    separarNotasYPago(notasSesion).notasGenerales,
+  );
 }
 
 export function actualizarNotasGeneralesConPago(
   notasSesionActual: string,
   nuevasNotasGenerales: string,
 ): string {
+  const verb = extraerVerbalizacion(notasSesionActual);
   const { tipoGuardado, notasPago } = separarNotasYPago(notasSesionActual);
-  if (!tipoGuardado) {
-    return nuevasNotasGenerales.slice(0, BLUEPRINT_LIMITS.sesion.Notas_sesión);
-  }
-  return combinarNotasYPago(nuevasNotasGenerales, tipoGuardado, notasPago);
+  const conPago = tipoGuardado
+    ? combinarNotasYPago(nuevasNotasGenerales, tipoGuardado, notasPago)
+    : nuevasNotasGenerales.slice(0, BLUEPRINT_LIMITS.sesion.Notas_sesión);
+  return actualizarVerbalizacionEnNotas(conPago, verb);
 }
 
 function parsearEstadoPago(

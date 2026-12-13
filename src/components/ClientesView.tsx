@@ -1,7 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Edit3, Plus, Search, UserPlus, X } from 'lucide-react';
+import { Edit3, Plus, Search, Trash2, UserPlus, X } from 'lucide-react';
 import { normalizarCorreo } from '../engine/archetypeEngine';
-import { actualizarCliente, crearCliente } from '../services/dinkyDb';
+import {
+  actualizarCliente,
+  crearCliente,
+  eliminarClienteYSesiones,
+} from '../services/dinkyDb';
 import {
   CANAL_CAPTACION_OPCIONES,
   Cliente,
@@ -95,6 +99,9 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
   const [errorForm, setErrorForm] = useState<string | null>(null);
   const [mensajeOk, setMensajeOk] = useState<string | null>(null);
   const [imagenRefError, setImagenRefError] = useState(false);
+  const [modalEliminarAbierto, setModalEliminarAbierto] = useState(false);
+  const [eliminandoCliente, setEliminandoCliente] = useState(false);
+  const [errorEliminar, setErrorEliminar] = useState<string | null>(null);
 
   const clientesFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -273,6 +280,38 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
     }
   };
 
+  const handleConfirmarEliminarCliente = async () => {
+    if (!clienteActivo) return;
+    setErrorEliminar(null);
+    setEliminandoCliente(true);
+    try {
+      const nombreCliente = clienteActivo.Nombre;
+      const res = await eliminarClienteYSesiones(clienteActivo);
+      setModalEliminarAbierto(false);
+      setClienteActivoId(null);
+      setMensajeOk(
+        `Cliente ${nombreCliente} y ${res.sesionesEliminadas} sesiones eliminados.`,
+      );
+    } catch (err) {
+      let msg = 'No se pudo eliminar el cliente.';
+      if (err instanceof Error) {
+        if (err.message.startsWith('{')) {
+          try {
+            const parsed = JSON.parse(err.message) as { error?: string };
+            msg = parsed.error || msg;
+          } catch {
+            msg = err.message;
+          }
+        } else {
+          msg = err.message;
+        }
+      }
+      setErrorEliminar(msg);
+    } finally {
+      setEliminandoCliente(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Búsqueda y acciones */}
@@ -428,7 +467,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   {clienteActivo.ID_cliente} · {clienteActivo.Correo}
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => abrirEditarCliente(clienteActivo)}
@@ -436,6 +475,17 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 >
                   <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                   Editar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorEliminar(null);
+                    setModalEliminarAbierto(true);
+                  }}
+                  className="px-3 py-1.5 text-xs font-semibold bg-[#991B1B] text-white rounded-lg hover:bg-[#7F1D1D] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  Eliminar cliente
                 </button>
                 <button
                   type="button"
@@ -1027,6 +1077,63 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Modal de confirmación para eliminar cliente */}
+      {modalEliminarAbierto && clienteActivo && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-eliminar-cliente-titulo"
+            className="bg-white border border-[#E5E3DD] rounded-xl max-w-md w-full p-6 space-y-5"
+          >
+            <div className="flex items-start gap-3">
+              <div className="p-2 bg-[#FEF2F2] border border-[#FECACA] rounded-lg text-[#991B1B] shrink-0">
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <h2
+                  id="modal-eliminar-cliente-titulo"
+                  className="text-base font-semibold text-[#141413]"
+                >
+                  Eliminar cliente
+                </h2>
+                <p className="text-sm text-[#5C5B57] leading-relaxed">
+                  ¿Eliminar a <strong className="text-[#141413]">{clienteActivo.Nombre}</strong>? Se borrarán también sus{' '}
+                  <strong className="font-mono tabular-nums text-[#141413]">
+                    {sesionesClienteActivo.length}
+                  </strong>{' '}
+                  sesiones. No se puede deshacer.
+                </p>
+              </div>
+            </div>
+
+            {errorEliminar && (
+              <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-lg text-xs text-[#991B1B]">
+                {errorEliminar}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E5E3DD]">
+              <button
+                type="button"
+                disabled={eliminandoCliente}
+                onClick={() => setModalEliminarAbierto(false)}
+                className="px-4 py-2 border border-[#E5E3DD] bg-white text-xs sm:text-sm font-medium text-[#141413] hover:bg-[#FAF9F6] rounded-lg disabled:opacity-60 transition-colors whitespace-nowrap"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={eliminandoCliente}
+                onClick={() => void handleConfirmarEliminarCliente()}
+                className="px-4 py-2 bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-xs sm:text-sm font-semibold rounded-lg disabled:opacity-60 transition-colors whitespace-nowrap"
+              >
+                {eliminandoCliente ? 'Eliminando...' : 'Eliminar definitivamente'}
+              </button>
+            </div>
           </div>
         </div>
       )}

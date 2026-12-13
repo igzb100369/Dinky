@@ -1,10 +1,14 @@
 import React from 'react';
 import { Download, Printer } from 'lucide-react';
-import { Cliente, Sesion } from '../types/dinky';
+import { obtenerPerfilArquetipo } from '../engine/archetypeEngine';
+import { Cliente, PerfilEstudio, Sesion } from '../types/dinky';
+import { obtenerFraseSecundariaArquetipo } from '../utils/narrativaRitual';
+import { construirLineasSelloEstudio } from '../utils/perfilEstudioHelpers';
 
 interface CedulaAutorCardProps {
   sesion: Sesion;
   cliente: Cliente | null;
+  perfilEstudio?: PerfilEstudio | null;
 }
 
 function envolverTexto(
@@ -31,9 +35,18 @@ function envolverTexto(
 export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
   sesion,
   cliente,
+  perfilEstudio,
 }) => {
   const nombreCliente = cliente?.Nombre || sesion.Correo_cliente;
   const esNoDefinido = !sesion.Arquetipo || sesion.Arquetipo === 'No definido';
+  const perfil = obtenerPerfilArquetipo(sesion.Arquetipo);
+  const fraseSecundaria = obtenerFraseSecundariaArquetipo(sesion.Arquetipo);
+  const selloEstudio = construirLineasSelloEstudio(perfilEstudio);
+  const consistenciaDisplay = sesion.Consistencia
+    ? typeof sesion.Consistencia_puntaje === 'number'
+      ? `${sesion.Consistencia} (${sesion.Consistencia_puntaje}/6)`
+      : sesion.Consistencia
+    : '—';
 
   const handleImprimir = () => {
     window.print();
@@ -41,52 +54,23 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
 
   const handleDescargarPng = () => {
     const canvas = document.createElement('canvas');
+    const baseHeight = perfil ? 1020 : 860;
     canvas.width = 1200;
-    canvas.height = 860;
+    canvas.height = baseHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Fondo papel cálido y marco sutil
-    ctx.fillStyle = '#FAF9F6';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(48, 48, 1104, 764);
-    ctx.strokeStyle = '#141413';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(48, 48, 1104, 764);
-
-    // Encabezado
-    ctx.fillStyle = '#141413';
-    ctx.font = '700 32px sans-serif';
-    ctx.fillText('DINKY', 96, 120);
-
-    ctx.fillStyle = '#5C5B57';
-    ctx.font = '500 18px sans-serif';
-    ctx.fillText('Cédula de Autor · Diagnóstico de Sesión', 96, 152);
-
-    ctx.fillStyle = '#5C5B57';
-    ctx.font = '500 16px monospace';
-    const meta = `${sesion.ID_sesion} · ${sesion.Fecha_sesión || 'Sin fecha'}`;
-    const metaWidth = ctx.measureText(meta).width;
-    ctx.fillText(meta, 1104 - metaWidth, 120);
-
-    // Línea divisoria
-    ctx.strokeStyle = '#E5E3DD';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(96, 180);
-    ctx.lineTo(1104, 180);
-    ctx.stroke();
-
-    // Cliente y Arquetipo
-    ctx.fillStyle = '#5C5B57';
-    ctx.font = '500 16px sans-serif';
-    ctx.fillText('Cliente', 96, 230);
-
-    ctx.fillStyle = '#141413';
-    ctx.font = '600 28px sans-serif';
-    ctx.fillText(nombreCliente, 96, 266);
+    let lineasSecundaria: string[] = [];
+    if (fraseSecundaria) {
+      ctx.font = 'italic 18px serif';
+      lineasSecundaria = envolverTexto(ctx, fraseSecundaria, 1000).slice(0, 3);
+    }
+    const extraFraseSecundaria =
+      lineasSecundaria.length > 0 ? 22 + lineasSecundaria.length * 26 : 0;
+    const extraSelloEstudio =
+      96 +
+      (selloEstudio.contacto ? 24 : 0) +
+      (selloEstudio.ubicacion ? 24 : 0);
 
     let offsetExtra = 0;
     let lineasNombreV: { texto: string; x: number; y: number }[] = [];
@@ -154,44 +138,49 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
       }
     }
 
-    if (offsetExtra > 0) {
-      canvas.height = 860 + offsetExtra;
-      ctx.fillStyle = '#FAF9F6';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    canvas.height = baseHeight + offsetExtra + extraFraseSecundaria + extraSelloEstudio;
 
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(48, 48, 1104, 764 + offsetExtra);
-      ctx.strokeStyle = '#141413';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(48, 48, 1104, 764 + offsetExtra);
+    // Fondo papel cálido y marco sutil
+    ctx.fillStyle = '#FAF9F6';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      ctx.fillStyle = '#141413';
-      ctx.font = '700 32px sans-serif';
-      ctx.fillText('DINKY', 96, 120);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(48, 48, 1104, canvas.height - 96);
+    ctx.strokeStyle = '#141413';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(48, 48, 1104, canvas.height - 96);
 
-      ctx.fillStyle = '#5C5B57';
-      ctx.font = '500 18px sans-serif';
-      ctx.fillText('Cédula de Autor · Diagnóstico de Sesión', 96, 152);
+    // Encabezado
+    ctx.fillStyle = '#141413';
+    ctx.font = '700 32px sans-serif';
+    ctx.fillText('DINKY', 96, 120);
 
-      ctx.fillStyle = '#5C5B57';
-      ctx.font = '500 16px monospace';
-      ctx.fillText(meta, 1104 - metaWidth, 120);
+    ctx.fillStyle = '#5C5B57';
+    ctx.font = '500 18px sans-serif';
+    ctx.fillText('Cédula de Autor · Diagnóstico de Sesión', 96, 152);
 
-      ctx.strokeStyle = '#E5E3DD';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(96, 180);
-      ctx.lineTo(1104, 180);
-      ctx.stroke();
+    ctx.fillStyle = '#5C5B57';
+    ctx.font = '500 16px monospace';
+    const meta = `${sesion.ID_sesion} · ${sesion.Fecha_sesión || 'Sin fecha'}`;
+    const metaWidth = ctx.measureText(meta).width;
+    ctx.fillText(meta, 1104 - metaWidth, 120);
 
-      ctx.fillStyle = '#5C5B57';
-      ctx.font = '500 16px sans-serif';
-      ctx.fillText('Cliente', 96, 230);
+    // Línea divisoria
+    ctx.strokeStyle = '#E5E3DD';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(96, 180);
+    ctx.lineTo(1104, 180);
+    ctx.stroke();
 
-      ctx.fillStyle = '#141413';
-      ctx.font = '600 28px sans-serif';
-      ctx.fillText(nombreCliente, 96, 266);
-    }
+    // Cliente y Arquetipo
+    ctx.fillStyle = '#5C5B57';
+    ctx.font = '500 16px sans-serif';
+    ctx.fillText('Cliente', 96, 230);
+
+    ctx.fillStyle = '#141413';
+    ctx.font = '600 28px sans-serif';
+    ctx.fillText(nombreCliente, 96, 266);
 
     if (sesion.Nombre_V) {
       ctx.fillStyle = '#5C5B57';
@@ -213,9 +202,22 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     ctx.font = '700 48px sans-serif';
     ctx.fillText(sesion.Arquetipo || 'No definido', 96, 380 + offsetExtra);
 
+    if (perfil) {
+      ctx.fillStyle = '#5C5B57';
+      ctx.font = '500 15px sans-serif';
+      const etapaEtiqueta = 'Etapa del proceso';
+      const etapaEtiquetaW = ctx.measureText(etapaEtiqueta).width;
+      ctx.fillText(etapaEtiqueta, 1104 - etapaEtiquetaW, 336 + offsetExtra);
+
+      ctx.fillStyle = '#141413';
+      ctx.font = '600 22px sans-serif';
+      const etapaW = ctx.measureText(perfil.Etapa_proceso).width;
+      ctx.fillText(perfil.Etapa_proceso, 1104 - etapaW, 370 + offsetExtra);
+    }
+
     // Grilla de datos calculados
     const campos: [string, string][] = [
-      ['Consistencia', sesion.Consistencia || '—'],
+      ['Consistencia', consistenciaDisplay],
       ['Estilo recomendado', sesion.Estilo_recomendado || '—'],
       ['Tamaño recomendado', sesion.Tamaño_recomendado || '—'],
       ['Sesiones recomendadas', sesion.Sesiones_recomendadas || '—'],
@@ -241,24 +243,87 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
       x += colW;
     });
 
+    let cursorY = 636 + offsetExtra;
+
+    if (perfil) {
+      ctx.strokeStyle = '#E5E3DD';
+      ctx.beginPath();
+      ctx.moveTo(96, cursorY);
+      ctx.lineTo(1104, cursorY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#5C5B57';
+      ctx.font = '500 15px sans-serif';
+      ctx.fillText('Respuesta social', 96, cursorY + 38);
+
+      ctx.fillStyle = '#141413';
+      ctx.font = '500 20px sans-serif';
+      const lineasSocial = envolverTexto(ctx, perfil.Respuesta_social, 1000);
+      lineasSocial.slice(0, 3).forEach((linea, idx) => {
+        ctx.fillText(linea, 96, cursorY + 72 + idx * 30);
+      });
+
+      cursorY += 160;
+    }
+
     // Frase de autor
     ctx.strokeStyle = '#E5E3DD';
     ctx.beginPath();
-    ctx.moveTo(96, 636 + offsetExtra);
-    ctx.lineTo(1104, 636 + offsetExtra);
+    ctx.moveTo(96, cursorY);
+    ctx.lineTo(1104, cursorY);
     ctx.stroke();
 
     ctx.fillStyle = '#5C5B57';
     ctx.font = '500 15px sans-serif';
-    ctx.fillText('Frase de autor', 96, 676 + offsetExtra);
+    ctx.fillText('Frase de autor', 96, cursorY + 40);
 
     ctx.fillStyle = '#141413';
     ctx.font = 'italic 22px serif';
     const frase = sesion.Frase_autor || 'Sin diagnóstico calculado.';
     const lineas = envolverTexto(ctx, frase, 1000);
-    lineas.slice(0, 3).forEach((linea, idx) => {
-      ctx.fillText(linea, 96, 714 + offsetExtra + idx * 32);
+    const lineasPrincipales = lineas.slice(0, 3);
+    lineasPrincipales.forEach((linea, idx) => {
+      ctx.fillText(linea, 96, cursorY + 78 + idx * 32);
     });
+
+    if (lineasSecundaria.length > 0) {
+      const secundariaY = cursorY + 78 + lineasPrincipales.length * 32 + 12;
+      ctx.fillStyle = '#5C5B57';
+      ctx.font = 'italic 18px serif';
+      lineasSecundaria.forEach((linea, idx) => {
+        ctx.fillText(linea, 96, secundariaY + idx * 26);
+      });
+    }
+
+    // Sello del estudio
+    const selloBaseY =
+      cursorY + 78 + lineasPrincipales.length * 32 + extraFraseSecundaria + 28;
+    ctx.strokeStyle = '#E5E3DD';
+    ctx.beginPath();
+    ctx.moveTo(96, selloBaseY);
+    ctx.lineTo(1104, selloBaseY);
+    ctx.stroke();
+
+    ctx.fillStyle = '#5C5B57';
+    ctx.font = '600 13px sans-serif';
+    ctx.fillText('SELLO DEL ESTUDIO', 96, selloBaseY + 32);
+
+    ctx.fillStyle = '#141413';
+    ctx.font = '600 18px sans-serif';
+    ctx.fillText(selloEstudio.titulo, 96, selloBaseY + 60);
+
+    let selloCursorY = selloBaseY + 84;
+    if (selloEstudio.contacto) {
+      ctx.fillStyle = '#5C5B57';
+      ctx.font = '500 14px sans-serif';
+      ctx.fillText(selloEstudio.contacto, 96, selloCursorY);
+      selloCursorY += 24;
+    }
+    if (selloEstudio.ubicacion) {
+      ctx.fillStyle = '#5C5B57';
+      ctx.font = '500 14px sans-serif';
+      ctx.fillText(selloEstudio.ubicacion, 96, selloCursorY);
+    }
 
     const url = canvas.toDataURL('image/png');
     const link = document.createElement('a');
@@ -337,6 +402,14 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
             >
               {sesion.Arquetipo || 'No definido'}
             </div>
+            {perfil && (
+              <div className="text-xs text-[#5C5B57] mt-1">
+                Etapa del proceso:{' '}
+                <span className="text-[#141413] font-semibold">
+                  {perfil.Etapa_proceso}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -344,7 +417,7 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
           <div>
             <dt className="text-xs text-[#5C5B57]">Consistencia</dt>
             <dd className="text-sm font-semibold text-[#141413] mt-1">
-              {sesion.Consistencia || '—'}
+              {consistenciaDisplay}
             </dd>
           </div>
           <div>
@@ -373,12 +446,49 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
           </div>
         </dl>
 
+        {perfil && (
+          <div className="pt-5 border-t border-[#E5E3DD] grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <div className="text-xs text-[#5C5B57] mb-1">Etapa del proceso</div>
+              <p className="text-sm font-semibold text-[#141413]">
+                {perfil.Etapa_proceso}
+              </p>
+            </div>
+            <div className="md:col-span-2">
+              <div className="text-xs text-[#5C5B57] mb-1">Respuesta social</div>
+              <p className="text-sm text-[#141413] leading-relaxed">
+                {perfil.Respuesta_social}
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="pt-5 border-t border-[#E5E3DD]">
           <div className="text-xs text-[#5C5B57] mb-1.5">Frase de autor</div>
           <p className="text-base italic text-[#141413] leading-relaxed">
             {sesion.Frase_autor || 'Completa los 4 bloques del ritual para generar la frase de autor.'}
           </p>
+          {fraseSecundaria && (
+            <p className="text-sm italic text-[#5C5B57] leading-relaxed mt-2">
+              {fraseSecundaria}
+            </p>
+          )}
         </div>
+
+        <footer className="pt-5 border-t border-[#E5E3DD] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-[#5C5B57]">
+          <div>
+            <div className="uppercase tracking-wider text-[10px] font-semibold text-[#5C5B57]">
+              Sello del estudio
+            </div>
+            <div className="text-sm font-semibold text-[#141413] mt-0.5">
+              {selloEstudio.titulo}
+            </div>
+          </div>
+          <div className="sm:text-right space-y-0.5">
+            {selloEstudio.contacto && <div>{selloEstudio.contacto}</div>}
+            {selloEstudio.ubicacion && <div>{selloEstudio.ubicacion}</div>}
+          </div>
+        </footer>
       </article>
     </div>
   );

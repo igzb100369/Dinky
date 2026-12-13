@@ -23,6 +23,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes ritualScreenFade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes ritualStepEnterNext {
   from {
     opacity: 0;
@@ -45,18 +56,180 @@
   }
 }
 
+.ritual-screen-fade {
+  animation: ritualScreenFade 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 .ritual-step-next {
-  animation: ritualStepEnterNext 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ritualStepEnterNext 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .ritual-step-prev {
-  animation: ritualStepEnterPrev 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ritualStepEnterPrev 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Cartas del ritual: escala 1.05 + brillo en hover, escala 1.1 al seleccionar */
+.ritual-card-option {
+  position: relative;
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms ease,
+    background-color 200ms ease,
+    color 200ms ease;
+  will-change: transform;
+}
+
+.ritual-card-option:hover {
+  transform: scale(1.05);
+  box-shadow:
+    0 12px 26px -8px rgba(212, 163, 115, 0.42),
+    0 0 18px rgba(200, 125, 85, 0.22);
+  z-index: 5;
+}
+
+.ritual-card-option-selected,
+.ritual-card-option-selected:hover {
+  transform: scale(1.1);
+  box-shadow:
+    0 16px 32px -10px rgba(158, 42, 43, 0.34),
+    0 0 22px rgba(212, 163, 115, 0.35);
+  z-index: 10;
+}
+
+/* Revelación: pausa de 2 segundos con luz que se expande desde el centro */
+@keyframes revelacionLuzExpande {
+  0% {
+    opacity: 0.2;
+    transform: scale(0.12);
+  }
+  45% {
+    opacity: 0.95;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(2.4);
+  }
+}
+
+.revelacion-luz-centro {
+  animation: revelacionLuzExpande 2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes carta0FadeNegro {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes carta0VelaFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  to {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+}
+
+@keyframes carta0VelaRespiro {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes carta0Giro3D {
+  0% {
+    transform: rotateY(0deg) scale(0.96);
+  }
+  100% {
+    transform: rotateY(180deg) scale(1);
+  }
+}
+
+@keyframes carta0MostrarAccion {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.carta0-fade-bg {
+  animation: carta0FadeNegro 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.carta0-candle {
+  opacity: 0;
+  animation:
+    carta0VelaFadeIn 900ms ease-out forwards,
+    carta0VelaRespiro 3.4s ease-in-out 900ms infinite;
+}
+
+.carta0-scene {
+  perspective: 1200px;
+}
+
+.carta0-card {
+  position: relative;
+  transform-style: preserve-3d;
+  animation: carta0Giro3D 1.75s cubic-bezier(0.22, 1, 0.36, 1) 250ms forwards;
+}
+
+.carta0-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.carta0-face-front {
+  transform: rotateY(180deg);
+}
+
+.carta0-cta-reveal {
+  animation: carta0MostrarAccion 500ms cubic-bezier(0.16, 1, 0.3, 1) 1.5s both;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ritual-screen-fade,
   .ritual-step-next,
-  .ritual-step-prev {
+  .ritual-step-prev,
+  .revelacion-luz-centro,
+  .carta0-fade-bg,
+  .carta0-cta-reveal {
     animation: none;
+  }
+
+  .carta0-candle {
+    animation: none;
+    opacity: 0.75;
+  }
+
+  .ritual-card-option,
+  .ritual-card-option:hover,
+  .ritual-card-option-selected,
+  .ritual-card-option-selected:hover {
+    transition: none;
+    transform: none;
+  }
+
+  .carta0-card {
+    animation: none;
+    transform: rotateY(180deg);
   }
 }
 

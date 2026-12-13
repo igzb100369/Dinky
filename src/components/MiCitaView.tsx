@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
   Calendar,
   CheckCircle2,
   Search,
@@ -12,10 +11,12 @@ import {
   obtenerFechaMinimaReagendado,
   reagendarCitaPublica,
 } from '../services/dinkyDb';
-import type { CitaPublica } from '../types/dinky';
+import {
+  type CitaPublica,
+  RESUMEN_CONDICIONES_REAGENDADO_TEXTO,
+} from '../types/dinky';
 
 interface MiCitaViewProps {
-  onVolver: () => void;
   sesionIdInicial?: string;
   codigoInicial?: string;
 }
@@ -24,7 +25,6 @@ const MENSAJE_NO_ENCONTRADA =
   'No encontramos una cita activa con ese ID de sesión y código. Verifica tus datos o contacta al estudio.';
 
 export const MiCitaView: React.FC<MiCitaViewProps> = ({
-  onVolver,
   sesionIdInicial = '',
   codigoInicial = '',
 }) => {
@@ -141,23 +141,13 @@ export const MiCitaView: React.FC<MiCitaViewProps> = ({
 
   return (
     <section className="bg-white border border-[#E5E3DD] rounded-xl p-6 sm:p-8 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[#E5E3DD] pb-5">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#141413]">
-            Mi cita — Consultar o reagendar
-          </h1>
-          <p className="text-sm text-[#5C5B57] mt-1">
-            Ingresa el ID de tu sesión y tu código de cita de 6 caracteres para ver tu sesión o cambiar la fecha.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onVolver}
-          className="text-xs font-medium text-[#5C5B57] hover:text-[#141413] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          Volver al inicio
-        </button>
+      <div className="border-b border-[#E5E3DD] pb-5">
+        <h1 className="text-2xl font-bold tracking-tight text-[#141413]">
+          Mi cita — Consultar o reagendar
+        </h1>
+        <p className="text-sm text-[#5C5B57] mt-1">
+          Ingresa el ID de tu sesión y tu código de cita de 6 caracteres para ver tu sesión o cambiar la fecha.
+        </p>
       </div>
 
       <form onSubmit={handleBuscar} className="space-y-4">
@@ -364,6 +354,14 @@ export const MiCitaView: React.FC<MiCitaViewProps> = ({
                       onChange={(e) => setNuevaFecha(e.target.value)}
                       className="w-full sm:w-64 px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm font-mono tabular-nums focus:outline-none focus:border-[#141413]"
                     />
+                  </div>
+                  <div className="p-3.5 bg-[#FAF9F6] border border-[#E5E3DD] rounded-lg space-y-1.5">
+                    <div className="text-xs font-semibold text-[#141413]">
+                      Condiciones de reagendado
+                    </div>
+                    <p className="text-xs text-[#5C5B57] leading-relaxed whitespace-pre-line">
+                      {RESUMEN_CONDICIONES_REAGENDADO_TEXTO}
+                    </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button

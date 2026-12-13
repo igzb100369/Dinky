@@ -21,4 +21,6 @@ export const DIRTY_DOZEN_CASES = [
   { name: '15. Invalid Codigo_cita format (not 6 uppercase alphanumeric chars)', collection: 'citas_publicas', docId: 'SES-0001_bad', op: 'create', expected: 'PERMISSION_DENIED' },
   { name: '16. Client update on /sesiones modifying Estado or Monto_acordado', collection: 'sesiones', auth: null, payload: { Estado: 'Cancelada', Monto_acordado: '$1' }, op: 'update', expected: 'PERMISSION_DENIED' },
   { name: '17. Client reschedule with <48h notice or on Cancelada session', collection: 'citas_publicas', auth: null, existing: { Estado: 'Confirmada' }, payload: { Fecha_sesión: '2026-12-13' }, op: 'update', expected: 'PERMISSION_DENIED' },
+  { name: '18. Public intake forging Arquetipo not matching Block II cross-table', collection: 'sesiones', auth: null, payload: { Bloque_I: 'I.C Núcleo Orgánico', Bloque_II: 'II.A Umbral', Bloque_III: 'III.C El Camino', Bloque_IV: 'IV.A El Peso', Arquetipo: 'Centinela' }, op: 'create', expected: 'PERMISSION_DENIED' },
+  { name: '19. Out-of-range Consistencia_puntaje (>6) on Sesion write', collection: 'sesiones', payload: { Consistencia_puntaje: 9 }, op: 'update', expected: 'PERMISSION_DENIED' },
 ] as const;

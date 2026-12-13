@@ -50,6 +50,10 @@ export interface Sesion {
   Frase_autor: string;
   Matiz_III: string;
   Codigo_cita?: string;
+  Consistencia_peso?: string;
+  Consistencia_ritmo?: string;
+  Consistencia_vacio?: string;
+  Consistencia_puntaje?: number | null;
 }
 
 export interface CitaPublica {
@@ -60,6 +64,28 @@ export interface CitaPublica {
   Arquetipo: string;
   Estado: string;
 }
+
+export interface PerfilEstudio {
+  nombreTatuador: string;
+  telefono: string;
+  correo: string;
+  instagram: string;
+  whatsapp: string;
+  direccion: string;
+  horarios: string;
+  actualizadoEn?: string;
+}
+
+export const PERFIL_ESTUDIO_INICIAL: PerfilEstudio = {
+  nombreTatuador: 'DINKY',
+  telefono: '',
+  correo: 'IbrahimGomez13@gmail.com',
+  instagram: '',
+  whatsapp: '',
+  direccion: '',
+  horarios: '',
+  actualizadoEn: '',
+};
 
 export const BLOQUE_I_OPCIONES = [
   'I.A Línea Recta',
@@ -76,10 +102,10 @@ export const BLOQUE_II_OPCIONES = [
 ] as const;
 
 export const BLOQUE_III_OPCIONES = [
-  'III.A La Escala',
-  'III.B El Camino',
-  'III.C Fragmentado',
-  'III.D El Tiempo',
+  'III.A La Escala - Grande',
+  'III.B La Escala - Pequeño',
+  'III.C El Camino',
+  'III.D Fragmentado',
 ] as const;
 
 export const BLOQUE_IV_OPCIONES = [
@@ -88,6 +114,51 @@ export const BLOQUE_IV_OPCIONES = [
   'IV.C La Ausencia',
   'IV.D El Espacio',
 ] as const;
+
+export const CONSISTENCIA_PESO_OPCIONES = [
+  { value: 'Explicó', label: 'Explicó (+2)', puntos: 2 },
+  { value: 'No supo', label: 'No supo (+1)', puntos: 1 },
+  { value: 'Todas iguales', label: 'Todas iguales (0)', puntos: 0 },
+] as const;
+
+export const CONSISTENCIA_RITMO_OPCIONES = [
+  { value: 'Natural', label: 'Natural (+2)', puntos: 2 },
+  { value: 'Un poco forzado', label: 'Un poco forzado (+1)', puntos: 1 },
+  { value: 'Muy forzado', label: 'Muy forzado (0)', puntos: 0 },
+] as const;
+
+export const CONSISTENCIA_VACIO_OPCIONES = [
+  { value: 'Cubren', label: 'Cubren (+2)', puntos: 2 },
+  { value: 'Falta algo', label: 'Falta algo (+1)', puntos: 1 },
+  { value: 'Falta algo importante', label: 'Falta algo importante (0)', puntos: 0 },
+] as const;
+
+export const CATEGORIAS_VERBALIZACION = [
+  'Animal',
+  'Planta',
+  'Objeto',
+  'Símbolo',
+  'Paisaje',
+  'Abstracto',
+] as const;
+
+export type CategoriaVerbalizacion = (typeof CATEGORIAS_VERBALIZACION)[number];
+
+export const CONFIRMACIONES_VERBALIZACION = ['Sí', 'No', 'Parcial'] as const;
+
+export type ConfirmacionVerbalizacion =
+  (typeof CONFIRMACIONES_VERBALIZACION)[number];
+
+export interface VerbalizacionGuiada {
+  Intento_1: string;
+  Intento_2: string;
+  Categoria: string;
+  Intento_3: string;
+  Intento_3_confirmacion: string;
+  Sintesis_figura: string;
+  Confirmacion_cliente: string;
+  Observaciones_verbalizacion: string;
+}
 
 export const DETALLE_V_OPCIONES = [
   'Centro',
@@ -128,6 +199,10 @@ export const CANAL_CAPTACION_OPCIONES = [
   CANAL_CAPTACION_REFERIDO,
   'Otro',
 ] as const;
+
+export const CANAL_CAPTACION_PUBLICO_OPCIONES = CANAL_CAPTACION_OPCIONES.filter(
+  (op) => op !== CANAL_CAPTACION_REFERIDO,
+);
 
 export const ANTICOAGULANTES_OPCIONES = ['Sí', 'No'] as const;
 
@@ -278,6 +353,22 @@ export const ARQUETIPOS_OPCIONES = [
 export const CONSENTIMIENTO_TEXTO =
   'Autorizo a DINKY Estudio de Tatuajes a recopilar y tratar mis datos personales (nombre, correo, teléfono, cédula, edad, género, información de bioseguridad y referencias del tatuaje) con la única finalidad de gestionar mi cita, realizar el seguimiento del proyecto y mantener un registro histórico de las sesiones. Los datos se almacenan en una base de datos segura con acceso restringido al personal del estudio y no se comparten con terceros sin mi consentimiento expreso. Puedo solicitar el acceso, rectificación o eliminación de mis datos en cualquier momento escribiendo a IbrahimGomez13@gmail.com. Al marcar esta casilla, confirmo que he leído y acepto esta política.';
 
+export const CONDICIONES_ABONO_TEXTO = `Abono del 50% del total para reservar tu cita:
+- 30% reserva de espacio (no reembolsable, no transferible).
+- 20% material (queda a tu favor si cancelas, aplicable a una nueva cita pagando de nuevo el 30% de reserva de espacio).
+El 50% restante se paga el día de la cita.
+
+Reagendado: 1 vez, con al menos 48 horas de anticipación.
+Si reagendas dentro de la ventana, tu abono se mantiene.
+Si reagendas fuera de la ventana o no te presentas, pierdes el 30% de reserva de espacio y solo queda el 20% de material a tu favor.
+
+Vigencia del abono: 45 días desde el pago.
+Precios en USD referencial. Pago en Bs a tasa BCV del día. Saldo en USD.`;
+
+export const RESUMEN_CONDICIONES_REAGENDADO_TEXTO = `Reagendas con más de 48 horas: tu abono se mantiene.
+Si reagendas por segunda vez o fuera de la ventana de 48 horas: pierdes el 30% de reserva de espacio y solo queda el 20% de material a tu favor para una nueva cita.
+Vigencia del abono: 45 días desde el pago.`;
+
 export const STUDIO_OWNER_EMAIL = 'IbrahimGomez13@gmail.com';
 
 // Sincronizado con firebase-blueprint.json
@@ -332,6 +423,9 @@ export const BLUEPRINT_LIMITS = {
     Frase_autor: 500,
     Matiz_III: 40,
     Codigo_cita: 6,
+    Consistencia_peso: 40,
+    Consistencia_ritmo: 40,
+    Consistencia_vacio: 40,
   },
   citaPublica: {
     Codigo_cita: 6,
