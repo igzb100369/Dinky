@@ -1,0 +1,449 @@
+{
+  "entities": {
+    "Cliente": {
+      "title": "Cliente",
+      "description": "Registro de cliente del estudio de tatuajes DINKY (18 campos).",
+      "type": "object",
+      "properties": {
+        "ID_cliente": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador único autogenerado del cliente (CLI-0001)."
+        },
+        "Nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Nombre completo del cliente."
+        },
+        "Correo": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 180,
+          "description": "Correo electrónico único normalizado a minúsculas."
+        },
+        "Teléfono": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Número de teléfono de contacto."
+        },
+        "Nro_cedula": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Número de cédula de identidad."
+        },
+        "Edad": {
+          "type": "number",
+          "description": "Edad numérica del cliente (1-130) o null si queda vacía en alta manual."
+        },
+        "Género": {
+          "type": "string",
+          "enum": ["Masculino", "Femenino", "Otro", "Prefiero no decirlo", ""],
+          "maxLength": 40,
+          "description": "Género seleccionado."
+        },
+        "Canal_captacion": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Canal por el cual el cliente conoció el estudio."
+        },
+        "Alergias": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Alergias conocidas del cliente."
+        },
+        "Consentimiento": {
+          "type": "boolean",
+          "description": "Aceptación del consentimiento informado de tratamiento de datos personales."
+        },
+        "Timestamp_consentimiento": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Marca temporal ISO del consentimiento."
+        },
+        "Tipo_cliente": {
+          "type": "string",
+          "enum": ["Nuevo", "Recurrente", "VIP", "Artista", "Promocional"],
+          "maxLength": 60,
+          "description": "Clasificación interna del tipo de cliente."
+        },
+        "Notas": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Notas internas, datos de bioseguridad y enlace de referencia."
+        },
+        "Estilo_deseado": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Estilo seleccionado por el cliente en el formulario público."
+        },
+        "Color_deseado": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Preferencia de color seleccionada por el cliente."
+        },
+        "Nivel_detalle_deseado": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Nivel de detalle seleccionado por el cliente."
+        },
+        "Imagen_referencia_url": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Enlace o URL de la imagen de referencia adjunta."
+        },
+        "Fecha_registro": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Fecha y hora ISO de registro del cliente."
+        }
+      },
+      "required": [
+        "ID_cliente",
+        "Nombre",
+        "Correo",
+        "Teléfono",
+        "Nro_cedula",
+        "Edad",
+        "Género",
+        "Canal_captacion",
+        "Alergias",
+        "Consentimiento",
+        "Timestamp_consentimiento",
+        "Tipo_cliente",
+        "Notas",
+        "Estilo_deseado",
+        "Color_deseado",
+        "Nivel_detalle_deseado",
+        "Imagen_referencia_url",
+        "Fecha_registro"
+      ]
+    },
+    "Sesion": {
+      "title": "Sesión",
+      "description": "Registro de sesión de tatuaje y diagnóstico de arquetipo (29 campos, incluyendo Matiz_III).",
+      "type": "object",
+      "properties": {
+        "ID_sesion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador único autogenerado de la sesión (SES-0001)."
+        },
+        "Cliente_ID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID_cliente asociado."
+        },
+        "Correo_cliente": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 180,
+          "description": "Correo electrónico normalizado que enlaza con Clientes."
+        },
+        "Fecha_sesión": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Fecha o fecha tentativa de la sesión."
+        },
+        "Bloque_I": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Elección del Bloque I."
+        },
+        "Bloque_II": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Elección del Bloque II."
+        },
+        "Bloque_III": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Elección del Bloque III."
+        },
+        "Bloque_IV": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Elección del Bloque IV."
+        },
+        "Detalle_V": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Elección de Detalle_V."
+        },
+        "Origen_V": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Elección de Origen_V."
+        },
+        "Transformación_V": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Opción cerrada de Transformación_V."
+        },
+        "Nombre_V": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Figura verbalizada por el cliente."
+        },
+        "Notas_sesión": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Notas, idea o referencia de la sesión."
+        },
+        "Estilo": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Estilo de tatuaje decidido por el tatuador."
+        },
+        "Tamaño": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Tamaño decidido por el tatuador."
+        },
+        "Zona": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Zona del cuerpo."
+        },
+        "Sesiones_estimadas": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Cantidad estimada de sesiones."
+        },
+        "Nivel_detalle": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Nivel de detalle de la pieza."
+        },
+        "Cover_up": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Indica si es cover-up."
+        },
+        "Monto_acordado": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Monto acordado para la sesión."
+        },
+        "Estado": {
+          "type": "string",
+          "enum": ["Pendiente", "Confirmada", "En proceso", "Finalizada", "Cancelada"],
+          "maxLength": 60,
+          "description": "Estado de la sesión."
+        },
+        "Arquetipo": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Campo calculado: Arquetipo resultante o No definido."
+        },
+        "Consistencia": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Campo calculado desde Bloque IV."
+        },
+        "Estilo_recomendado": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Campo calculado según tabla de arquetipo."
+        },
+        "Tamaño_recomendado": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Campo calculado según reglas de Bloque III."
+        },
+        "Sesiones_recomendadas": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Campo calculado según tabla de arquetipo."
+        },
+        "Presupuesto_estimado": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Campo calculado según tabla de arquetipo."
+        },
+        "Frase_autor": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Campo calculado según tabla de arquetipo."
+        },
+        "Matiz_III": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Matiz condicional de Bloque III (Grande, Pequeño, Efímero o vacío)."
+        },
+        "Codigo_cita": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$",
+          "description": "Código único de 6 caracteres alfanuméricos para consulta y reagendado."
+        }
+      },
+      "required": [
+        "ID_sesion",
+        "Cliente_ID",
+        "Correo_cliente",
+        "Fecha_sesión",
+        "Bloque_I",
+        "Bloque_II",
+        "Bloque_III",
+        "Bloque_IV",
+        "Detalle_V",
+        "Origen_V",
+        "Transformación_V",
+        "Nombre_V",
+        "Notas_sesión",
+        "Estilo",
+        "Tamaño",
+        "Zona",
+        "Sesiones_estimadas",
+        "Nivel_detalle",
+        "Cover_up",
+        "Monto_acordado",
+        "Estado",
+        "Arquetipo",
+        "Consistencia",
+        "Estilo_recomendado",
+        "Tamaño_recomendado",
+        "Sesiones_recomendadas",
+        "Presupuesto_estimado",
+        "Frase_autor",
+        "Matiz_III",
+        "Codigo_cita"
+      ]
+    },
+    "CorreoUnico": {
+      "title": "CorreoUnico",
+      "description": "Índice atómico para evitar registros duplicados por correo normalizado sin exponer PII.",
+      "type": "object",
+      "properties": {
+        "clienteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["clienteId"]
+    },
+    "Contadores": {
+      "title": "Contadores",
+      "description": "Contadores secuenciales para autogenerar IDs CLI-0001 y SES-0001.",
+      "type": "object",
+      "properties": {
+        "nextClienteSeq": { "type": "number" },
+        "nextSesionSeq": { "type": "number" }
+      },
+      "required": ["nextClienteSeq", "nextSesionSeq"]
+    },
+    "CitaPublica": {
+      "title": "CitaPublica",
+      "description": "Proyección pública sin PII indexada por ID_sesion y Codigo_cita para consulta y reagendado.",
+      "type": "object",
+      "properties": {
+        "Codigo_cita": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$",
+          "description": "Código único de 6 caracteres alfanuméricos de la cita."
+        },
+        "Sesion_ID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID_sesion vinculada."
+        },
+        "Fecha_sesión": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Fecha de la sesión (YYYY-MM-DD)."
+        },
+        "Zona": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Zona del cuerpo."
+        },
+        "Arquetipo": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Arquetipo calculado o No definido."
+        },
+        "Estado": {
+          "type": "string",
+          "enum": ["Pendiente", "Confirmada", "En proceso", "Finalizada", "Cancelada"],
+          "maxLength": 60,
+          "description": "Estado actual de la sesión."
+        },
+        "Actualizado_cliente_at": {
+          "type": "string",
+          "description": "Timestamp de servidor de la última creación o modificación."
+        }
+      },
+      "required": [
+        "Codigo_cita",
+        "Sesion_ID",
+        "Fecha_sesión",
+        "Zona",
+        "Arquetipo",
+        "Estado",
+        "Actualizado_cliente_at"
+      ]
+    },
+    "SesionCodigo": {
+      "title": "SesionCodigo",
+      "description": "Mapa privado Sesion_ID -> Codigo_cita legible solo por el tatuador.",
+      "type": "object",
+      "properties": {
+        "Sesion_ID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "Codigo_cita": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        }
+      },
+      "required": ["Sesion_ID", "Codigo_cita"]
+    }
+  },
+  "firestore": {
+    "/clientes/{clienteId}": {
+      "schema": { "$ref": "#/entities/Cliente" },
+      "description": "Colección de clientes del estudio DINKY."
+    },
+    "/sesiones/{sesionId}": {
+      "schema": { "$ref": "#/entities/Sesion" },
+      "description": "Colección de sesiones del estudio DINKY."
+    },
+    "/correos_unicos/{correoKey}": {
+      "schema": { "$ref": "#/entities/CorreoUnico" },
+      "description": "Índice de unicidad de correos normalizados."
+    },
+    "/contadores/{contadorId}": {
+      "schema": { "$ref": "#/entities/Contadores" },
+      "description": "Contadores secuenciales no sensibles para IDs."
+    },
+    "/citas_publicas/{lookupKey}": {
+      "schema": { "$ref": "#/entities/CitaPublica" },
+      "description": "Proyección pública sin PII claveada por {ID_sesion}_{Codigo_cita} para consulta y reagendado."
+    },
+    "/sesion_codigos/{sesionId}": {
+      "schema": { "$ref": "#/entities/SesionCodigo" },
+      "description": "Mapa privado para vincular Sesion_ID con su código de cita."
+    }
+  }
+}

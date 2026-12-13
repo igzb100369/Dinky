@@ -1,0 +1,6 @@
+{
+  "name": "DINKY — Estudio de Tatuajes",
+  "description": "Sistema interno de DINKY Estudio de Tatuajes para gestión de clientes, formulario de ingreso, sesiones y motor de arquetipos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
