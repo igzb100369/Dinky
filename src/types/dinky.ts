@@ -17,6 +17,29 @@ export interface Cliente {
   Nivel_detalle_deseado: string;
   Imagen_referencia_url: string;
   Fecha_registro: string;
+  Veces_ritual?: number;
+  Artistas_autorizados?: string[];
+  // CONS.1 — Fotos de cédula (base64 comprimido en Firestore)
+  Foto_cedula_frontal?: string;
+  Foto_cedula_trasera?: string;
+}
+
+export interface PiezaSesion {
+  Bloque_I: string;
+  Bloque_II: string;
+  Bloque_III: string;
+  Bloque_IV: string;
+  Zona: string;
+  Tamaño: string;
+  Arquetipo: string;
+  Presupuesto_estimado: string;
+  Sesiones_recomendadas: string;
+}
+
+export interface HistorialEstadoItem {
+  estado: string;
+  timestamp: string;
+  usuario: string;
 }
 
 export interface Sesion {
@@ -33,6 +56,7 @@ export interface Sesion {
   Transformación_V: string;
   Nombre_V: string;
   Notas_sesión: string;
+  Notas_internas?: string;
   Estilo: string;
   Tamaño: string;
   Zona: string;
@@ -40,6 +64,10 @@ export interface Sesion {
   Nivel_detalle: string;
   Cover_up: string;
   Monto_acordado: string;
+  Tipo_monto?: string;
+  Notas_pago?: string;
+  Presupuesto_cliente?: string;
+  Analisis_presupuesto?: string;
   Estado: string;
   Arquetipo: string;
   Consistencia: string;
@@ -54,7 +82,291 @@ export interface Sesion {
   Consistencia_ritmo?: string;
   Consistencia_vacio?: string;
   Consistencia_puntaje?: number | null;
+  Piezas?: PiezaSesion[];
+  Historial_estados?: HistorialEstadoItem[];
+  // AG.1 — Agenda
+  Hora_sesión?: string;
+  Duracion_estimada?: number | null;
+  // INV.7 — Pricing real
+  Horas_estimadas?: number | null;
+  // FIN.1 — Control financiero y señas/abonos
+  Sena_monto?: string;
+  Sena_fecha?: string;
+  Sena_metodo?: string;
+  Saldo_pendiente?: string;
+  Moneda?: string;
+  Tasa_bcv?: string;
+  Fecha_abono?: string;
+  Metodo_pago?: string;
+  // SEG.1 — Seguimiento de diseño y post-cuidado
+  Boceto_estado?: string;
+  Boceto_fecha_aprobacion?: string;
+  Boceto_notas?: string;
+  Curacion_limpieza?: boolean;
+  Curacion_crema?: boolean;
+  Curacion_proteccion?: boolean;
+  Fecha_retoque?: string;
+  Curacion_notas?: string;
+  // REM.1 — Recordatorios automáticos
+  Recordatorio_48h_estado?: string;
+  Recordatorio_48h_para?: string;
+  Recordatorio_48h_enviado_at?: string;
+  // MULTI.1 — Multi-artista
+  Artista_ID?: string;
+  // GCAL.1 — Integración con Google Calendar
+  Google_calendar_event_id?: string;
+  // MAT.1 — Material usado real por sesión
+  Material_usado?: MaterialUsadoItem[];
+  // AGEND.1 & CONS.1 — Consulta presencial y firmas digitales
+  Pendiente_consulta?: boolean;
+  Firma_cliente?: string;
+  Firma_tutor?: string;
+  Firma_tatuador?: string;
 }
+
+export interface MaterialUsadoItem {
+  item_id: string;
+  cantidad: number;
+  unidad: UnidadInventario | string;
+}
+
+export type TipoBloqueoAgenda =
+  | 'Viaje'
+  | 'Descanso'
+  | 'Sesión diagnóstica'
+  | 'Otro';
+
+export const TIPOS_BLOQUEO_AGENDA: readonly TipoBloqueoAgenda[] = [
+  'Viaje',
+  'Descanso',
+  'Sesión diagnóstica',
+  'Otro',
+] as const;
+
+export interface BloqueoAgenda {
+  ID_bloqueo: string;
+  Fecha: string;
+  Hora_inicio: string;
+  Hora_fin: string;
+  Tipo: TipoBloqueoAgenda;
+  Motivo: string;
+  Notas?: string;
+  Artista_ID: string;
+  Creado_por: string;
+  Creado_en?: string;
+}
+
+export type RolArtista = 'Dueño' | 'Artista' | 'Asistente';
+export type EstadoArtista = 'Activo' | 'Inactivo';
+
+export const ROLES_ARTISTA: readonly RolArtista[] = [
+  'Dueño',
+  'Artista',
+  'Asistente',
+] as const;
+
+export const ESTADOS_ARTISTA: readonly EstadoArtista[] = [
+  'Activo',
+  'Inactivo',
+] as const;
+
+export interface Artista {
+  UID: string;
+  Nombre: string;
+  Correo: string;
+  Teléfono?: string;
+  Rol: RolArtista;
+  Estado: EstadoArtista;
+  Creado_en?: string;
+  Actualizado_en?: string;
+}
+
+export interface ArtistaSesionActual {
+  uid: string;
+  nombre: string;
+  correo: string;
+  rol: RolArtista;
+  estado: EstadoArtista;
+  esDueno: boolean;
+}
+
+// INV.1 + INV.9 — Inventario y recetario (categorías/unidades estándar + legacy)
+export const CATEGORIAS_ITEM_INVENTARIO = [
+  'Maquinaria',
+  'Aguja',
+  'Cartucho',
+  'Tinta',
+  'Preparación',
+  'Proceso',
+  'Bioseguridad',
+  'Aftercare',
+  'Práctica',
+  'Mobiliario',
+  'Guante',
+  'Apósito',
+  'Otro',
+] as const;
+export type CategoriaItemInventario = (typeof CATEGORIAS_ITEM_INVENTARIO)[number];
+
+export const TIPOS_ITEM_INVENTARIO = ['Consumible', 'Equipo'] as const;
+export type TipoItemInventario = (typeof TIPOS_ITEM_INVENTARIO)[number];
+
+export const UNIDADES_INVENTARIO = [
+  'Unidad',
+  'Caja',
+  'Botella',
+  'ml',
+  'Rollo',
+  'Par',
+  'Hoja',
+  'Set',
+  'Otro',
+] as const;
+export type UnidadInventario = (typeof UNIDADES_INVENTARIO)[number];
+
+export const TIPOS_MOVIMIENTO_INVENTARIO = [
+  'Entrada',
+  'Salida',
+  'Ajuste',
+] as const;
+export type TipoMovimientoInventario =
+  (typeof TIPOS_MOVIMIENTO_INVENTARIO)[number];
+
+export interface InventarioItem {
+  ID_item: string;
+  Nombre: string;
+  Categoría: CategoriaItemInventario;
+  Tipo?: TipoItemInventario;
+  Unidad: UnidadInventario;
+  Stock_actual: number;
+  Stock_minimo: number;
+  Precio_unitario: number;
+  Proveedor_ID?: string;
+  Notas?: string;
+  Fecha_actualizacion: string;
+}
+
+export interface RecetaInventario {
+  ID_receta: string;
+  Estilo: string;
+  Item_ID: string;
+  Cantidad_necesaria: number;
+  Unidad: UnidadInventario | string;
+}
+
+export interface MovimientoInventario {
+  ID_movimiento: string;
+  Item_ID: string;
+  Tipo: TipoMovimientoInventario;
+  Cantidad: number;
+  Fecha: string;
+  Motivo: string;
+  Sesion_ID?: string;
+}
+
+// INV.4 — Proveedores
+export interface ProveedorInventario {
+  ID_proveedor: string;
+  Nombre: string;
+  Contacto: string;
+  Teléfono: string;
+  Correo: string;
+  Dirección?: string;
+  Notas?: string;
+  Fecha_registro: string;
+}
+
+// INV.5 — Parámetros del estudio (parametros/dinky)
+export const MONEDAS_BASE_PARAMETROS = ['USD', 'EUR', 'Bs a tasa BCV'] as const;
+export type MonedaBaseParametros = (typeof MONEDAS_BASE_PARAMETROS)[number];
+
+// TUT.1 — Modo de operación del sistema
+export const MODOS_SISTEMA = ['independiente', 'estudio'] as const;
+export type ModoSistema = (typeof MODOS_SISTEMA)[number];
+
+// FIN.2 — Modelo de negocio, máquina, alquiler, margen de ganancia y reinversión
+export const MODELOS_NEGOCIO = ['independiente', 'estudio'] as const;
+export type ModeloNegocio = (typeof MODELOS_NEGOCIO)[number];
+
+export const TIPOS_MAQUINA = ['rotativa', 'bobina', 'pen', 'mixta'] as const;
+export type TipoMaquina = (typeof TIPOS_MAQUINA)[number];
+
+export const ALQUILER_ESPACIO_OPCIONES = [
+  'no',
+  'por_dia',
+  'por_cliente',
+  'porcentaje',
+] as const;
+export type AlquilerEspacioTipo = (typeof ALQUILER_ESPACIO_OPCIONES)[number];
+
+export interface ParametrosEstudio {
+  Costo_hora: number;
+  Margen_seguridad: number;
+  Moneda_base: MonedaBaseParametros;
+  Tasa_bcv: number;
+  Horas_sesion_estandar: number;
+  Notas?: string;
+  Modo_sistema?: ModoSistema;
+  Nombre_estudio?: string;
+  Cantidad_artistas?: number | null;
+  Codigo_pais?: string;
+  Modelo_negocio?: ModeloNegocio;
+  Tipo_maquina?: TipoMaquina;
+  Alquiler_espacio?: AlquilerEspacioTipo;
+  Alquiler_monto?: number;
+  Margen_ganancia_estandar?: number;
+  Reinversion_materiales?: number;
+  Actualizado_en?: string;
+  Actualizado_por?: string;
+}
+
+export const PARAMETROS_ESTUDIO_INICIAL: ParametrosEstudio = {
+  Costo_hora: 0,
+  Margen_seguridad: 15,
+  Moneda_base: 'USD',
+  Tasa_bcv: 0,
+  Horas_sesion_estandar: 2,
+  Notas: '',
+  Codigo_pais: 'VE',
+  Modelo_negocio: 'independiente',
+  Tipo_maquina: 'rotativa',
+  Alquiler_espacio: 'no',
+  Alquiler_monto: 0,
+  Margen_ganancia_estandar: 30,
+  Reinversion_materiales: 15,
+  Actualizado_en: '',
+  Actualizado_por: '',
+};
+
+export const MONEDAS_SESION_OPCIONES = ['USD', 'Bs a tasa BCV'] as const;
+export type MonedaSesion = (typeof MONEDAS_SESION_OPCIONES)[number] | '';
+
+export const METODOS_PAGO_OPCIONES = [
+  'Efectivo',
+  'Pago Móvil',
+  'Transferencia',
+  'Zelle',
+  'Binance / USDT',
+  'Otro',
+] as const;
+
+export const ESTADOS_BOCETO_OPCIONES = [
+  'Pendiente',
+  'Enviado',
+  'Aprobado',
+  'Rechazado',
+] as const;
+export type EstadoBoceto = (typeof ESTADOS_BOCETO_OPCIONES)[number] | '';
+
+export const ESTADOS_RECORDATORIO_48H = [
+  'Pendiente',
+  'Programado',
+  'Enviado',
+  'Omitido',
+] as const;
+export type EstadoRecordatorio48h =
+  | (typeof ESTADOS_RECORDATORIO_48H)[number]
+  | '';
 
 export interface CitaPublica {
   Codigo_cita: string;
@@ -74,6 +386,110 @@ export interface PerfilEstudio {
   direccion: string;
   horarios: string;
   actualizadoEn?: string;
+}
+
+export interface ErrorLogEntry {
+  id: string;
+  Timestamp: string;
+  TimestampMs: number;
+  Mensaje: string;
+  Contexto: string;
+  Usuario: string;
+  Stack?: string;
+}
+
+export interface SesionLogEntry {
+  id: string;
+  Sesion_ID: string;
+  Campo: string;
+  Valor_anterior: string;
+  Valor_nuevo: string;
+  Usuario: string;
+  Timestamp: string;
+  TimestampMs: number;
+  Motivo?: string;
+}
+
+export const MARCA_MIGRACION_PENDIENTE = '[Migración pendiente]';
+
+export interface ResultadoMigracionSesion {
+  sesion: Sesion;
+  migrada: boolean;
+  metodo: 'ya_migrada' | 'extraida' | 'vacia_pendiente' | 'sin_permisos';
+  mensaje: string;
+}
+
+export interface BackupExportResult {
+  nombreArchivo: string;
+  fecha: string;
+  exportadoEn: string;
+  conteos: {
+    clientes: number;
+    sesiones: number;
+    correos_unicos: number;
+    contadores: number;
+    perfil_estudio: number;
+    clientes_recurrentes_publico: number;
+    citas_publicas: number;
+    sesion_codigos: number;
+    errores: number;
+    bloqueos: number;
+    artistas: number;
+    logs: number;
+    items: number;
+    recetas: number;
+    movimientos: number;
+    proveedores: number;
+    parametros: number;
+  };
+  payload: {
+    metadata: {
+      app: string;
+      exportadoEn: string;
+      fecha: string;
+      exportadoPor: string;
+      version: number;
+      conteos: {
+        clientes: number;
+        sesiones: number;
+        correos_unicos: number;
+        contadores: number;
+        perfil_estudio: number;
+        clientes_recurrentes_publico: number;
+        citas_publicas: number;
+        sesion_codigos: number;
+        errores: number;
+        bloqueos: number;
+        artistas: number;
+        logs: number;
+        items: number;
+        recetas: number;
+        movimientos: number;
+        proveedores: number;
+        parametros: number;
+      };
+      notas: string[];
+    };
+    colecciones: {
+      clientes: Array<Record<string, unknown>>;
+      sesiones: Array<Record<string, unknown>>;
+      correos_unicos: Array<Record<string, unknown>>;
+      contadores: Array<Record<string, unknown>>;
+      perfil_estudio: Array<Record<string, unknown>>;
+      clientes_recurrentes_publico: Array<Record<string, unknown>>;
+      citas_publicas: Array<Record<string, unknown>>;
+      sesion_codigos: Array<Record<string, unknown>>;
+      errores: Array<Record<string, unknown>>;
+      bloqueos: Array<Record<string, unknown>>;
+      artistas: Array<Record<string, unknown>>;
+      logs: Array<Record<string, unknown>>;
+      items: Array<Record<string, unknown>>;
+      recetas: Array<Record<string, unknown>>;
+      movimientos: Array<Record<string, unknown>>;
+      proveedores: Array<Record<string, unknown>>;
+      parametros: Array<Record<string, unknown>>;
+    };
+  };
 }
 
 export const PERFIL_ESTUDIO_INICIAL: PerfilEstudio = {
@@ -102,8 +518,8 @@ export const BLOQUE_II_OPCIONES = [
 ] as const;
 
 export const BLOQUE_III_OPCIONES = [
-  'III.A La Escala - Grande',
-  'III.B La Escala - Pequeño',
+  'III.A La Expansión',
+  'III.B La Contracción',
   'III.C El Camino',
   'III.D Fragmentado',
 ] as const;
@@ -149,6 +565,28 @@ export const CONFIRMACIONES_VERBALIZACION = ['Sí', 'No', 'Parcial'] as const;
 export type ConfirmacionVerbalizacion =
   (typeof CONFIRMACIONES_VERBALIZACION)[number];
 
+export type OrigenRespuestaRitual =
+  | 'Original'
+  | 'Guiada'
+  | 'Recomendada'
+  | 'Categoría'
+  | 'Azar';
+
+export type MarcaCalidadRitual =
+  | 'Resultado sólido'
+  | 'Resultado con apoyo'
+  | 'Resultado a validar en consulta';
+
+export interface OrigenesRitual {
+  Bloque_I?: OrigenRespuestaRitual | '';
+  Bloque_II?: OrigenRespuestaRitual | '';
+  Bloque_III?: OrigenRespuestaRitual | '';
+  Bloque_IV?: OrigenRespuestaRitual | '';
+  Intento_1?: OrigenRespuestaRitual | '';
+  Intento_2?: OrigenRespuestaRitual | '';
+  Categoria?: OrigenRespuestaRitual | '';
+}
+
 export interface VerbalizacionGuiada {
   Intento_1: string;
   Intento_2: string;
@@ -158,6 +596,8 @@ export interface VerbalizacionGuiada {
   Sintesis_figura: string;
   Confirmacion_cliente: string;
   Observaciones_verbalizacion: string;
+  Origenes?: OrigenesRitual;
+  Calidad_resultado?: MarcaCalidadRitual | '';
 }
 
 export const DETALLE_V_OPCIONES = [
@@ -190,6 +630,8 @@ export const GENERO_OPCIONES = [
 
 export const CANAL_CAPTACION_REFERIDO =
   'Referido por un cliente del estudio' as const;
+
+export const CANAL_CAPTACION_OTRO_PREFIX = 'Otro: ' as const;
 
 export const CANAL_CAPTACION_OPCIONES = [
   'Instagram',
@@ -248,6 +690,18 @@ export const ESTILO_SESION_OTRO = 'Otro (especificar)' as const;
 
 export const ESTILOS_SESION_OPCIONES = [
   ...ESTILOS_SESION_ESTANDAR,
+  ESTILO_SESION_OTRO,
+] as const;
+
+export const ESTILOS_RECETA_OPCIONES = [
+  'Línea fina',
+  'Blackwork',
+  'Color',
+  'Realismo',
+  'Cover-up',
+  ...ESTILOS_SESION_ESTANDAR.filter(
+    (e) => e !== 'Blackwork' && e !== 'Realismo',
+  ),
   ESTILO_SESION_OTRO,
 ] as const;
 
@@ -391,6 +845,8 @@ export const BLUEPRINT_LIMITS = {
     Nivel_detalle_deseado: 80,
     Imagen_referencia_url: 500,
     Fecha_registro: 64,
+    Foto_cedula_frontal: 350000,
+    Foto_cedula_trasera: 350000,
   },
   sesion: {
     ID_sesion: 128,
@@ -406,6 +862,7 @@ export const BLUEPRINT_LIMITS = {
     Transformación_V: 100,
     Nombre_V: 160,
     Notas_sesión: 4000,
+    Notas_internas: 4000,
     Estilo: 120,
     Tamaño: 80,
     Zona: 160,
@@ -413,6 +870,10 @@ export const BLUEPRINT_LIMITS = {
     Nivel_detalle: 80,
     Cover_up: 40,
     Monto_acordado: 60,
+    Tipo_monto: 40,
+    Notas_pago: 500,
+    Presupuesto_cliente: 80,
+    Analisis_presupuesto: 1000,
     Estado: 60,
     Arquetipo: 60,
     Consistencia: 40,
@@ -426,6 +887,96 @@ export const BLUEPRINT_LIMITS = {
     Consistencia_peso: 40,
     Consistencia_ritmo: 40,
     Consistencia_vacio: 40,
+    Hora_sesión: 5,
+    maxHorasEstimadas: 240,
+    Sena_monto: 40,
+    Sena_fecha: 32,
+    Sena_metodo: 60,
+    Saldo_pendiente: 40,
+    Moneda: 32,
+    Tasa_bcv: 32,
+    Fecha_abono: 32,
+    Metodo_pago: 60,
+    Boceto_estado: 32,
+    Boceto_fecha_aprobacion: 32,
+    Boceto_notas: 1000,
+    Fecha_retoque: 32,
+    Curacion_notas: 1000,
+    Recordatorio_48h_estado: 32,
+    Recordatorio_48h_para: 64,
+    Recordatorio_48h_enviado_at: 64,
+    Artista_ID: 128,
+    Google_calendar_event_id: 256,
+    maxMaterialUsadoItems: 40,
+    maxMaterialUsadoCantidad: 1000000,
+    Firma_cliente: 150000,
+    Firma_tutor: 150000,
+    Firma_tatuador: 150000,
+  },
+  bloqueo: {
+    ID_bloqueo: 128,
+    Fecha: 10,
+    Hora_inicio: 5,
+    Hora_fin: 5,
+    Motivo: 200,
+    Notas: 500,
+    Artista_ID: 128,
+    Creado_por: 128,
+  },
+  artista: {
+    UID: 128,
+    Nombre: 120,
+    Correo: 180,
+    Teléfono: 40,
+  },
+  inventarioItem: {
+    ID_item: 128,
+    Nombre: 160,
+    Categoria: 40,
+    Tipo: 24,
+    Unidad: 24,
+    Proveedor_ID: 128,
+    Notas: 1000,
+    maxCantidad: 10000000,
+  },
+  receta: {
+    ID_receta: 128,
+    Estilo: 120,
+    Item_ID: 128,
+    Unidad: 24,
+    maxCantidad: 1000000,
+  },
+  movimiento: {
+    ID_movimiento: 128,
+    Item_ID: 128,
+    Tipo: 24,
+    Motivo: 300,
+    Sesion_ID: 128,
+    maxCantidad: 10000000,
+  },
+  proveedor: {
+    ID_proveedor: 128,
+    Nombre: 160,
+    Contacto: 120,
+    Teléfono: 40,
+    Correo: 180,
+    Dirección: 300,
+    Notas: 1000,
+  },
+  parametros: {
+    maxCostoHora: 1000000,
+    maxMargenSeguridad: 1000,
+    maxTasaBcv: 100000000,
+    maxHorasSesion: 24,
+    maxAlquilerMonto: 1000000,
+    maxMargenGanancia: 1000,
+    maxReinversionMateriales: 100,
+    Moneda_base: 32,
+    Notas: 500,
+    Nombre_estudio: 120,
+    maxCantidadArtistas: 100,
+    Codigo_pais: 8,
+    Actualizado_por: 180,
   },
   citaPublica: {
     Codigo_cita: 6,
@@ -434,6 +985,43 @@ export const BLUEPRINT_LIMITS = {
     Zona: 160,
     Arquetipo: 60,
     Estado: 60,
+  },
+  pieza: {
+    Bloque_I: 100,
+    Bloque_II: 100,
+    Bloque_III: 120,
+    Bloque_IV: 100,
+    Zona: 160,
+    Tamaño: 80,
+    Arquetipo: 60,
+    Presupuesto_estimado: 60,
+    Sesiones_recomendadas: 40,
+  },
+  log: {
+    Sesion_ID: 128,
+    Campo: 80,
+    Valor_anterior: 500,
+    Valor_nuevo: 500,
+    Usuario: 180,
+    Motivo: 500,
+  },
+  historialEstado: {
+    maxItems: 30,
+    estado: 60,
+    timestamp: 64,
+    usuario: 180,
+  },
+  manualProgreso: {
+    Alcance_ID: 128,
+    maxPasos: 60,
+    pasoKey: 48,
+    PASO_KEY_PATTERN: /^[a-z0-9_-]+$/,
+    Actualizado_por: 180,
+  },
+  recordatorioRespuestas: {
+    Sesion_ID: 128,
+    Artista_ID: 128,
+    Actualizado_por: 180,
   },
 } as const;
 

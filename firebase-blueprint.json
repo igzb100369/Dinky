@@ -2,7 +2,7 @@
   "entities": {
     "Cliente": {
       "title": "Cliente",
-      "description": "Registro de cliente del estudio de tatuajes DINKY (18 campos).",
+      "description": "Registro de cliente del estudio de tatuajes DINKY (18 campos base + Veces_ritual opcional en fichas heredadas).",
       "type": "object",
       "properties": {
         "ID_cliente": {
@@ -99,6 +99,31 @@
           "type": "string",
           "maxLength": 64,
           "description": "Fecha y hora ISO de registro del cliente."
+        },
+        "Veces_ritual": {
+          "type": "number",
+          "description": "Cantidad entera de veces que el cliente ha completado el ritual (empieza en 0; opcional en fichas heredadas)."
+        },
+        "Artistas_autorizados": {
+          "type": "array",
+          "maxItems": 10,
+          "description": "Lista opcional de hasta 10 UIDs de artistas con acceso autorizado a la ficha del cliente (MULTI.1).",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9_\\-]+$"
+          }
+        },
+        "Foto_cedula_frontal": {
+          "type": "string",
+          "maxLength": 350000,
+          "description": "Foto frontal de la cédula comprimida en base64 (data URL) o HTTPS (CONS.1)."
+        },
+        "Foto_cedula_trasera": {
+          "type": "string",
+          "maxLength": 350000,
+          "description": "Foto trasera de la cédula comprimida en base64 (data URL) o HTTPS (CONS.1)."
         }
       },
       "required": [
@@ -197,6 +222,11 @@
           "type": "string",
           "maxLength": 4000,
           "description": "Notas, idea o referencia de la sesión."
+        },
+        "Notas_internas": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Notas internas privadas del tatuador (NOT.1); opcional y nunca visible para el cliente, la Cédula de Autor ni el formulario público."
         },
         "Estilo": {
           "type": "string",
@@ -307,6 +337,177 @@
         "Consistencia_puntaje": {
           "type": "number",
           "description": "Puntaje entero (0-6) de validación de consistencia o null si aún no se valida."
+        },
+        "Tipo_monto": {
+          "type": "string",
+          "enum": ["", "Fijo", "Por sesión", "A convenir", "Permuta", "Seña + saldo"],
+          "maxLength": 40,
+          "description": "Modalidad de cobro acordada para la sesión."
+        },
+        "Notas_pago": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Notas o condiciones específicas del pago."
+        },
+        "Presupuesto_cliente": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Rango de presupuesto seleccionado por el cliente."
+        },
+        "Analisis_presupuesto": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Análisis completo de alineación entre el presupuesto del cliente y el del arquetipo."
+        },
+        "Piezas": {
+          "type": "array",
+          "description": "Lista opcional de múltiples piezas en una misma sesión (1 a 8 piezas), cada una con Bloques I-IV, Zona, Tamaño, Arquetipo, Presupuesto estimado y Sesiones recomendadas."
+        },
+        "Historial_estados": {
+          "type": "array",
+          "description": "Lista opcional y acotada (máximo 30 entradas) de cambios de estado de la sesión (HES.1). Cada objeto contiene estado, timestamp (ISO-8601 UTC) y usuario."
+        },
+        "Hora_sesión": {
+          "type": "string",
+          "maxLength": 5,
+          "description": "Hora programada de la sesión en formato HH:MM o vacío (AG.1)."
+        },
+        "Duracion_estimada": {
+          "type": "number",
+          "description": "Duración estimada de la sesión en minutos (0-1440) o null (AG.1)."
+        },
+        "Horas_estimadas": {
+          "type": "number",
+          "description": "Horas estimadas de trabajo de la sesión (0-240, permite decimales) o null para cálculo de pricing (INV.7)."
+        },
+        "Sena_monto": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Monto de la seña o abono inicial pagado (FIN.1)."
+        },
+        "Sena_fecha": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Fecha de pago de la seña (FIN.1)."
+        },
+        "Sena_metodo": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Método de pago de la seña (FIN.1)."
+        },
+        "Saldo_pendiente": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Saldo pendiente por cobrar de la sesión (FIN.1)."
+        },
+        "Moneda": {
+          "type": "string",
+          "enum": ["", "USD", "Bs a tasa BCV"],
+          "maxLength": 32,
+          "description": "Moneda principal del acuerdo financiero (FIN.1)."
+        },
+        "Tasa_bcv": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Tasa BCV referencial aplicada (FIN.1)."
+        },
+        "Fecha_abono": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Fecha de abono o cierre del saldo (FIN.1)."
+        },
+        "Metodo_pago": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Método de pago general o del saldo final (FIN.1)."
+        },
+        "Boceto_estado": {
+          "type": "string",
+          "enum": ["", "Pendiente", "Enviado", "Aprobado", "Rechazado"],
+          "maxLength": 32,
+          "description": "Estado del boceto de la pieza (SEG.1)."
+        },
+        "Boceto_fecha_aprobacion": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Fecha de aprobación del boceto (SEG.1)."
+        },
+        "Boceto_notas": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Notas sobre el boceto o su aprobación (SEG.1)."
+        },
+        "Curacion_limpieza": {
+          "type": "boolean",
+          "description": "Checklist post-cuidado: limpieza confirmada (SEG.1)."
+        },
+        "Curacion_crema": {
+          "type": "boolean",
+          "description": "Checklist post-cuidado: crema/hidratación confirmada (SEG.1)."
+        },
+        "Curacion_proteccion": {
+          "type": "boolean",
+          "description": "Checklist post-cuidado: protección confirmada (SEG.1)."
+        },
+        "Fecha_retoque": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Fecha estimada o acordada de retoque si aplica (SEG.1)."
+        },
+        "Curacion_notas": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Notas de seguimiento de curación (SEG.1)."
+        },
+        "Recordatorio_48h_estado": {
+          "type": "string",
+          "enum": ["", "Pendiente", "Programado", "Enviado", "Omitido"],
+          "maxLength": 32,
+          "description": "Estado del recordatorio por correo 48h antes de la cita (REM.1)."
+        },
+        "Recordatorio_48h_para": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Fecha/hora ISO objetivo para el recordatorio 48h (REM.1)."
+        },
+        "Recordatorio_48h_enviado_at": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Fecha/hora ISO en que se envió o programó el recordatorio 48h (REM.1)."
+        },
+        "Artista_ID": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID de Firebase Auth del artista asignado o vacío si está sin asignar (MULTI.1)."
+        },
+        "Google_calendar_event_id": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Identificador opcional del evento vinculado en Google Calendar o vacío si no existe (GCAL.1)."
+        },
+        "Material_usado": {
+          "type": "array",
+          "description": "Lista opcional de materiales realmente usados en la sesión (máximo 40 entradas): { item_id, cantidad, unidad } (MAT.1)."
+        },
+        "Pendiente_consulta": {
+          "type": "boolean",
+          "description": "Indica si la sesión fue agendada con el formulario mínimo online y tiene campos pendientes de completar el día de la consulta (AGEND.1)."
+        },
+        "Firma_cliente": {
+          "type": "string",
+          "maxLength": 150000,
+          "description": "Firma digital del cliente en PNG base64 data URL o HTTPS (CONS.1)."
+        },
+        "Firma_tutor": {
+          "type": "string",
+          "maxLength": 150000,
+          "description": "Firma digital del representante/tutor legal si el cliente es menor, en PNG base64 data URL o HTTPS (CONS.1)."
+        },
+        "Firma_tatuador": {
+          "type": "string",
+          "maxLength": 150000,
+          "description": "Firma digital opcional del tatuador para la Cédula de Autor, en PNG base64 data URL o HTTPS (CONS.1)."
         }
       },
       "required": [
@@ -330,6 +531,10 @@
         "Nivel_detalle",
         "Cover_up",
         "Monto_acordado",
+        "Tipo_monto",
+        "Notas_pago",
+        "Presupuesto_cliente",
+        "Analisis_presupuesto",
         "Estado",
         "Arquetipo",
         "Consistencia",
@@ -440,6 +645,867 @@
         }
       },
       "required": ["Sesion_ID", "Codigo_cita"]
+    },
+    "PerfilEstudio": {
+      "title": "PerfilEstudio",
+      "description": "Datos públicos del estudio mostrados en la Cédula de Autor y mensajes de contacto.",
+      "type": "object",
+      "properties": {
+        "nombreTatuador": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "telefono": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "correo": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "instagram": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "direccion": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "horarios": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "actualizadoEn": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "nombreTatuador",
+        "telefono",
+        "correo",
+        "instagram",
+        "whatsapp",
+        "direccion",
+        "horarios",
+        "actualizadoEn"
+      ]
+    },
+    "ClienteRecurrentePublico": {
+      "title": "ClienteRecurrentePublico",
+      "description": "Proyección pública controlada sin PII sensible indexada por hash SHA-256 (correo + cédula + teléfono) para doble validación de clientes recurrentes.",
+      "type": "object",
+      "properties": {
+        "Cliente_ID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "Nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "Correo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "Ultimo_arquetipo": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "Fecha_ultima_sesion": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "Citas_pendientes": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "ID_sesion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[a-zA-Z0-9_\\-]+$"
+              },
+              "Fecha_sesión": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "Zona": {
+                "type": "string",
+                "maxLength": 160
+              },
+              "Arquetipo": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "Estado": {
+                "type": "string",
+                "enum": ["Pendiente", "Confirmada"],
+                "maxLength": 60
+              }
+            },
+            "required": [
+              "ID_sesion",
+              "Fecha_sesión",
+              "Zona",
+              "Arquetipo",
+              "Estado"
+            ]
+          }
+        },
+        "Actualizado_at": {
+          "type": "string",
+          "description": "Timestamp de servidor de la última sincronización."
+        }
+      },
+      "required": [
+        "Cliente_ID",
+        "Nombre",
+        "Correo",
+        "Ultimo_arquetipo",
+        "Fecha_ultima_sesion",
+        "Citas_pendientes",
+        "Actualizado_at"
+      ]
+    },
+    "ErrorLog": {
+      "title": "ErrorLog",
+      "description": "Registro técnico de errores de la aplicación legible solo por el tatuador (ERR.1).",
+      "type": "object",
+      "properties": {
+        "Timestamp": {
+          "type": "string",
+          "description": "Timestamp de servidor del momento en que ocurrió el error."
+        },
+        "Mensaje": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Mensaje resumido del error."
+        },
+        "Contexto": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Flujo o operación donde ocurrió el error."
+        },
+        "Usuario": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "Correo autenticado o 'público'."
+        },
+        "Stack": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Traza técnica opcional."
+        }
+      },
+      "required": ["Timestamp", "Mensaje", "Contexto", "Usuario"]
+    },
+    "SesionLog": {
+      "title": "SesionLog",
+      "description": "Registro de auditoría de cambios de fecha o estado en sesiones realizados por el tatuador (LOG.1).",
+      "type": "object",
+      "properties": {
+        "Sesion_ID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID_sesion de la sesión modificada."
+        },
+        "Campo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nombre del campo modificado (Fecha_sesión, Estado, etc.)."
+        },
+        "Valor_anterior": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Valor previo al cambio."
+        },
+        "Valor_nuevo": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Nuevo valor guardado."
+        },
+        "Usuario": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "Correo electrónico del tatuador autenticado que realizó el cambio."
+        },
+        "Timestamp": {
+          "type": "string",
+          "description": "Timestamp de servidor del momento en que se registró el cambio."
+        },
+        "Motivo": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Motivo opcional del cambio."
+        }
+      },
+      "required": [
+        "Sesion_ID",
+        "Campo",
+        "Valor_anterior",
+        "Valor_nuevo",
+        "Usuario",
+        "Timestamp"
+      ]
+    },
+    "BloqueoAgenda": {
+      "title": "BloqueoAgenda",
+      "description": "Bloqueo horario en la agenda del estudio o de un artista (AG.1).",
+      "type": "object",
+      "properties": {
+        "ID_bloqueo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "Fecha": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "Hora_inicio": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "Hora_fin": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "Tipo": {
+          "type": "string",
+          "enum": ["Viaje", "Descanso", "Sesión diagnóstica", "Otro"],
+          "maxLength": 40
+        },
+        "Motivo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "Notas": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "Artista_ID": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "Creado_por": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "Creado_en": {
+          "type": "string",
+          "description": "Timestamp de servidor de creación."
+        }
+      },
+      "required": [
+        "ID_bloqueo",
+        "Fecha",
+        "Hora_inicio",
+        "Hora_fin",
+        "Tipo",
+        "Motivo",
+        "Artista_ID",
+        "Creado_por",
+        "Creado_en"
+      ]
+    },
+    "Artista": {
+      "title": "Artista",
+      "description": "Miembro del equipo del estudio autorizado para acceder al panel (MULTI.1).",
+      "type": "object",
+      "properties": {
+        "UID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "Nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "Correo": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "Teléfono": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Teléfono normalizado con código de país (TEL.1)."
+        },
+        "Rol": {
+          "type": "string",
+          "enum": ["Dueño", "Artista", "Asistente"],
+          "maxLength": 32
+        },
+        "Estado": {
+          "type": "string",
+          "enum": ["Activo", "Inactivo"],
+          "maxLength": 32
+        },
+        "Creado_en": {
+          "type": "string",
+          "description": "Timestamp de servidor de alta."
+        },
+        "Actualizado_en": {
+          "type": "string",
+          "description": "Timestamp de servidor de última actualización."
+        }
+      },
+      "required": [
+        "UID",
+        "Nombre",
+        "Correo",
+        "Rol",
+        "Estado",
+        "Creado_en",
+        "Actualizado_en"
+      ]
+    },
+    "InventarioItem": {
+      "title": "InventarioItem",
+      "description": "Material registrado en el catálogo de inventario del estudio (INV.1).",
+      "type": "object",
+      "properties": {
+        "ID_item": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador único del ítem (ITM-...)."
+        },
+        "Nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Nombre descriptivo del material."
+        },
+        "Categoría": {
+          "type": "string",
+          "enum": [
+            "Maquinaria",
+            "Aguja",
+            "Cartucho",
+            "Tinta",
+            "Preparación",
+            "Proceso",
+            "Bioseguridad",
+            "Aftercare",
+            "Práctica",
+            "Mobiliario",
+            "Guante",
+            "Apósito",
+            "Otro"
+          ],
+          "maxLength": 40,
+          "description": "Categoría del material (INV.9)."
+        },
+        "Tipo": {
+          "type": "string",
+          "enum": ["Consumible", "Equipo"],
+          "maxLength": 24,
+          "description": "Indica si el ítem se descuenta por sesión (Consumible) o es activo reutilizable (Equipo) (INV.9)."
+        },
+        "Unidad": {
+          "type": "string",
+          "enum": ["Unidad", "Caja", "Botella", "ml", "Rollo", "Par", "Hoja", "Set", "Otro"],
+          "maxLength": 24,
+          "description": "Unidad base de medida del stock."
+        },
+        "Stock_actual": {
+          "type": "number",
+          "description": "Cantidad actual disponible en inventario (0 a 10000000)."
+        },
+        "Stock_minimo": {
+          "type": "number",
+          "description": "Umbral mínimo de alerta de reposición (0 a 10000000)."
+        },
+        "Precio_unitario": {
+          "type": "number",
+          "description": "Costo unitario referencial en USD (0 a 10000000)."
+        },
+        "Proveedor_ID": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador opcional del proveedor."
+        },
+        "Notas": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Notas libres opcionales del ítem (INV.10)."
+        },
+        "Fecha_actualizacion": {
+          "type": "string",
+          "description": "Timestamp de servidor de la última actualización."
+        }
+      },
+      "required": [
+        "ID_item",
+        "Nombre",
+        "Categoría",
+        "Unidad",
+        "Stock_actual",
+        "Stock_minimo",
+        "Precio_unitario",
+        "Fecha_actualizacion"
+      ]
+    },
+    "Receta": {
+      "title": "Receta",
+      "description": "Material requerido por estilo de tatuaje en el recetario del estudio (INV.1).",
+      "type": "object",
+      "properties": {
+        "ID_receta": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador único de la receta (REC-...)."
+        },
+        "Estilo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Estilo de tatuaje al que aplica la receta."
+        },
+        "Item_ID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID_item del material en la colección items."
+        },
+        "Cantidad_necesaria": {
+          "type": "number",
+          "description": "Cantidad estimada requerida (> 0 hasta 1000000)."
+        },
+        "Unidad": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Unidad de medida editable de la cantidad necesaria (INV.10)."
+        }
+      },
+      "required": [
+        "ID_receta",
+        "Estilo",
+        "Item_ID",
+        "Cantidad_necesaria",
+        "Unidad"
+      ]
+    },
+    "MovimientoInventario": {
+      "title": "MovimientoInventario",
+      "description": "Transacción inmutable de entrada, salida o ajuste de inventario (INV.1).",
+      "type": "object",
+      "properties": {
+        "ID_movimiento": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador único del movimiento (MOV-...)."
+        },
+        "Item_ID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID_item del material afectado."
+        },
+        "Tipo": {
+          "type": "string",
+          "enum": ["Entrada", "Salida", "Ajuste"],
+          "maxLength": 24,
+          "description": "Tipo de movimiento de inventario."
+        },
+        "Cantidad": {
+          "type": "number",
+          "description": "Cantidad del movimiento (> 0 para Entrada/Salida; >= 0 nuevo stock total para Ajuste)."
+        },
+        "Fecha": {
+          "type": "string",
+          "description": "Timestamp de servidor del movimiento."
+        },
+        "Motivo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Motivo o referencia del movimiento."
+        },
+        "Sesion_ID": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID_sesion opcional vinculada al movimiento."
+        }
+      },
+      "required": [
+        "ID_movimiento",
+        "Item_ID",
+        "Tipo",
+        "Cantidad",
+        "Fecha",
+        "Motivo"
+      ]
+    },
+    "Proveedor": {
+      "title": "Proveedor",
+      "description": "Proveedor de insumos del estudio de tatuajes (INV.4).",
+      "type": "object",
+      "properties": {
+        "ID_proveedor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador único del proveedor (PRV-...)."
+        },
+        "Nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Nombre comercial o razón social del proveedor."
+        },
+        "Contacto": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Nombre de la persona de contacto."
+        },
+        "Teléfono": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Teléfono o WhatsApp de contacto."
+        },
+        "Correo": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Correo electrónico del proveedor."
+        },
+        "Dirección": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Dirección física opcional."
+        },
+        "Notas": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Notas adicionales opcionales (horarios, condiciones, enlaces)."
+        },
+        "Fecha_registro": {
+          "type": "string",
+          "description": "Timestamp de servidor de la fecha de registro."
+        }
+      },
+      "required": [
+        "ID_proveedor",
+        "Nombre",
+        "Contacto",
+        "Teléfono",
+        "Correo",
+        "Fecha_registro"
+      ]
+    },
+    "ParametrosEstudio": {
+      "title": "ParametrosEstudio",
+      "description": "Documento único (parametros/dinky) con parámetros de costos y operación del estudio (INV.5).",
+      "type": "object",
+      "properties": {
+        "Costo_hora": {
+          "type": "number",
+          "description": "Costo por hora del tatuador en la moneda base (0 a 1000000)."
+        },
+        "Margen_seguridad": {
+          "type": "number",
+          "description": "Porcentaje de margen de seguridad (0 a 1000)."
+        },
+        "Moneda_base": {
+          "type": "string",
+          "enum": ["USD", "EUR", "Bs a tasa BCV"],
+          "maxLength": 32,
+          "description": "Moneda base de referencia del estudio."
+        },
+        "Tasa_bcv": {
+          "type": "number",
+          "description": "Tasa BCV actual editable manualmente (0 a 100000000)."
+        },
+        "Horas_sesion_estandar": {
+          "type": "number",
+          "description": "Horas estimadas por sesión estándar (> 0 hasta 24)."
+        },
+        "Notas": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Notas opcionales sobre los parámetros configurados."
+        },
+        "Modo_sistema": {
+          "type": "string",
+          "enum": ["independiente", "estudio"],
+          "description": "Modo de operación elegido en el onboarding inicial (TUT.1)."
+        },
+        "Nombre_estudio": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Nombre comercial del estudio cuando el modo es estudio (TUT.1)."
+        },
+        "Cantidad_artistas": {
+          "type": "number",
+          "description": "Cantidad estimada de artistas del estudio (1-100) o null (TUT.1)."
+        },
+        "Codigo_pais": {
+          "type": "string",
+          "maxLength": 8,
+          "description": "Código ISO del país por defecto para teléfonos (ej. VE -> +58) (TEL.1)."
+        },
+        "Modelo_negocio": {
+          "type": "string",
+          "enum": ["independiente", "estudio"],
+          "description": "Modelo de negocio financiero del tatuador o estudio (FIN.2)."
+        },
+        "Tipo_maquina": {
+          "type": "string",
+          "enum": ["rotativa", "bobina", "pen", "mixta"],
+          "description": "Tipo principal de máquina usada en el estudio (FIN.2)."
+        },
+        "Alquiler_espacio": {
+          "type": "string",
+          "enum": ["no", "por_dia", "por_cliente", "porcentaje"],
+          "description": "Modalidad de cobro de alquiler de espacio cuando aplica (FIN.2)."
+        },
+        "Alquiler_monto": {
+          "type": "number",
+          "description": "Monto o porcentaje de alquiler según la modalidad seleccionada (0 a 1000000) (FIN.2)."
+        },
+        "Margen_ganancia_estandar": {
+          "type": "number",
+          "description": "Porcentaje de margen de ganancia estándar aplicado en pricing (0 a 1000) (FIN.2)."
+        },
+        "Reinversion_materiales": {
+          "type": "number",
+          "description": "Porcentaje de reinversión en materiales (0 a 100) (FIN.2)."
+        },
+        "Actualizado_en": {
+          "type": "string",
+          "description": "Timestamp de servidor de la última actualización."
+        },
+        "Actualizado_por": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Correo normalizado del usuario que realizó el último guardado."
+        }
+      },
+      "required": [
+        "Costo_hora",
+        "Margen_seguridad",
+        "Moneda_base",
+        "Tasa_bcv",
+        "Horas_sesion_estandar",
+        "Actualizado_en"
+      ]
+    },
+    "ManualProgreso": {
+      "title": "ManualProgreso",
+      "description": "Progreso sincronizado del manual paso a paso (TUT.5), indexado por 'general' o ID_sesion.",
+      "type": "object",
+      "properties": {
+        "Alcance_ID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Alcance del progreso: 'general' o ID_sesion."
+        },
+        "Pasos_hechos": {
+          "type": "array",
+          "maxItems": 60,
+          "description": "Lista acotada de identificadores de pasos completados (ej. preparacion-1).",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48,
+            "pattern": "^[a-z0-9_\\-]+$"
+          }
+        },
+        "Actualizado_en": {
+          "type": "string",
+          "description": "Timestamp de servidor de la última actualización."
+        },
+        "Actualizado_por": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "Correo normalizado del usuario autenticado que actualizó el progreso."
+        }
+      },
+      "required": [
+        "Alcance_ID",
+        "Pasos_hechos",
+        "Actualizado_en",
+        "Actualizado_por"
+      ]
+    },
+    "RecordatorioRespuestas": {
+      "title": "RecordatorioRespuestas",
+      "description": "Respuestas Sí/No manuales de verificación de campos pendientes por sesión (PEND.1).",
+      "type": "object",
+      "properties": {
+        "Sesion_ID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador de la sesión asociada."
+        },
+        "Artista_ID": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID del artista asignado a la sesión o vacío si está sin asignar."
+        },
+        "ritual": {
+          "type": "string",
+          "enum": ["", "si", "no"],
+          "maxLength": 8
+        },
+        "verbalizacion": {
+          "type": "string",
+          "enum": ["", "si", "no"],
+          "maxLength": 8
+        },
+        "bloques_v": {
+          "type": "string",
+          "enum": ["", "si", "no"],
+          "maxLength": 8
+        },
+        "presupuesto": {
+          "type": "string",
+          "enum": ["", "si", "no"],
+          "maxLength": 8
+        },
+        "estado": {
+          "type": "string",
+          "enum": ["", "si", "no"],
+          "maxLength": 8
+        },
+        "Actualizado_en": {
+          "type": "string",
+          "description": "Timestamp de servidor de la última actualización."
+        },
+        "Actualizado_por": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "Correo normalizado del usuario autenticado que actualizó la respuesta."
+        }
+      },
+      "required": [
+        "Sesion_ID",
+        "Artista_ID",
+        "ritual",
+        "verbalizacion",
+        "bloques_v",
+        "presupuesto",
+        "estado",
+        "Actualizado_en",
+        "Actualizado_por"
+      ]
+    },
+    "ProgresoManual": {
+      "title": "ProgresoManual",
+      "description": "Progreso granular por paso del manual de procedimiento sincronizado en Firestore (SYNC.1).",
+      "type": "object",
+      "properties": {
+        "ID_usuario": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180,
+          "description": "Correo normalizado del tatuador o artista autenticado."
+        },
+        "ID_sesion": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID de sesión opcional (vacío si es progreso general)."
+        },
+        "Paso_ID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Identificador del paso del manual (ej. preparacion-1)."
+        },
+        "Completado": {
+          "type": "boolean",
+          "description": "Estado del paso (hecho o pendiente)."
+        },
+        "Fecha_actualizacion": {
+          "type": "string",
+          "description": "Timestamp de servidor de la última actualización."
+        }
+      },
+      "required": ["ID_usuario", "Paso_ID", "Completado", "Fecha_actualizacion"]
+    },
+    "RecordatorioSiNo": {
+      "title": "RecordatorioSiNo",
+      "description": "Respuesta Sí/No individual de verificación de campos pendientes por sesión (SYNC.1).",
+      "type": "object",
+      "properties": {
+        "ID_usuario": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180,
+          "description": "Correo normalizado del tatuador o artista autenticado."
+        },
+        "ID_sesion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "Pregunta": {
+          "type": "string",
+          "enum": ["ritual", "verbalizacion", "bloques_v", "presupuesto", "estado"],
+          "maxLength": 32
+        },
+        "Respuesta": {
+          "type": "boolean",
+          "description": "true = Sí, false = No."
+        },
+        "Fecha_actualizacion": {
+          "type": "string",
+          "description": "Timestamp de servidor de la última actualización."
+        }
+      },
+      "required": ["ID_usuario", "ID_sesion", "Pregunta", "Respuesta", "Fecha_actualizacion"]
     }
   },
   "firestore": {
@@ -466,6 +1532,66 @@
     "/sesion_codigos/{sesionId}": {
       "schema": { "$ref": "#/entities/SesionCodigo" },
       "description": "Mapa privado para vincular Sesion_ID con su código de cita."
+    },
+    "/perfil_estudio/{perfilId}": {
+      "schema": { "$ref": "#/entities/PerfilEstudio" },
+      "description": "Perfil del estudio legible públicamente y editable solo por el tatuador."
+    },
+    "/clientes_recurrentes_publico/{lookupHash}": {
+      "schema": { "$ref": "#/entities/ClienteRecurrentePublico" },
+      "description": "Proyección pública controlada sin PII sensible para validación doble de clientes recurrentes."
+    },
+    "/errores/{errorId}": {
+      "schema": { "$ref": "#/entities/ErrorLog" },
+      "description": "Registro silencioso de errores para monitoreo del estudio."
+    },
+    "/logs/{logId}": {
+      "schema": { "$ref": "#/entities/SesionLog" },
+      "description": "Historial de cambios de fecha y estado en sesiones (acceso exclusivo del tatuador)."
+    },
+    "/bloqueos/{bloqueoId}": {
+      "schema": { "$ref": "#/entities/BloqueoAgenda" },
+      "description": "Bloqueos de disponibilidad en la agenda (AG.1)."
+    },
+    "/artistas/{artistaUid}": {
+      "schema": { "$ref": "#/entities/Artista" },
+      "description": "Equipo y roles autorizados para acceder al panel (MULTI.1)."
+    },
+    "/items/{itemId}": {
+      "schema": { "$ref": "#/entities/InventarioItem" },
+      "description": "Catálogo de materiales de inventario del estudio (INV.1)."
+    },
+    "/recetas/{recetaId}": {
+      "schema": { "$ref": "#/entities/Receta" },
+      "description": "Recetario de materiales necesarios por estilo de tatuaje (INV.1)."
+    },
+    "/movimientos/{movimientoId}": {
+      "schema": { "$ref": "#/entities/MovimientoInventario" },
+      "description": "Registro inmutable de movimientos de inventario (INV.1)."
+    },
+    "/proveedores/{proveedorId}": {
+      "schema": { "$ref": "#/entities/Proveedor" },
+      "description": "Catálogo de proveedores de materiales del estudio (INV.4)."
+    },
+    "/parametros/{parametroId}": {
+      "schema": { "$ref": "#/entities/ParametrosEstudio" },
+      "description": "Parámetros globales del estudio (documento único parametros/dinky, INV.5)."
+    },
+    "/manual_progreso/{alcanceId}": {
+      "schema": { "$ref": "#/entities/ManualProgreso" },
+      "description": "Progreso sincronizado del manual de procedimiento (TUT.5), por 'general' o ID_sesion."
+    },
+    "/recordatorios_respuestas/{sesionId}": {
+      "schema": { "$ref": "#/entities/RecordatorioRespuestas" },
+      "description": "Respuestas Sí/No sincronizadas de verificación de pendientes por sesión (PEND.1)."
+    },
+    "/progreso_manual/{docId}": {
+      "schema": { "$ref": "#/entities/ProgresoManual" },
+      "description": "Progreso sincronizado por paso del manual (SYNC.1)."
+    },
+    "/recordatorios_si_no/{docId}": {
+      "schema": { "$ref": "#/entities/RecordatorioSiNo" },
+      "description": "Respuestas Sí/No sincronizadas por pregunta y sesión (SYNC.1)."
     }
   }
 }

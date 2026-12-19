@@ -48,9 +48,9 @@ function parsearTamano(value: string): {
 export const TamanoSelectField: React.FC<TamanoSelectFieldProps> = ({
   value,
   onChange,
-  labelClassName = 'block text-xs font-medium text-[#141413] mb-1',
-  selectClassName = 'w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]',
-  inputClassName = 'w-full px-2.5 py-1.5 bg-[#FAF9F6] border border-[#E5E3DD] rounded-lg text-xs font-mono tabular-nums focus:outline-none focus:border-[#141413]',
+  labelClassName = 'block text-xs font-medium text-[#181818] mb-1',
+  selectClassName = 'dinky-input-paper w-full px-3 py-2 text-sm',
+  inputClassName = 'dinky-input-paper w-full px-2.5 py-1.5 text-xs font-mono tabular-nums',
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const { seleccion, especificar, esTextoLegado } = parsearTamano(value);
@@ -89,7 +89,7 @@ export const TamanoSelectField: React.FC<TamanoSelectFieldProps> = ({
 
       {seleccion === TAMANO_SESION_OTRO && (
         <div className="mt-2">
-          <label className="block text-xs text-[#5C5B57] mb-1">
+          <label className="block text-xs text-[#55534D] mb-1">
             Especificar tamaño en cm
           </label>
           <input

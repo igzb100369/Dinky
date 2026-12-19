@@ -118,6 +118,139 @@ export function formatearLineaAnalisisPresupuesto(
   return `Presupuesto del cliente: ${analisis.presupuestoCliente} | Presupuesto del arquetipo: ${analisis.presupuestoArquetipo} | Estado: ${analisis.estado} | Recomendación: ${analisis.recomendacion}`;
 }
 
+export function parsearLineaAnalisisPresupuesto(
+  texto: string,
+  presupuestoClienteFallback?: string,
+  presupuestoArquetipoFallback?: string,
+): AnalisisPresupuestoGuardado | null {
+  const bruto = (texto ?? '').trim();
+  const clienteFallback = (presupuestoClienteFallback ?? '').trim();
+  const arqFallback = (presupuestoArquetipoFallback ?? '').trim() || null;
+
+  if (!bruto) {
+    if (!clienteFallback) return null;
+    return {
+      presupuestoCliente: clienteFallback,
+      presupuestoArquetipo: arqFallback,
+      estado: null,
+      recomendacion: null,
+    };
+  }
+
+  const lineaMatch = bruto.match(/Presupuesto del cliente:\s*([^\r\n]+)/i);
+  const contenido = lineaMatch?.[1]?.trim() || bruto;
+  const partes = contenido.split('|').map((p) => p.trim()).filter(Boolean);
+  const presupuestoCliente =
+    (partes[0] && !/^Presupuesto del arquetipo:/i.test(partes[0])
+      ? partes[0]
+      : clienteFallback) || clienteFallback;
+
+  if (!presupuestoCliente) return null;
+
+  let presupuestoArquetipo: string | null = null;
+  let estado: EstadoDesviacionPresupuesto | null = null;
+  let recomendacion: string | null = null;
+
+  for (const parte of partes) {
+    const mArq = parte.match(/^Presupuesto del arquetipo:\s*(.+)$/i);
+    if (mArq) {
+      presupuestoArquetipo = mArq[1].trim();
+      continue;
+    }
+    const mEstado = parte.match(
+      /^Estado:\s*(Alineado|Bajo|Alto|Atípico)$/i,
+    );
+    if (mEstado) {
+      const raw = mEstado[1].toLowerCase();
+      if (raw === 'alineado') estado = 'Alineado';
+      else if (raw === 'bajo') estado = 'Bajo';
+      else if (raw === 'alto') estado = 'Alto';
+      else if (raw === 'atípico') estado = 'Atípico';
+      continue;
+    }
+    const mRec = parte.match(/^Recomendación:\s*(.+)$/i);
+    if (mRec) {
+      recomendacion = mRec[1].trim();
+    }
+  }
+
+  return {
+    presupuestoCliente,
+    presupuestoArquetipo: presupuestoArquetipo || arqFallback,
+    estado,
+    recomendacion,
+  };
+}
+
+export function obtenerAnalisisPresupuestoDeSesion(opts: {
+  analisisPresupuesto?: string;
+  presupuestoCliente?: string;
+  presupuestoArquetipo?: string;
+  notasCliente?: string;
+}): AnalisisPresupuestoGuardado | null {
+  const directo = parsearLineaAnalisisPresupuesto(
+    opts.analisisPresupuesto ?? '',
+    opts.presupuestoCliente,
+    opts.presupuestoArquetipo,
+  );
+  if (directo) return directo;
+
+  // Respaldo solo con Notas del cliente si la sesión heredada aún no tiene Presupuesto_cliente
+  if (opts.notasCliente) {
+    return extraerAnalisisPresupuestoGuardado('', opts.notasCliente, opts.presupuestoArquetipo);
+  }
+  return null;
+}
+
+export function extraerYLimpiarPresupuestoDeNotas(
+  notasSesion: string,
+): {
+  notasLimpias: string;
+  presupuestoCliente: string;
+  analisisPresupuesto: string;
+  encontrado: boolean;
+} {
+  const texto = notasSesion || '';
+  if (!texto) {
+    return {
+      notasLimpias: '',
+      presupuestoCliente: '',
+      analisisPresupuesto: '',
+      encontrado: false,
+    };
+  }
+
+  const lineas = texto.split(/\r?\n/);
+  const restantes: string[] = [];
+  let presupuestoCliente = '';
+  let analisisPresupuesto = '';
+  let encontrado = false;
+
+  for (const linea of lineas) {
+    const match = linea.match(/^\s*Presupuesto del cliente:\s*(.+)$/i);
+    if (match) {
+      encontrado = true;
+      const limpiaLinea = linea.trim();
+      if (!analisisPresupuesto) {
+        analisisPresupuesto = limpiaLinea;
+      }
+      if (!presupuestoCliente) {
+        const primerBloque = match[1].split('|')[0]?.trim() ?? '';
+        presupuestoCliente = primerBloque;
+      }
+      continue;
+    }
+    restantes.push(linea);
+  }
+
+  return {
+    notasLimpias: restantes.join('\n').replace(/^\n+|\n+$/g, ''),
+    presupuestoCliente,
+    analisisPresupuesto,
+    encontrado,
+  };
+}
+
 export function extraerAnalisisPresupuestoGuardado(
   notasSesion: string,
   notasCliente?: string,
@@ -127,46 +260,12 @@ export function extraerAnalisisPresupuestoGuardado(
   for (const fuente of fuentes) {
     const lineaMatch = fuente.match(/Presupuesto del cliente:\s*([^\r\n]+)/i);
     if (!lineaMatch?.[1]?.trim()) continue;
-    const linea = lineaMatch[1].trim();
-    const partes = linea.split('|').map((p) => p.trim());
-    const presupuestoCliente = partes[0];
-    if (!presupuestoCliente) continue;
-
-    let presupuestoArquetipo: string | null = null;
-    let estado: EstadoDesviacionPresupuesto | null = null;
-    let recomendacion: string | null = null;
-
-    for (const parte of partes.slice(1)) {
-      const mArq = parte.match(/^Presupuesto del arquetipo:\s*(.+)$/i);
-      if (mArq) {
-        presupuestoArquetipo = mArq[1].trim();
-        continue;
-      }
-      const mEstado = parte.match(
-        /^Estado:\s*(Alineado|Bajo|Alto|Atípico)$/i,
-      );
-      if (mEstado) {
-        const raw = mEstado[1].toLowerCase();
-        if (raw === 'alineado') estado = 'Alineado';
-        else if (raw === 'bajo') estado = 'Bajo';
-        else if (raw === 'alto') estado = 'Alto';
-        else if (raw === 'atípico') estado = 'Atípico';
-        continue;
-      }
-      const mRec = parte.match(/^Recomendación:\s*(.+)$/i);
-      if (mRec) {
-        recomendacion = mRec[1].trim();
-      }
-    }
-
-    return {
-      presupuestoCliente,
-      presupuestoArquetipo:
-        presupuestoArquetipo ||
-        (presupuestoArquetipoSesion?.trim() || null),
-      estado,
-      recomendacion,
-    };
+    const parsed = parsearLineaAnalisisPresupuesto(
+      `Presupuesto del cliente: ${lineaMatch[1].trim()}`,
+      undefined,
+      presupuestoArquetipoSesion,
+    );
+    if (parsed) return parsed;
   }
   return null;
 }

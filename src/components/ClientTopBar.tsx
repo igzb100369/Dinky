@@ -1,5 +1,7 @@
 import React from 'react';
 import { Home, Lock } from 'lucide-react';
+import { DinkyLogo } from './DinkyLogo';
+import { DinkyMotionButton } from './DinkyMotifs';
 
 interface ClientTopBarProps {
   variant?: 'light' | 'dark';
@@ -8,32 +10,34 @@ interface ClientTopBarProps {
 }
 
 export const ClientTopBar: React.FC<ClientTopBarProps> = ({
-  variant = 'light',
+  variant = 'dark',
   onIrInicio,
   onIrAAccesoTatuador,
 }) => {
-  const isDark = variant === 'dark';
+  const isTransparent = variant === 'dark';
 
   return (
     <header
-      className={`w-full h-[52px] px-4 sm:px-6 shrink-0 z-40 ${
-        isDark
-          ? 'bg-transparent text-[#FAF9F6]'
-          : 'sticky top-0 bg-[#F7F6F3]/90 backdrop-blur-sm text-[#141413]'
+      className={`w-full h-[56px] px-4 sm:px-6 shrink-0 z-40 ${
+        isTransparent
+          ? 'bg-[#141517]/65 backdrop-blur-md border-b border-[#6E7378]/25 text-[#F5F5F3]'
+          : 'sticky top-0 bg-[#141517]/90 backdrop-blur-md border-b border-[#6E7378]/30 text-[#F5F5F3]'
       }`}
     >
       <div className="max-w-4xl mx-auto h-full flex items-center justify-between gap-4">
-        <div className="flex items-center gap-1 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={onIrInicio}
-            className={`font-display text-lg font-bold tracking-tight whitespace-nowrap shrink-0 px-1.5 py-1 rounded-md transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 ${
-              isDark
-                ? 'text-[#FAF9F6] focus-visible:outline-[#FAF9F6]'
-                : 'text-[#141413] focus-visible:outline-[#141413]'
-            }`}
+            className="flex items-center gap-2.5 px-1.5 py-1 rounded-[4px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A373] whitespace-nowrap shrink-0"
           >
-            DINKY
+            <DinkyLogo className="h-7 w-7 object-contain rounded-[2px] shrink-0" />
+            <span className="font-display text-lg sm:text-xl font-bold tracking-[0.14em] uppercase text-[#F5F5F3]">
+              DINKY
+            </span>
+            <span className="hidden sm:inline font-script text-xl text-[#D4A373] leading-none">
+              Tatuajes de Autor
+            </span>
           </button>
 
           <div className="relative group inline-flex items-center">
@@ -42,39 +46,27 @@ export const ClientTopBar: React.FC<ClientTopBarProps> = ({
               onClick={onIrInicio}
               title="Volver al inicio"
               aria-label="Volver al inicio"
-              className={`min-w-[44px] min-h-[44px] w-11 h-11 inline-flex items-center justify-center rounded-md bg-transparent border-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                isDark
-                  ? 'text-[#C9C6BE] hover:text-[#FAF9F6] focus-visible:outline-[#FAF9F6]'
-                  : 'text-[#5C5B57] hover:text-[#141413] focus-visible:outline-[#141413]'
-              }`}
+              className="min-w-[44px] min-h-[44px] w-11 h-11 inline-flex items-center justify-center rounded-[4px] bg-transparent border-0 text-[#B8BCC2] hover:text-[#F5F5F3] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A373]"
             >
-              <Home className="w-6 h-6" aria-hidden="true" />
+              <Home className="w-5 h-5" aria-hidden="true" />
             </button>
             <span
               role="tooltip"
-              className={`pointer-events-none absolute left-1/2 -translate-x-1/2 top-full mt-1 px-2 py-1 rounded text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 ${
-                isDark
-                  ? 'bg-[#1C1B19] text-[#FAF9F6] border border-white/15'
-                  : 'bg-[#141413] text-[#FAF9F6]'
-              }`}
+              className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-full mt-1 px-2.5 py-1 rounded-[4px] text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 bg-[#232629] text-[#F5F5F3] border border-[#6E7378]"
             >
               Volver al inicio
             </span>
           </div>
         </div>
 
-        <button
+        <DinkyMotionButton
           type="button"
           onClick={onIrAAccesoTatuador}
-          className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-transparent border-0 focus-visible:outline-2 focus-visible:outline-offset-2 ${
-            isDark
-              ? 'text-[#C9C6BE] hover:text-[#FAF9F6] focus-visible:outline-[#FAF9F6]'
-              : 'text-[#5C5B57] hover:text-[#141413] focus-visible:outline-[#141413]'
-          }`}
+          className="px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#6E7378]/50 bg-[#232629]/80 text-[#B8BCC2] hover:text-[#F5F5F3] hover:border-[#D4A373]/70 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A373]"
         >
           <Lock className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Acceso Tatuador</span>
-        </button>
+        </DinkyMotionButton>
       </div>
     </header>
   );

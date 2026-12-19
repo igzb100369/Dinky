@@ -1,14 +1,27 @@
-import React from 'react';
-import { Download, Printer } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ChevronDown, Download, FileDown, Printer } from 'lucide-react';
 import { obtenerPerfilArquetipo } from '../engine/archetypeEngine';
 import { Cliente, PerfilEstudio, Sesion } from '../types/dinky';
-import { obtenerFraseSecundariaArquetipo } from '../utils/narrativaRitual';
+import {
+  AVISO_REFERENCIA_CULTURAL,
+  obtenerFraseSecundariaArquetipo,
+  obtenerRecomendacionesArquetipo,
+} from '../utils/narrativaRitual';
 import { construirLineasSelloEstudio } from '../utils/perfilEstudioHelpers';
+import { extraerVerbalizacion } from '../utils/verbalizacion';
+import {
+  CartaRitualVisual,
+  obtenerCartaRitualVisual,
+} from '../utils/cartasVisuales';
+import { DinkyLogo } from './DinkyLogo';
+import { BinderClip, DinkyMotionButton, MetalBadge } from './DinkyMotifs';
 
 interface CedulaAutorCardProps {
   sesion: Sesion;
   cliente: Cliente | null;
   perfilEstudio?: PerfilEstudio | null;
+  accionesExtra?: React.ReactNode;
+  avisoExtra?: React.ReactNode;
 }
 
 function envolverTexto(
@@ -36,12 +49,38 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
   sesion,
   cliente,
   perfilEstudio,
+  accionesExtra,
+  avisoExtra,
 }) => {
+  const [recomendacionesAbiertas, setRecomendacionesAbiertas] = useState(false);
+  const [generandoPdf, setGenerandoPdf] = useState(false);
+  const [errorPdf, setErrorPdf] = useState<string | null>(null);
+
+  useEffect(() => {
+    setErrorPdf(null);
+  }, [sesion.ID_sesion]);
   const nombreCliente = cliente?.Nombre || sesion.Correo_cliente;
   const esNoDefinido = !sesion.Arquetipo || sesion.Arquetipo === 'No definido';
   const perfil = obtenerPerfilArquetipo(sesion.Arquetipo);
   const fraseSecundaria = obtenerFraseSecundariaArquetipo(sesion.Arquetipo);
   const selloEstudio = construirLineasSelloEstudio(perfilEstudio);
+  const verbalizacion = extraerVerbalizacion(sesion.Notas_sesión);
+  const figuraVerbalizada =
+    sesion.Nombre_V ||
+    verbalizacion.Sintesis_figura ||
+    verbalizacion.Intento_1 ||
+    verbalizacion.Intento_2 ||
+    '';
+  const recomendacion = !esNoDefinido
+    ? obtenerRecomendacionesArquetipo({
+        arquetipo: sesion.Arquetipo,
+        estilo: sesion.Estilo_recomendado || sesion.Estilo,
+        tamano: sesion.Tamaño_recomendado || sesion.Tamaño,
+        zona: sesion.Zona || sesion.Piezas?.[0]?.Zona,
+        etapaEmocional: perfil?.Etapa_proceso,
+        figuraVerbalizada,
+      })
+    : null;
   const consistenciaDisplay = sesion.Consistencia
     ? typeof sesion.Consistencia_puntaje === 'number'
       ? `${sesion.Consistencia} (${sesion.Consistencia_puntaje}/6)`
@@ -52,23 +91,23 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     window.print();
   };
 
-  const handleDescargarPng = () => {
+  const renderizarCanvasCedula = (): HTMLCanvasElement | null => {
     const canvas = document.createElement('canvas');
-    const baseHeight = perfil ? 1020 : 860;
+    const baseHeight = perfil ? 1060 : 900;
     canvas.width = 1200;
     canvas.height = baseHeight;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) return null;
 
     let lineasSecundaria: string[] = [];
     if (fraseSecundaria) {
-      ctx.font = 'italic 18px serif';
+      ctx.font = 'italic 18px Georgia, serif';
       lineasSecundaria = envolverTexto(ctx, fraseSecundaria, 1000).slice(0, 3);
     }
     const extraFraseSecundaria =
       lineasSecundaria.length > 0 ? 22 + lineasSecundaria.length * 26 : 0;
     const extraSelloEstudio =
-      96 +
+      110 +
       (selloEstudio.contacto ? 24 : 0) +
       (selloEstudio.ubicacion ? 24 : 0);
 
@@ -126,93 +165,203 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
 
         if (linea1) {
           lineasNombreV = [
-            { texto: linea1, x: 96 + etiquetaAncho, y: 294 },
-            { texto: linea2, x: 96, y: 316 },
+            { texto: linea1, x: 96 + etiquetaAncho, y: 316 },
+            { texto: linea2, x: 96, y: 338 },
           ];
         } else {
-          lineasNombreV = [{ texto: linea2, x: 96, y: 316 }];
+          lineasNombreV = [{ texto: linea2, x: 96, y: 338 }];
         }
         offsetExtra = 22;
       } else if (linea1) {
-        lineasNombreV = [{ texto: linea1, x: 96 + etiquetaAncho, y: 294 }];
+        lineasNombreV = [{ texto: linea1, x: 96 + etiquetaAncho, y: 316 }];
       }
     }
 
-    canvas.height = baseHeight + offsetExtra + extraFraseSecundaria + extraSelloEstudio;
+    const piezasLista =
+      sesion.Piezas && sesion.Piezas.length > 1 ? sesion.Piezas : [];
+    const extraPiezas =
+      piezasLista.length > 0 ? 64 + piezasLista.length * 34 : 0;
 
-    // Fondo papel cálido y marco sutil
-    ctx.fillStyle = '#FAF9F6';
+    const bloquesRecCedula: {
+      lineas: string[];
+      color: string;
+      font: string;
+      altoLinea: number;
+      espacioAntes: number;
+    }[] = [];
+    let extraRecomendaciones = 0;
+    if (recomendacion) {
+      ctx.font = '600 15px sans-serif';
+      const pTrad = envolverTexto(ctx, recomendacion.tradicion, 1008).slice(0, 2);
+      ctx.font = '500 16px sans-serif';
+      const p1 = envolverTexto(
+        ctx,
+        recomendacion.narrativaBreveCedula.parrafo1,
+        1008,
+      ).slice(0, 2);
+      const p2 = envolverTexto(
+        ctx,
+        recomendacion.narrativaBreveCedula.parrafo2,
+        1008,
+      ).slice(0, 3);
+      const p4 = envolverTexto(
+        ctx,
+        recomendacion.narrativaBreveCedula.parrafo4,
+        1008,
+      ).slice(0, 2);
+      ctx.font = 'italic 14px sans-serif';
+      const pAviso = envolverTexto(ctx, AVISO_REFERENCIA_CULTURAL, 1008).slice(0, 2);
+
+      if (pTrad.length > 0) {
+        bloquesRecCedula.push({
+          lineas: pTrad,
+          color: '#9E2A2B',
+          font: '600 15px sans-serif',
+          altoLinea: 22,
+          espacioAntes: 0,
+        });
+      }
+      if (p1.length > 0) {
+        bloquesRecCedula.push({
+          lineas: p1,
+          color: '#181818',
+          font: '500 16px sans-serif',
+          altoLinea: 23,
+          espacioAntes: 8,
+        });
+      }
+      if (p2.length > 0) {
+        bloquesRecCedula.push({
+          lineas: p2,
+          color: '#181818',
+          font: '500 16px sans-serif',
+          altoLinea: 23,
+          espacioAntes: 8,
+        });
+      }
+      if (p4.length > 0) {
+        bloquesRecCedula.push({
+          lineas: p4,
+          color: '#9E2A2B',
+          font: '500 16px sans-serif',
+          altoLinea: 23,
+          espacioAntes: 8,
+        });
+      }
+      if (pAviso.length > 0) {
+        bloquesRecCedula.push({
+          lineas: pAviso,
+          color: '#55534D',
+          font: 'italic 14px sans-serif',
+          altoLinea: 20,
+          espacioAntes: 10,
+        });
+      }
+
+      const altoContenido = bloquesRecCedula.reduce(
+        (acc, bloque, idx) =>
+          acc + (idx > 0 ? bloque.espacioAntes : 0) + bloque.lineas.length * bloque.altoLinea,
+        0,
+      );
+      extraRecomendaciones = 88 + altoContenido;
+    }
+
+    canvas.height =
+      baseHeight +
+      offsetExtra +
+      extraPiezas +
+      extraRecomendaciones +
+      extraFraseSecundaria +
+      extraSelloEstudio;
+
+    // Fondo dark slate + carta de baraja en papel cálido
+    ctx.fillStyle = '#141517';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = '#FFFFFF';
+    const cardGrad = ctx.createLinearGradient(48, 48, 1152, canvas.height - 48);
+    cardGrad.addColorStop(0, '#F4F1EA');
+    cardGrad.addColorStop(0.7, '#E6DEC8');
+    cardGrad.addColorStop(1, '#DDD3B9');
+    ctx.fillStyle = cardGrad;
     ctx.fillRect(48, 48, 1104, canvas.height - 96);
-    ctx.strokeStyle = '#141413';
-    ctx.lineWidth = 2;
+
+    ctx.strokeStyle = '#2A2C30';
+    ctx.lineWidth = 3;
     ctx.strokeRect(48, 48, 1104, canvas.height - 96);
 
-    // Encabezado
-    ctx.fillStyle = '#141413';
-    ctx.font = '700 32px sans-serif';
-    ctx.fillText('DINKY', 96, 120);
+    ctx.strokeStyle = 'rgba(24, 24, 24, 0.25)';
+    ctx.lineWidth = 1.25;
+    ctx.strokeRect(64, 64, 1072, canvas.height - 128);
 
-    ctx.fillStyle = '#5C5B57';
-    ctx.font = '500 18px sans-serif';
-    ctx.fillText('Cédula de Autor · Diagnóstico de Sesión', 96, 152);
+    // Emblema DINKY + firma Tatuajes de Autor
+    ctx.fillStyle = '#181818';
+    ctx.font = '700 38px "Cinzel", Georgia, serif';
+    ctx.fillText('DINKY', 96, 126);
 
-    ctx.fillStyle = '#5C5B57';
+    ctx.fillStyle = '#9E2A2B';
+    ctx.font = 'italic 30px "Alex Brush", Georgia, cursive';
+    ctx.fillText('Tatuajes de Autor', 96, 160);
+
+    ctx.fillStyle = '#55534D';
     ctx.font = '500 16px monospace';
     const meta = `${sesion.ID_sesion} · ${sesion.Fecha_sesión || 'Sin fecha'}`;
     const metaWidth = ctx.measureText(meta).width;
-    ctx.fillText(meta, 1104 - metaWidth, 120);
+    ctx.fillText(meta, 1104 - metaWidth, 122);
+
+    ctx.fillStyle = '#55534D';
+    ctx.font = '600 13px sans-serif';
+    const docLabel = 'CÉDULA DE AUTOR';
+    const docLabelW = ctx.measureText(docLabel).width;
+    ctx.fillText(docLabel, 1104 - docLabelW, 148);
 
     // Línea divisoria
-    ctx.strokeStyle = '#E5E3DD';
+    ctx.strokeStyle = 'rgba(24, 24, 24, 0.18)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(96, 180);
-    ctx.lineTo(1104, 180);
+    ctx.moveTo(96, 192);
+    ctx.lineTo(1104, 192);
     ctx.stroke();
 
     // Cliente y Arquetipo
-    ctx.fillStyle = '#5C5B57';
-    ctx.font = '500 16px sans-serif';
-    ctx.fillText('Cliente', 96, 230);
+    ctx.fillStyle = '#55534D';
+    ctx.font = '600 13px sans-serif';
+    ctx.fillText('PORTADOR DE LA PIEZA', 96, 244);
 
-    ctx.fillStyle = '#141413';
+    ctx.fillStyle = '#181818';
     ctx.font = '600 28px sans-serif';
-    ctx.fillText(nombreCliente, 96, 266);
+    ctx.fillText(nombreCliente, 96, 282);
 
     if (sesion.Nombre_V) {
-      ctx.fillStyle = '#5C5B57';
+      ctx.fillStyle = '#55534D';
       ctx.font = '500 16px sans-serif';
-      ctx.fillText('Figura verbalizada: ', 96, 294);
+      ctx.fillText('Figura verbalizada: ', 96, 316);
 
-      ctx.fillStyle = '#141413';
+      ctx.fillStyle = '#181818';
       ctx.font = '600 16px sans-serif';
       for (const linea of lineasNombreV) {
         ctx.fillText(linea.texto, linea.x, linea.y);
       }
     }
 
-    ctx.fillStyle = '#5C5B57';
-    ctx.font = '500 16px sans-serif';
-    ctx.fillText('Arquetipo', 96, 326 + offsetExtra);
+    ctx.fillStyle = '#55534D';
+    ctx.font = '600 13px sans-serif';
+    ctx.fillText('ARQUETIPO REVELADO', 96, 354 + offsetExtra);
 
     ctx.fillStyle = '#9E2A2B';
-    ctx.font = '700 48px sans-serif';
-    ctx.fillText(sesion.Arquetipo || 'No definido', 96, 380 + offsetExtra);
+    ctx.font = '700 46px "Cinzel", Georgia, serif';
+    ctx.fillText((sesion.Arquetipo || 'No definido').toUpperCase(), 96, 408 + offsetExtra);
 
     if (perfil) {
-      ctx.fillStyle = '#5C5B57';
-      ctx.font = '500 15px sans-serif';
-      const etapaEtiqueta = 'Etapa del proceso';
+      ctx.fillStyle = '#55534D';
+      ctx.font = '600 13px sans-serif';
+      const etapaEtiqueta = 'ETAPA DEL PROCESO';
       const etapaEtiquetaW = ctx.measureText(etapaEtiqueta).width;
-      ctx.fillText(etapaEtiqueta, 1104 - etapaEtiquetaW, 336 + offsetExtra);
+      ctx.fillText(etapaEtiqueta, 1104 - etapaEtiquetaW, 354 + offsetExtra);
 
-      ctx.fillStyle = '#141413';
+      ctx.fillStyle = '#181818';
       ctx.font = '600 22px sans-serif';
       const etapaW = ctx.measureText(perfil.Etapa_proceso).width;
-      ctx.fillText(perfil.Etapa_proceso, 1104 - etapaW, 370 + offsetExtra);
+      ctx.fillText(perfil.Etapa_proceso, 1104 - etapaW, 392 + offsetExtra);
     }
 
     // Grilla de datos calculados
@@ -226,37 +375,63 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     ];
 
     let x = 96;
-    let y = 450 + offsetExtra;
+    let y = 474 + offsetExtra;
     const colW = 336;
     campos.forEach(([etiqueta, valor], idx) => {
       if (idx === 3) {
         x = 96;
         y += 96;
       }
-      ctx.fillStyle = '#5C5B57';
-      ctx.font = '500 15px sans-serif';
+      ctx.fillStyle = '#55534D';
+      ctx.font = '500 14px sans-serif';
       ctx.fillText(etiqueta, x, y);
 
-      ctx.fillStyle = '#141413';
-      ctx.font = '600 22px sans-serif';
-      ctx.fillText(valor, x, y + 32);
+      ctx.fillStyle = '#181818';
+      ctx.font = '600 21px sans-serif';
+      ctx.fillText(valor, x, y + 30);
       x += colW;
     });
 
-    let cursorY = 636 + offsetExtra;
+    let cursorY = 660 + offsetExtra;
 
-    if (perfil) {
-      ctx.strokeStyle = '#E5E3DD';
+    if (piezasLista.length > 0) {
+      ctx.strokeStyle = 'rgba(24, 24, 24, 0.16)';
       ctx.beginPath();
       ctx.moveTo(96, cursorY);
       ctx.lineTo(1104, cursorY);
       ctx.stroke();
 
-      ctx.fillStyle = '#5C5B57';
-      ctx.font = '500 15px sans-serif';
-      ctx.fillText('Respuesta social', 96, cursorY + 38);
+      ctx.fillStyle = '#55534D';
+      ctx.font = '600 13px sans-serif';
+      ctx.fillText(`DESGLOSE DE PIEZAS (${piezasLista.length})`, 96, cursorY + 32);
 
-      ctx.fillStyle = '#141413';
+      piezasLista.forEach((p, idx) => {
+        const py = cursorY + 62 + idx * 34;
+        ctx.fillStyle = '#181818';
+        ctx.font = '600 16px sans-serif';
+        const detallePieza = `Pieza ${idx + 1}: ${p.Zona || 'Zona por definir'} · ${p.Tamaño || 'Tamaño por definir'}${
+          p.Arquetipo && p.Arquetipo !== 'No definido'
+            ? ` · ${p.Arquetipo}`
+            : ''
+        }`;
+        ctx.fillText(detallePieza, 96, py);
+      });
+
+      cursorY += extraPiezas;
+    }
+
+    if (perfil) {
+      ctx.strokeStyle = 'rgba(24, 24, 24, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(96, cursorY);
+      ctx.lineTo(1104, cursorY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#55534D';
+      ctx.font = '600 13px sans-serif';
+      ctx.fillText('RESPUESTA SOCIAL', 96, cursorY + 38);
+
+      ctx.fillStyle = '#181818';
       ctx.font = '500 20px sans-serif';
       const lineasSocial = envolverTexto(ctx, perfil.Respuesta_social, 1000);
       lineasSocial.slice(0, 3).forEach((linea, idx) => {
@@ -266,19 +441,46 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
       cursorY += 160;
     }
 
+    if (recomendacion) {
+      ctx.strokeStyle = 'rgba(24, 24, 24, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(96, cursorY);
+      ctx.lineTo(1104, cursorY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#55534D';
+      ctx.font = '600 13px sans-serif';
+      ctx.fillText('LO QUE TE RECOMENDAMOS', 96, cursorY + 34);
+
+      let recY = cursorY + 64;
+      bloquesRecCedula.forEach((bloque, bIdx) => {
+        if (bIdx > 0) {
+          recY += bloque.espacioAntes;
+        }
+        ctx.font = bloque.font;
+        ctx.fillStyle = bloque.color;
+        bloque.lineas.forEach((linea) => {
+          ctx.fillText(linea, 96, recY);
+          recY += bloque.altoLinea;
+        });
+      });
+
+      cursorY += extraRecomendaciones;
+    }
+
     // Frase de autor
-    ctx.strokeStyle = '#E5E3DD';
+    ctx.strokeStyle = 'rgba(24, 24, 24, 0.16)';
     ctx.beginPath();
     ctx.moveTo(96, cursorY);
     ctx.lineTo(1104, cursorY);
     ctx.stroke();
 
-    ctx.fillStyle = '#5C5B57';
-    ctx.font = '500 15px sans-serif';
-    ctx.fillText('Frase de autor', 96, cursorY + 40);
+    ctx.fillStyle = '#55534D';
+    ctx.font = '600 13px sans-serif';
+    ctx.fillText('FRASE DE AUTOR', 96, cursorY + 40);
 
-    ctx.fillStyle = '#141413';
-    ctx.font = 'italic 22px serif';
+    ctx.fillStyle = '#181818';
+    ctx.font = 'italic 22px Georgia, serif';
     const frase = sesion.Frase_autor || 'Sin diagnóstico calculado.';
     const lineas = envolverTexto(ctx, frase, 1000);
     const lineasPrincipales = lineas.slice(0, 3);
@@ -288,43 +490,165 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
 
     if (lineasSecundaria.length > 0) {
       const secundariaY = cursorY + 78 + lineasPrincipales.length * 32 + 12;
-      ctx.fillStyle = '#5C5B57';
-      ctx.font = 'italic 18px serif';
+      ctx.fillStyle = '#55534D';
+      ctx.font = 'italic 18px Georgia, serif';
       lineasSecundaria.forEach((linea, idx) => {
         ctx.fillText(linea, 96, secundariaY + idx * 26);
       });
     }
 
-    // Sello del estudio
+    // Sello metálico y firma del estudio en la esquina inferior
     const selloBaseY =
       cursorY + 78 + lineasPrincipales.length * 32 + extraFraseSecundaria + 28;
-    ctx.strokeStyle = '#E5E3DD';
+    ctx.strokeStyle = 'rgba(24, 24, 24, 0.16)';
     ctx.beginPath();
     ctx.moveTo(96, selloBaseY);
     ctx.lineTo(1104, selloBaseY);
     ctx.stroke();
 
-    ctx.fillStyle = '#5C5B57';
-    ctx.font = '600 13px sans-serif';
+    ctx.fillStyle = '#55534D';
+    ctx.font = '600 12px sans-serif';
     ctx.fillText('SELLO DEL ESTUDIO', 96, selloBaseY + 32);
 
-    ctx.fillStyle = '#141413';
-    ctx.font = '600 18px sans-serif';
-    ctx.fillText(selloEstudio.titulo, 96, selloBaseY + 60);
+    ctx.fillStyle = '#181818';
+    ctx.font = 'italic 30px "Alex Brush", Georgia, cursive';
+    ctx.fillText(selloEstudio.titulo, 96, selloBaseY + 66);
 
-    let selloCursorY = selloBaseY + 84;
+    let selloCursorY = selloBaseY + 92;
     if (selloEstudio.contacto) {
-      ctx.fillStyle = '#5C5B57';
+      ctx.fillStyle = '#55534D';
       ctx.font = '500 14px sans-serif';
       ctx.fillText(selloEstudio.contacto, 96, selloCursorY);
       selloCursorY += 24;
     }
     if (selloEstudio.ubicacion) {
-      ctx.fillStyle = '#5C5B57';
+      ctx.fillStyle = '#55534D';
       ctx.font = '500 14px sans-serif';
       ctx.fillText(selloEstudio.ubicacion, 96, selloCursorY);
     }
 
+    // Sello metálico circular en la esquina inferior derecha
+    const sealX = 1042;
+    const sealY = selloBaseY + 66;
+    ctx.fillStyle = '#232629';
+    ctx.beginPath();
+    ctx.arc(sealX, sealY, 38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#6E7378';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.strokeStyle = '#D4A373';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(sealX, sealY, 31, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#F5F5F3';
+    ctx.font = '700 11px "Cinzel", Georgia, serif';
+    const dinkySealW = ctx.measureText('DINKY').width;
+    ctx.fillText('DINKY', sealX - dinkySealW / 2, sealY + 4);
+
+    return canvas;
+  };
+
+  const cargarImagenOpcional = (src: string): Promise<HTMLImageElement | null> =>
+    new Promise((resolve) => {
+      if (!src) {
+        resolve(null);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+
+  const cargarRecursosVisualesCanvas = async (
+    canvas: HTMLCanvasElement,
+  ): Promise<void> => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Logo opcional en la cabecera (junto al emblema DINKY, sin solapar carta Bloque II)
+    const logoImg =
+      (await cargarImagenOpcional('/logo.png')) ??
+      (await cargarImagenOpcional('/logo.svg'));
+    if (logoImg) {
+      const box = 58;
+      const ratio = Math.min(
+        box / Math.max(logoImg.width, 1),
+        box / Math.max(logoImg.height, 1),
+      );
+      const dw = logoImg.width * ratio;
+      const dh = logoImg.height * ratio;
+      ctx.drawImage(logoImg, 352 + (box - dw) / 2, 102 + (box - dh) / 2, dw, dh);
+    }
+
+    // Carta del Bloque II opcional en la zona derecha superior de la tarjeta
+    const cartaBloqueII = obtenerCartaRitualVisual(sesion.Bloque_II || '');
+    if (cartaBloqueII?.imagenUrl) {
+      const cartaImg = await cargarImagenOpcional(cartaBloqueII.imagenUrl);
+      if (cartaImg) {
+        const boxW = 148;
+        const boxH = 98;
+        const x = 956;
+        const y = 212;
+        ctx.save();
+        ctx.fillStyle = '#181A1D';
+        ctx.fillRect(x, y, boxW, boxH);
+        const scale = Math.max(
+          boxW / Math.max(cartaImg.width, 1),
+          boxH / Math.max(cartaImg.height, 1),
+        );
+        const sw = boxW / scale;
+        const sh = boxH / scale;
+        const sx = (cartaImg.width - sw) / 2;
+        const sy = (cartaImg.height - sh) / 2;
+        ctx.drawImage(cartaImg, sx, sy, sw, sh, x, y, boxW, boxH);
+        ctx.strokeStyle = 'rgba(200, 125, 85, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, boxW, boxH);
+        ctx.restore();
+      }
+    }
+  };
+
+  const cargarFirmaTatuadorCanvas = async (
+    canvas: HTMLCanvasElement,
+  ): Promise<void> => {
+    const firma = sesion.Firma_tatuador?.trim();
+    if (!firma) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    await new Promise<void>((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const boxW = 220;
+        const boxH = 66;
+        const x = 790;
+        const y = canvas.height - 132;
+        const ratio = Math.min(boxW / Math.max(img.width, 1), boxH / Math.max(img.height, 1));
+        const dw = img.width * ratio;
+        const dh = img.height * ratio;
+        ctx.drawImage(img, x + (boxW - dw) / 2, y + (boxH - dh) / 2, dw, dh);
+        ctx.fillStyle = '#55534D';
+        ctx.font = '600 10px sans-serif';
+        const label = 'FIRMA DE AUTOR';
+        ctx.fillText(label, x + (boxW - ctx.measureText(label).width) / 2, y + boxH + 14);
+        resolve();
+      };
+      img.onerror = () => resolve();
+      img.src = firma;
+    });
+  };
+
+  const handleDescargarPng = async () => {
+    if (document.fonts?.ready) {
+      await document.fonts.ready.catch(() => {});
+    }
+    const canvas = renderizarCanvasCedula();
+    if (!canvas) return;
+    await cargarRecursosVisualesCanvas(canvas);
+    await cargarFirmaTatuadorCanvas(canvas);
     const url = canvas.toDataURL('image/png');
     const link = document.createElement('a');
     link.href = url;
@@ -332,161 +656,412 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     link.click();
   };
 
+  const handleDescargarPdf = async () => {
+    if (generandoPdf) return;
+    setErrorPdf(null);
+    setGenerandoPdf(true);
+    try {
+      if (document.fonts?.ready) {
+        await document.fonts.ready.catch(() => {});
+      }
+      const canvas = renderizarCanvasCedula();
+      if (!canvas) {
+        throw new Error('Canvas no disponible.');
+      }
+      await cargarRecursosVisualesCanvas(canvas);
+      await cargarFirmaTatuadorCanvas(canvas);
+      const imgData = canvas.toDataURL('image/png');
+      if (!imgData || !imgData.startsWith('data:image/png')) {
+        throw new Error('Imagen no disponible.');
+      }
+      const { jsPDF } = await import('jspdf');
+      const anchoMm = 210;
+      const altoMm = Number(((canvas.height * anchoMm) / canvas.width).toFixed(2));
+      const orientacion = altoMm >= anchoMm ? 'portrait' : 'landscape';
+      const pdf = new jsPDF({
+        orientation: orientacion,
+        unit: 'mm',
+        format: [anchoMm, altoMm],
+        compress: true,
+      });
+      pdf.setProperties({
+        title: `DINKY Cédula de Autor — ${sesion.ID_sesion}`,
+      });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      pdf.addImage(imgData, 'PNG', 0, 0, pageWidth, pageHeight, undefined, 'FAST');
+      pdf.save(`DINKY-Cedula-${sesion.ID_sesion}.pdf`);
+    } catch {
+      setErrorPdf('No pudimos generar el PDF. Intenta de nuevo.');
+    } finally {
+      setGenerandoPdf(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-[#141413]">
+          <h3 className="font-heading text-base uppercase tracking-wider text-[#F5F5F3]">
             Cédula de Autor
           </h3>
-          <p className="text-xs text-[#5C5B57]">
-            Documento visual del diagnóstico listo para imprimir o descargar.
+          <p className="text-xs text-[#B8BCC2]">
+            Carta oficial del diagnóstico lista para imprimir o descargar.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {recomendacion && (
+            <DinkyMotionButton
+              type="button"
+              aria-expanded={recomendacionesAbiertas}
+              onClick={() => setRecomendacionesAbiertas((prev) => !prev)}
+              className="px-3.5 py-2 border border-[#D4A373]/70 bg-[#232629] text-xs font-medium text-[#F5F5F3] rounded-[4px] hover:border-[#D4A373] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span>Lo que te recomendamos</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-[#D4A373] transition-transform duration-200 ${
+                  recomendacionesAbiertas ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </DinkyMotionButton>
+          )}
+          <DinkyMotionButton
             type="button"
             onClick={handleImprimir}
-            className="px-3.5 py-2 border border-[#E5E3DD] bg-white text-xs font-medium text-[#141413] rounded-lg hover:bg-[#FAF9F6] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3.5 py-2 border border-[#6E7378] bg-[#232629] text-xs font-medium text-[#F5F5F3] rounded-[4px] hover:border-[#D4A373] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" aria-hidden="true" />
             Imprimir cédula
-          </button>
-          <button
+          </DinkyMotionButton>
+          {accionesExtra}
+          <DinkyMotionButton
             type="button"
-            onClick={handleDescargarPng}
-            className="px-3.5 py-2 bg-[#141413] text-white text-xs font-medium rounded-lg hover:bg-[#2B2B29] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+            disabled={generandoPdf}
+            onClick={() => void handleDescargarPdf()}
+            className="px-3.5 py-2 border border-[#D4A373]/70 bg-[#232629] hover:border-[#D4A373] text-[#F5F5F3] text-xs font-semibold rounded-[4px] disabled:opacity-60 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <FileDown className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
+            {generandoPdf ? 'Generando PDF...' : 'Descargar PDF'}
+          </DinkyMotionButton>
+          <DinkyMotionButton
+            type="button"
+            onClick={() => void handleDescargarPng()}
+            className="px-3.5 py-2 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-xs font-semibold rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             Descargar imagen
-          </button>
+          </DinkyMotionButton>
         </div>
       </div>
 
-      <article className="cedula-imprimible bg-white border border-[#141413] rounded-xl p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-[#E5E3DD] pb-5">
-          <div>
-            <div className="font-display text-2xl font-bold tracking-tight text-[#141413]">
-              DINKY
-            </div>
-            <div className="text-xs text-[#5C5B57] mt-0.5">
-              Cédula de Autor · Estudio de Tatuajes
-            </div>
-          </div>
-          <div className="text-left sm:text-right font-mono text-xs text-[#5C5B57] tabular-nums">
-            <div>{sesion.ID_sesion}</div>
-            <div>{sesion.Fecha_sesión || 'Fecha por definir'}</div>
-          </div>
+      {errorPdf && (
+        <div
+          role="alert"
+          className="no-print px-4 py-2.5 bg-[#991B1B]/20 border border-[#F87171]/40 rounded-[4px] text-xs text-[#FECACA] flex items-center justify-between gap-3"
+        >
+          <span>{errorPdf}</span>
+          <button
+            type="button"
+            onClick={() => setErrorPdf(null)}
+            className="text-[#FECACA] hover:text-white underline whitespace-nowrap"
+          >
+            Cerrar
+          </button>
         </div>
+      )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+      {avisoExtra}
+
+      {recomendacion && recomendacionesAbiertas && (
+        <div className="no-print bg-[#141517] border border-[#D4A373]/45 rounded-[4px] p-5 space-y-2.5 text-sm text-[#F5F5F3]">
+          <div className="font-heading text-xs uppercase tracking-wider text-[#D4A373]">
+            Lo que te recomendamos · {sesion.Arquetipo}
+          </div>
+          <p className="text-xs font-medium text-[#E2B48A] leading-relaxed">
+            {recomendacion.tradicion}
+          </p>
+          <p className="text-xs sm:text-sm text-[#F4F1EA]/90 leading-relaxed">
+            {recomendacion.narrativaBreveCedula.parrafo1}
+          </p>
+          <p className="text-xs sm:text-sm text-[#F4F1EA]/90 leading-relaxed">
+            {recomendacion.narrativaBreveCedula.parrafo2}
+          </p>
+          <p className="text-xs text-[#D4A373] font-medium pt-1">
+            {recomendacion.narrativaBreveCedula.parrafo4}
+          </p>
+          <p className="text-[11px] text-[#B8BCC2] italic border-t border-white/10 pt-2 leading-relaxed">
+            {AVISO_REFERENCIA_CULTURAL}
+          </p>
+        </div>
+      )}
+
+      <article className="cedula-imprimible dinky-deck-card p-7 sm:p-10 space-y-6">
+        <BinderClip align="right" />
+
+        {/* Cabecera de carta de baraja */}
+        <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[#181818]/18 pb-5">
+          <div className="flex items-center gap-3.5">
+            <DinkyLogo className="h-12 w-12 sm:h-14 sm:w-14 object-contain rounded-[3px] shrink-0" />
+            <div>
+              <div className="font-display text-3xl sm:text-4xl font-bold tracking-[0.12em] uppercase text-[#181818] leading-none">
+                DINKY
+              </div>
+              <div className="font-script text-2xl sm:text-3xl text-[#9E2A2B] leading-tight mt-0.5">
+                Tatuajes de Autor
+              </div>
+            </div>
+          </div>
+
+          <div className="text-left sm:text-right space-y-1.5">
+            <div className="text-[10px] font-heading uppercase tracking-[0.18em] text-[#55534D]">
+              Cédula de Autor · Carta Oficial
+            </div>
+            <div className="font-mono text-xs text-[#181818] tabular-nums">
+              {sesion.ID_sesion} · {sesion.Fecha_sesión || 'Fecha por definir'}
+            </div>
+          </div>
+        </header>
+
+        {/* Portador, carta Bloque II y Arquetipo destacado */}
+        <div
+          className={`grid grid-cols-1 gap-6 items-end ${
+            sesion.Bloque_II ? 'md:grid-cols-[1fr_180px_1fr]' : 'md:grid-cols-2'
+          }`}
+        >
           <div>
-            <div className="text-xs text-[#5C5B57]">Cliente</div>
-            <div className="text-xl font-semibold text-[#141413] mt-0.5">
+            <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+              Portador
+            </div>
+            <div className="text-xl sm:text-2xl font-semibold text-[#181818] mt-0.5">
               {nombreCliente}
             </div>
             {sesion.Nombre_V && (
-              <div className="text-xs text-[#5C5B57] mt-1">
-                Figura verbalizada: <span className="text-[#141413] font-medium">{sesion.Nombre_V}</span>
+              <div className="text-xs text-[#55534D] mt-1">
+                Figura verbalizada:{' '}
+                <span className="text-[#181818] font-semibold">
+                  {sesion.Nombre_V}
+                </span>
               </div>
             )}
           </div>
 
-          <div className="md:text-right">
-            <div className="text-xs text-[#5C5B57]">Arquetipo</div>
+          {sesion.Bloque_II && (
+            <div className="w-full max-w-[180px] md:mx-auto space-y-1">
+              <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D] md:text-center">
+                Carta · Bloque II
+              </div>
+              <CartaRitualVisual opcion={sesion.Bloque_II} compacto />
+            </div>
+          )}
+
+          <div className="md:text-right space-y-1.5">
+            <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+              Arquetipo
+            </div>
             <div
-              className={`text-3xl font-bold tracking-tight mt-0.5 ${
-                esNoDefinido ? 'text-[#5C5B57]' : 'text-[#9E2A2B]'
+              className={`font-display text-3xl sm:text-4xl font-bold tracking-[0.06em] uppercase leading-none ${
+                esNoDefinido ? 'text-[#55534D]' : 'text-[#9E2A2B]'
               }`}
             >
               {sesion.Arquetipo || 'No definido'}
             </div>
             {perfil && (
-              <div className="text-xs text-[#5C5B57] mt-1">
-                Etapa del proceso:{' '}
-                <span className="text-[#141413] font-semibold">
-                  {perfil.Etapa_proceso}
-                </span>
+              <div className="pt-1 flex md:justify-end">
+                <MetalBadge label={perfil.Etapa_proceso} tono="cobre" />
               </div>
             )}
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 pt-4 border-t border-[#E5E3DD]">
+        {/* Lectura técnica de la carta */}
+        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 pt-4 border-t border-[#181818]/18">
           <div>
-            <dt className="text-xs text-[#5C5B57]">Consistencia</dt>
-            <dd className="text-sm font-semibold text-[#141413] mt-1">
+            <dt className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+              Consistencia
+            </dt>
+            <dd className="text-sm font-semibold text-[#181818] mt-1">
               {consistenciaDisplay}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-[#5C5B57]">Estilo recomendado</dt>
-            <dd className="text-sm font-semibold text-[#141413] mt-1">
+            <dt className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+              Estilo recomendado
+            </dt>
+            <dd className="text-sm font-semibold text-[#181818] mt-1">
               {sesion.Estilo_recomendado || '—'}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-[#5C5B57]">Tamaño recomendado</dt>
-            <dd className="text-sm font-mono font-semibold tabular-nums text-[#141413] mt-1">
+            <dt className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+              Tamaño recomendado
+            </dt>
+            <dd className="text-sm font-mono font-semibold tabular-nums text-[#181818] mt-1">
               {sesion.Tamaño_recomendado || '—'}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-[#5C5B57]">Sesiones recomendadas</dt>
-            <dd className="text-sm font-mono font-semibold tabular-nums text-[#141413] mt-1">
+            <dt className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+              Sesiones
+            </dt>
+            <dd className="text-sm font-mono font-semibold tabular-nums text-[#181818] mt-1">
               {sesion.Sesiones_recomendadas || '—'}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-[#5C5B57]">Presupuesto estimado</dt>
+            <dt className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+              Presupuesto est.
+            </dt>
             <dd className="text-sm font-mono font-semibold tabular-nums text-[#9E2A2B] mt-1">
               {sesion.Presupuesto_estimado || '—'}
             </dd>
           </div>
         </dl>
 
+        {sesion.Piezas && sesion.Piezas.length > 1 && (
+          <div className="pt-4 border-t border-[#181818]/18 space-y-2.5">
+            <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+              Desglose por pieza ({sesion.Piezas.length})
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {sesion.Piezas.map((p, idx) => (
+                <div
+                  key={`cedula-pieza-${idx}`}
+                  className="dinky-paper-inset px-3.5 py-2.5 text-xs space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                      Pieza {idx + 1}
+                    </span>
+                    {p.Arquetipo && p.Arquetipo !== 'No definido' && (
+                      <span className="font-semibold text-[#9E2A2B]">
+                        {p.Arquetipo}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[#55534D]">
+                    {p.Zona || 'Zona por definir'} ·{' '}
+                    <span className="font-mono text-[#181818] tabular-nums">
+                      {p.Tamaño || 'Tamaño por definir'}
+                    </span>
+                    {p.Sesiones_recomendadas
+                      ? ` · ${p.Sesiones_recomendadas} sesión(es)`
+                      : ''}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {perfil && (
-          <div className="pt-5 border-t border-[#E5E3DD] grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="pt-5 border-t border-[#181818]/18 grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <div className="text-xs text-[#5C5B57] mb-1">Etapa del proceso</div>
-              <p className="text-sm font-semibold text-[#141413]">
+              <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D] mb-1">
+                Etapa del proceso
+              </div>
+              <p className="text-sm font-semibold text-[#181818]">
                 {perfil.Etapa_proceso}
               </p>
             </div>
             <div className="md:col-span-2">
-              <div className="text-xs text-[#5C5B57] mb-1">Respuesta social</div>
-              <p className="text-sm text-[#141413] leading-relaxed">
+              <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D] mb-1">
+                Respuesta social
+              </div>
+              <p className="text-sm text-[#181818] leading-relaxed">
                 {perfil.Respuesta_social}
               </p>
             </div>
           </div>
         )}
 
-        <div className="pt-5 border-t border-[#E5E3DD]">
-          <div className="text-xs text-[#5C5B57] mb-1.5">Frase de autor</div>
-          <p className="text-base italic text-[#141413] leading-relaxed">
-            {sesion.Frase_autor || 'Completa los 4 bloques del ritual para generar la frase de autor.'}
+        {recomendacion && (
+          <div className="pt-5 border-t border-[#181818]/18 space-y-2.5">
+            <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+              Lo que te recomendamos
+            </div>
+            <div className="space-y-2 text-xs text-[#181818] leading-relaxed">
+              <p className="font-semibold text-[#9E2A2B]">
+                {recomendacion.tradicion}
+              </p>
+              <p>{recomendacion.narrativaBreveCedula.parrafo1}</p>
+              <p>{recomendacion.narrativaBreveCedula.parrafo2}</p>
+              <p className="font-medium text-[#9E2A2B]">
+                {recomendacion.narrativaBreveCedula.parrafo4}
+              </p>
+              <p className="text-[11px] text-[#55534D] italic pt-1 border-t border-[#181818]/10">
+                {AVISO_REFERENCIA_CULTURAL}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Frase de autor */}
+        <div className="dinky-paper-inset p-5 space-y-2">
+          <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+            Frase de autor
+          </div>
+          <p className="text-base sm:text-lg italic font-serif text-[#181818] leading-relaxed">
+            &ldquo;
+            {sesion.Frase_autor ||
+              'Completa los 4 bloques del ritual para generar la frase de autor.'}
+            &rdquo;
           </p>
           {fraseSecundaria && (
-            <p className="text-sm italic text-[#5C5B57] leading-relaxed mt-2">
+            <p className="text-sm italic font-serif text-[#55534D] leading-relaxed pt-1">
               {fraseSecundaria}
             </p>
           )}
         </div>
 
-        <footer className="pt-5 border-t border-[#E5E3DD] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-[#5C5B57]">
-          <div>
-            <div className="uppercase tracking-wider text-[10px] font-semibold text-[#5C5B57]">
+        {/* Sello metálico y firma script en la esquina inferior */}
+        <footer className="pt-5 border-t border-[#181818]/18 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <div className="space-y-1 text-xs text-[#55534D]">
+            <div className="uppercase tracking-[0.16em] text-[10px] font-heading font-semibold text-[#55534D]">
               Sello del estudio
             </div>
-            <div className="text-sm font-semibold text-[#141413] mt-0.5">
+            <div className="text-sm font-semibold text-[#181818]">
               {selloEstudio.titulo}
             </div>
-          </div>
-          <div className="sm:text-right space-y-0.5">
             {selloEstudio.contacto && <div>{selloEstudio.contacto}</div>}
             {selloEstudio.ubicacion && <div>{selloEstudio.ubicacion}</div>}
+          </div>
+
+          <div className="flex items-center gap-3.5 sm:justify-end">
+            <div className="text-right">
+              {sesion.Firma_tatuador ? (
+                <div className="flex flex-col items-end">
+                  <img
+                    src={sesion.Firma_tatuador}
+                    alt="Firma digital del tatuador"
+                    className="h-12 w-auto max-w-[180px] object-contain"
+                  />
+                  <div className="w-40 border-t border-[#181818]/40 mt-0.5" />
+                </div>
+              ) : (
+                <div className="font-script text-2xl sm:text-3xl text-[#181818] leading-none">
+                  {selloEstudio.titulo || 'Dinky'}
+                </div>
+              )}
+              <div className="text-[10px] font-heading uppercase tracking-[0.18em] text-[#55534D] mt-1">
+                Firma de Autor
+              </div>
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="w-14 h-14 rounded-full bg-gradient-to-b from-[#2F3338] to-[#1A1C1F] border-2 border-[#6E7378] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_10px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0"
+            >
+              <div className="w-11 h-11 rounded-full border border-[#D4A373]/70 flex flex-col items-center justify-center text-center">
+                <span className="font-display text-[9px] font-bold tracking-[0.14em] text-[#F5F5F3] leading-none">
+                  DINKY
+                </span>
+                <span className="text-[7px] font-mono text-[#D4A373] mt-0.5 leading-none">
+                  AUTOR
+                </span>
+              </div>
+            </div>
           </div>
         </footer>
       </article>

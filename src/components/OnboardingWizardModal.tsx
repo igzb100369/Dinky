@@ -1,0 +1,549 @@
+import React, { useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  User,
+} from 'lucide-react';
+import {
+  guardarParametrosEstudio,
+  guardarPerfilEstudio,
+} from '../services/dinkyDb';
+import {
+  type ModoSistema,
+  PARAMETROS_ESTUDIO_INICIAL,
+  type ParametrosEstudio,
+  type PerfilEstudio,
+} from '../types/dinky';
+import {
+  obtenerSaludoBienvenidaAleatorio,
+  TONO_DINKY,
+} from '../utils/personalidadDinky';
+import {
+  CODIGO_PAIS_POR_DEFECTO,
+  formatearTelefono,
+  validarTelefonoOpcional,
+} from '../utils/telefono';
+import { BinderClip, DinkyMotionButton } from './DinkyMotifs';
+import { TelefonoInput } from './TelefonoInput';
+
+interface OnboardingWizardModalProps {
+  perfilActual: PerfilEstudio;
+  parametrosActuales: ParametrosEstudio | null;
+  correoDefecto: string;
+  onCompletado: (res: {
+    parametros: ParametrosEstudio;
+    perfil: PerfilEstudio;
+  }) => void;
+}
+
+export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
+  perfilActual,
+  parametrosActuales,
+  correoDefecto,
+  onCompletado,
+}) => {
+  const [paso, setPaso] = useState<0 | 1 | 2 | 3>(0);
+  const [saludoBienvenida] = useState<string>(() =>
+    obtenerSaludoBienvenidaAleatorio(),
+  );
+  const [modo, setModo] = useState<ModoSistema>(
+    parametrosActuales?.Modo_sistema ?? 'independiente',
+  );
+  const [nombreEstudio, setNombreEstudio] = useState<string>(
+    parametrosActuales?.Nombre_estudio ?? 'DINKY Estudio de Tatuajes',
+  );
+  const [cantidadArtistas, setCantidadArtistas] = useState<string>(
+    parametrosActuales?.Cantidad_artistas
+      ? String(parametrosActuales.Cantidad_artistas)
+      : '2',
+  );
+  const [nombreTatuador, setNombreTatuador] = useState<string>(
+    perfilActual.nombreTatuador || 'DINKY',
+  );
+  const [telefono, setTelefono] = useState<string>(perfilActual.telefono || '');
+  const [correo, setCorreo] = useState<string>(
+    perfilActual.correo || correoDefecto || '',
+  );
+  const [instagram, setInstagram] = useState<string>(
+    perfilActual.instagram || '',
+  );
+  const [whatsapp, setWhatsapp] = useState<string>(perfilActual.whatsapp || '');
+  const [direccion, setDireccion] = useState<string>(
+    perfilActual.direccion || '',
+  );
+  const [horarios, setHorarios] = useState<string>(perfilActual.horarios || '');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const codigoPais = parametrosActuales?.Codigo_pais ?? CODIGO_PAIS_POR_DEFECTO;
+
+  const validarPaso2 = (): string | null => {
+    if (!nombreTatuador.trim()) {
+      return modo === 'independiente'
+        ? 'Indica el nombre del tatuador.'
+        : 'Indica el nombre del dueño o responsable.';
+    }
+    if (modo === 'estudio') {
+      if (!nombreEstudio.trim()) {
+        return 'Indica el nombre del estudio.';
+      }
+      const cant = Number(cantidadArtistas);
+      if (!Number.isInteger(cant) || cant < 1 || cant > 100) {
+        return 'Indica una cantidad válida de artistas (entre 1 y 100).';
+      }
+    }
+    const telCheck = validarTelefonoOpcional(telefono, codigoPais);
+    if (!telCheck.valido) {
+      return telCheck.error ?? 'Número de teléfono inválido.';
+    }
+    const waCheck = validarTelefonoOpcional(whatsapp, codigoPais);
+    if (!waCheck.valido) {
+      return waCheck.error ?? 'Número de WhatsApp inválido.';
+    }
+    return null;
+  };
+
+  const avanzarPaso = () => {
+    setError(null);
+    if (paso === 1) {
+      setPaso(2);
+      return;
+    }
+    if (paso === 2) {
+      const msg = validarPaso2();
+      if (msg) {
+        setError(msg);
+        return;
+      }
+      setPaso(3);
+    }
+  };
+
+  const handleGuardar = async () => {
+    const msg = validarPaso2();
+    if (msg) {
+      setError(msg);
+      setPaso(2);
+      return;
+    }
+    setGuardando(true);
+    setError(null);
+    try {
+      const base = parametrosActuales ?? PARAMETROS_ESTUDIO_INICIAL;
+      const cantNum =
+        modo === 'estudio'
+          ? Math.max(1, Math.min(100, Math.round(Number(cantidadArtistas) || 2)))
+          : 1;
+
+      const telNorm = validarTelefonoOpcional(telefono, codigoPais).valor;
+      const waNorm = validarTelefonoOpcional(whatsapp, codigoPais).valor;
+      const perfilAGuardar: PerfilEstudio = {
+        nombreTatuador: nombreTatuador.trim(),
+        telefono: telNorm,
+        correo: correo.trim(),
+        instagram: instagram.trim(),
+        whatsapp: waNorm,
+        direccion: direccion.trim(),
+        horarios: horarios.trim(),
+        actualizadoEn: new Date().toISOString(),
+      };
+
+      const [paramsGuardados, resPerfil] = await Promise.all([
+        guardarParametrosEstudio({
+          Costo_hora: base.Costo_hora,
+          Margen_seguridad: base.Margen_seguridad,
+          Moneda_base: base.Moneda_base,
+          Tasa_bcv: base.Tasa_bcv,
+          Horas_sesion_estandar: base.Horas_sesion_estandar,
+          Notas: base.Notas ?? '',
+          Modo_sistema: modo,
+          Nombre_estudio: modo === 'estudio' ? nombreEstudio.trim() : '',
+          Cantidad_artistas: cantNum,
+        }),
+        guardarPerfilEstudio(perfilAGuardar),
+      ]);
+
+      onCompletado({
+        parametros: paramsGuardados,
+        perfil: resPerfil.perfil,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No pudimos guardar la configuración inicial. Intenta de nuevo.',
+      );
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="onboarding-titulo"
+      className="fixed inset-0 z-50 bg-[#141517]/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+    >
+      <div className="dinky-paper-sheet w-full max-w-2xl p-6 sm:p-8 space-y-6 my-auto">
+        <BinderClip />
+
+        {paso === 0 ? (
+          <div className="py-6 sm:py-8 text-center space-y-6">
+            <span className="inline-block text-[11px] font-heading uppercase tracking-[0.22em] text-[#9E2A2B] font-semibold">
+              DINKY Estudio de Tatuajes
+            </span>
+            <h2
+              id="onboarding-titulo"
+              className="font-heading text-2xl sm:text-3xl font-semibold tracking-wide text-[#181818]"
+            >
+              {saludoBienvenida}
+            </h2>
+            <p className="text-sm sm:text-base text-[#55534D] max-w-md mx-auto leading-relaxed">
+              Bienvenido a DINKY. Tu estudio de tatuajes de autor.
+            </p>
+            <div className="pt-2">
+              <DinkyMotionButton
+                type="button"
+                onClick={() => setPaso(1)}
+                className="px-6 py-2.5 bg-[#9E2A2B] hover:bg-[#7F1D1D] text-[#F5F5F3] text-sm font-semibold rounded-[4px] inline-flex items-center gap-2 transition-colors"
+              >
+                Comenzar
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </DinkyMotionButton>
+            </div>
+          </div>
+        ) : (
+        <>
+        <div className="space-y-2 border-b border-[#181818]/15 pb-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-heading uppercase tracking-[0.16em] text-[#9E2A2B] font-semibold">
+              Configuración inicial
+            </span>
+            <span className="font-mono text-xs text-[#55534D] tabular-nums">
+              Paso {paso} de 3
+            </span>
+          </div>
+          <h2
+            id="onboarding-titulo"
+            className="font-heading text-xl font-semibold uppercase tracking-wide text-[#181818]"
+          >
+            {paso === 1
+              ? '¿Cómo planeas trabajar con DINKY?'
+              : paso === 2
+                ? modo === 'independiente'
+                  ? 'Datos del tatuador'
+                  : 'Datos del estudio y dueño'
+                : 'Resumen de configuración'}
+          </h2>
+          <div className="flex gap-1.5 pt-1" aria-hidden="true">
+            {[1, 2, 3].map((n) => (
+              <div
+                key={n}
+                className={`h-1.5 flex-1 rounded-full transition-colors ${
+                  n <= paso ? 'bg-[#9E2A2B]' : 'bg-[#181818]/15'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="p-3 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]"
+          >
+            {error}
+          </div>
+        )}
+
+        {paso === 1 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button
+              type="button"
+              onClick={() => setModo('independiente')}
+              className={`p-5 rounded-[4px] border-2 text-left transition-all space-y-2.5 ${
+                modo === 'independiente'
+                  ? 'border-[#9E2A2B] bg-[#FDF8F6] shadow-sm'
+                  : 'border-[#181818]/15 bg-white/70 hover:border-[#181818]/35'
+              }`}
+            >
+              <User
+                className={`w-6 h-6 ${
+                  modo === 'independiente' ? 'text-[#9E2A2B]' : 'text-[#55534D]'
+                }`}
+                aria-hidden="true"
+              />
+              <div className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                Soy tatuador independiente
+              </div>
+              <p className="text-xs text-[#55534D] leading-relaxed">
+                Gestiona tus propios clientes, agenda, inventario y sesiones sin mostrar la pestaña de Artistas.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setModo('estudio')}
+              className={`p-5 rounded-[4px] border-2 text-left transition-all space-y-2.5 ${
+                modo === 'estudio'
+                  ? 'border-[#9E2A2B] bg-[#FDF8F6] shadow-sm'
+                  : 'border-[#181818]/15 bg-white/70 hover:border-[#181818]/35'
+              }`}
+            >
+              <Building2
+                className={`w-6 h-6 ${
+                  modo === 'estudio' ? 'text-[#9E2A2B]' : 'text-[#55534D]'
+                }`}
+                aria-hidden="true"
+              />
+              <div className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                Soy un estudio con varios artistas
+              </div>
+              <p className="text-xs text-[#55534D] leading-relaxed">
+                Activa la pestaña de Artistas para invitar colaboradores, asignar sesiones y controlar roles.
+              </p>
+            </button>
+          </div>
+        )}
+
+        {paso === 2 && (
+          <div className="space-y-4">
+            <p className="dinky-paper-inset px-4 py-3 rounded-[4px] border border-[#181818]/15 text-xs sm:text-sm text-[#181818] italic">
+              {modo === 'independiente'
+                ? 'DINKY se adapta a tu ritmo. Un solo tatuador, un solo estudio, una sola visión.'
+                : 'DINKY se adapta a tu equipo. Varios artistas, varias agendas, una sola visión.'}
+            </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {modo === 'estudio' && (
+              <>
+                <div>
+                  <label className="block text-xs font-medium text-[#55534D] mb-1">
+                    Nombre del estudio *
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={nombreEstudio}
+                    onChange={(e) => setNombreEstudio(e.target.value)}
+                    placeholder="Ej. DINKY Estudio de Tatuajes"
+                    className="dinky-input-paper w-full px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#55534D] mb-1">
+                    ¿Cuántos artistas? *
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={cantidadArtistas}
+                    onChange={(e) => setCantidadArtistas(e.target.value)}
+                    className="dinky-input-paper w-full px-3 py-2 text-sm font-mono tabular-nums"
+                  />
+                </div>
+              </>
+            )}
+
+            <div>
+              <label className="block text-xs font-medium text-[#55534D] mb-1">
+                {modo === 'independiente'
+                  ? 'Nombre del tatuador *'
+                  : 'Nombre del dueño *'}
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                value={nombreTatuador}
+                onChange={(e) => setNombreTatuador(e.target.value)}
+                className="dinky-input-paper w-full px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#55534D] mb-1">
+                Teléfono
+              </label>
+              <TelefonoInput
+                value={telefono}
+                codigoPais={codigoPais}
+                onChange={setTelefono}
+                inputClassName="px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#55534D] mb-1">
+                Correo
+              </label>
+              <input
+                type="email"
+                maxLength={180}
+                value={correo}
+                onChange={(e) => setCorreo(e.target.value)}
+                className="dinky-input-paper w-full px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#55534D] mb-1">
+                Instagram
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                value={instagram}
+                onChange={(e) => setInstagram(e.target.value)}
+                placeholder="@tu_estudio"
+                className="dinky-input-paper w-full px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#55534D] mb-1">
+                WhatsApp
+              </label>
+              <TelefonoInput
+                value={whatsapp}
+                codigoPais={codigoPais}
+                onChange={setWhatsapp}
+                inputClassName="px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#55534D] mb-1">
+                Horarios
+              </label>
+              <input
+                type="text"
+                maxLength={240}
+                value={horarios}
+                onChange={(e) => setHorarios(e.target.value)}
+                placeholder="Lun-Sáb 10:00 a 18:00"
+                className="dinky-input-paper w-full px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-[#55534D] mb-1">
+                Dirección
+              </label>
+              <input
+                type="text"
+                maxLength={300}
+                value={direccion}
+                onChange={(e) => setDireccion(e.target.value)}
+                placeholder="Dirección del estudio o espacio privado"
+                className="dinky-input-paper w-full px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+          </div>
+        )}
+
+        {paso === 3 && (
+          <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-3 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 text-[#166534] font-medium">
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Revisa tu configuración antes de guardar:</span>
+            </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
+              <div>
+                <dt className="text-[#55534D]">Modo del sistema</dt>
+                <dd className="font-semibold text-[#181818]">
+                  {modo === 'independiente'
+                    ? 'Tatuador independiente (sin pestaña Artistas)'
+                    : `Estudio con varios artistas (${cantidadArtistas} artistas)`}
+                </dd>
+              </div>
+              {modo === 'estudio' && (
+                <div>
+                  <dt className="text-[#55534D]">Nombre del estudio</dt>
+                  <dd className="font-semibold text-[#181818]">
+                    {nombreEstudio || '—'}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt className="text-[#55534D]">
+                  {modo === 'independiente' ? 'Tatuador' : 'Dueño'}
+                </dt>
+                <dd className="font-semibold text-[#181818]">
+                  {nombreTatuador || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#55534D]">Teléfono / WhatsApp</dt>
+                <dd className="text-[#181818] font-mono tabular-nums">
+                  {formatearTelefono(telefono || whatsapp, codigoPais) || 'Sin registrar'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#55534D]">Correo</dt>
+                <dd className="text-[#181818]">{correo || 'Sin registrar'}</dd>
+              </div>
+              <div>
+                <dt className="text-[#55534D]">Instagram</dt>
+                <dd className="text-[#181818]">{instagram || 'Sin registrar'}</dd>
+              </div>
+              <div>
+                <dt className="text-[#55534D]">Horarios</dt>
+                <dd className="text-[#181818]">{horarios || 'Sin registrar'}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-[#55534D]">Dirección</dt>
+                <dd className="text-[#181818]">{direccion || 'Sin registrar'}</dd>
+              </div>
+            </dl>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-3 pt-4 border-t border-[#181818]/15">
+          {paso > 1 ? (
+            <DinkyMotionButton
+              type="button"
+              disabled={guardando}
+              onClick={() => {
+                setError(null);
+                setPaso((p) => (p === 3 ? 2 : 1));
+              }}
+              className="px-4 py-2 border border-[#181818]/25 bg-white text-xs font-medium text-[#181818] rounded-[4px] hover:bg-[#F4F1EA] disabled:opacity-50 inline-flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              Anterior
+            </DinkyMotionButton>
+          ) : (
+            <span />
+          )}
+
+          {paso < 3 ? (
+            <DinkyMotionButton
+              type="button"
+              onClick={avanzarPaso}
+              className="px-5 py-2 bg-[#181818] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:bg-[#232629] inline-flex items-center gap-1.5"
+            >
+              Siguiente
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </DinkyMotionButton>
+          ) : (
+            <DinkyMotionButton
+              type="button"
+              disabled={guardando}
+              onClick={() => void handleGuardar()}
+              className="px-5 py-2 bg-[#9E2A2B] text-[#F5F5F3] text-xs font-semibold rounded-[4px] hover:bg-[#7F1D1D] disabled:opacity-60 inline-flex items-center gap-1.5"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              {guardando ? TONO_DINKY.cargando : 'Guardar configuración'}
+            </DinkyMotionButton>
+          )}
+        </div>
+        </>
+        )}
+      </div>
+    </div>
+  );
+};

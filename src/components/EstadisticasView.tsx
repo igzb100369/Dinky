@@ -1,23 +1,82 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  Lightbulb,
+  Receipt,
+  RefreshCw,
+  TrendingUp,
+  X,
+} from 'lucide-react';
 import { normalizarCorreo } from '../engine/archetypeEngine';
-import { obtenerDatosParaEstadisticas } from '../services/dinkyDb';
-import { Cliente, Sesion } from '../types/dinky';
+import {
+  obtenerDatosParaEstadisticas,
+  obtenerItemsInventarioUnaVez,
+  obtenerMovimientosInventarioUnaVez,
+  obtenerRecetasInventarioUnaVez,
+} from '../services/dinkyDb';
+import {
+  Cliente,
+  type InventarioItem,
+  type MovimientoInventario,
+  RANGOS_PRESUPUESTO_OPCIONES,
+  type RecetaInventario,
+  Sesion,
+} from '../types/dinky';
+import {
+  calcularCierresMensuales,
+  formatearPorcentajeMargen,
+  LIMITE_MOVIMIENTOS_CIERRES,
+  MENSAJE_SIN_DATOS_CIERRES,
+  type ReporteCierresMensuales,
+} from '../utils/estadisticasCierres';
+import {
+  construirCsvReportesEstadisticas,
+  hayDatosParaExportarReportes,
+  MENSAJE_SIN_DATOS_EXPORTAR_CSV,
+} from '../utils/estadisticasCsv';
+import {
+  ARQUETIPOS_TENDENCIAS,
+  calcularTendenciasMensuales,
+  type FilaMatrizMensual,
+  MAX_SESIONES_TENDENCIAS,
+  MENSAJE_TENDENCIAS_INSUFICIENTES,
+  type NombreArquetipoTendencia,
+  type ReporteTendenciasMensuales,
+} from '../utils/estadisticasTendencias';
+import { formatearMontoPricing } from '../utils/inventarioPricing';
+import { obtenerRecomendacionesArquetipo } from '../utils/narrativaRitual';
+import { obtenerAnalisisPresupuestoDeSesion } from '../utils/presupuestoAnalisis';
+import { BinderClip, DinkyMotionButton, MetalBadge } from './DinkyMotifs';
 
 interface EstadisticasViewProps {
   onIrASesiones: () => void;
 }
 
-const SEIS_ARQUETIPOS = [
-  'Estructuralista',
-  'Alquimista',
-  'Centinela',
-  'Nómada',
-  'Ancla',
-  'Observador',
-] as const;
+const SEIS_ARQUETIPOS = ARQUETIPOS_TENDENCIAS;
 
-type NombreArquetipo = (typeof SEIS_ARQUETIPOS)[number];
+type NombreArquetipo = NombreArquetipoTendencia;
+
+const COLOR_ARQUETIPO_SVG: Record<NombreArquetipoTendencia, string> = {
+  Estructuralista: '#181818',
+  Alquimista: '#9E2A2B',
+  Centinela: '#B45309',
+  Nómada: '#2F6B5E',
+  Ancla: '#4A5D7A',
+  Observador: '#9A7B56',
+};
+
+const CLASE_SWATCH_ARQUETIPO: Record<NombreArquetipoTendencia, string> = {
+  Estructuralista: 'bg-[#181818]',
+  Alquimista: 'bg-[#9E2A2B]',
+  Centinela: 'bg-[#B45309]',
+  Nómada: 'bg-[#2F6B5E]',
+  Ancla: 'bg-[#4A5D7A]',
+  Observador: 'bg-[#9A7B56]',
+};
+
+const LIMITE_FILAS_TABLA_TENDENCIAS = 10;
 
 interface ConteoItem {
   etiqueta: string;
@@ -56,10 +115,23 @@ function formatearUsd(valor: number | null): string {
     : `$${redondeado.toFixed(2)}`;
 }
 
+interface RecomendacionPortafolioItem {
+  clave: 'arquetipos' | 'estilos' | 'zonas' | 'presupuesto';
+  categoria: string;
+  texto: string;
+}
+
 function capitalizarZona(texto: string): string {
   const limpio = texto.trim().replace(/\s+/g, ' ');
   if (!limpio) return '';
   return limpio.charAt(0).toUpperCase() + limpio.slice(1);
+}
+
+function formatearListaEs(items: string[]): string {
+  if (items.length === 0) return '';
+  if (items.length === 1) return items[0];
+  if (items.length === 2) return `${items[0]} y ${items[1]}`;
+  return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
 }
 
 export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
@@ -70,28 +142,78 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [calculadoEn, setCalculadoEn] = useState<Date | null>(null);
+  const [itemsInv, setItemsInv] = useState<InventarioItem[]>([]);
+  const [recetasInv, setRecetasInv] = useState<RecetaInventario[]>([]);
+  const [movimientosInv, setMovimientosInv] = useState<MovimientoInventario[]>([]);
+  const [errorInventarioCierres, setErrorInventarioCierres] = useState<
+    string | null
+  >(null);
+  const [verTodosEstilosTend, setVerTodosEstilosTend] = useState(false);
+  const [verTodasZonasTend, setVerTodasZonasTend] = useState(false);
+  const [estadoCsv, setEstadoCsv] = useState<{
+    tipo: 'ok' | 'aviso';
+    texto: string;
+  } | null>(null);
+  const cargaReqIdRef = useRef(0);
 
   const cargarEstadisticas = useCallback(async () => {
+    const reqId = ++cargaReqIdRef.current;
     setCargando(true);
     setError(null);
+    setErrorInventarioCierres(null);
+    setEstadoCsv(null);
     try {
-      const datos = await obtenerDatosParaEstadisticas();
-      setClientes(datos.clientes);
-      setSesiones(datos.sesiones);
+      const [resBase, resInv] = await Promise.allSettled([
+        obtenerDatosParaEstadisticas(),
+        Promise.all([
+          obtenerItemsInventarioUnaVez(),
+          obtenerRecetasInventarioUnaVez(),
+          obtenerMovimientosInventarioUnaVez(LIMITE_MOVIMIENTOS_CIERRES),
+        ]),
+      ]);
+      if (reqId !== cargaReqIdRef.current) return;
+
+      if (resBase.status === 'rejected') {
+        throw resBase.reason;
+      }
+
+      setClientes(resBase.value.clientes);
+      setSesiones(resBase.value.sesiones);
+
+      if (resInv.status === 'fulfilled') {
+        const [items, recetas, movimientos] = resInv.value;
+        setItemsInv(items);
+        setRecetasInv(recetas);
+        setMovimientosInv(movimientos);
+      } else {
+        setItemsInv([]);
+        setRecetasInv([]);
+        setMovimientosInv([]);
+        setErrorInventarioCierres(
+          'No se pudieron cargar ítems, recetas o movimientos de inventario; los gastos de cierres podrían mostrarse incompletos.',
+        );
+      }
+
       setCalculadoEn(new Date());
     } catch (err) {
+      if (reqId !== cargaReqIdRef.current) return;
       setError(
         err instanceof Error
           ? err.message
           : 'No se pudieron cargar los datos de estadísticas.',
       );
     } finally {
-      setCargando(false);
+      if (reqId === cargaReqIdRef.current) {
+        setCargando(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void cargarEstadisticas();
+    return () => {
+      cargaReqIdRef.current += 1;
+    };
   }, [cargarEstadisticas]);
 
   const metricas = useMemo(() => {
@@ -113,7 +235,11 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
     });
 
     const clientePorCorreo = new Map<string, string>();
+    const clienteNotasPorId = new Map<string, string>();
     for (const c of clientes) {
+      if (c.ID_cliente && c.Notas) {
+        clienteNotasPorId.set(c.ID_cliente, c.Notas);
+      }
       if (c.Correo) {
         clientePorCorreo.set(normalizarCorreo(c.Correo), c.ID_cliente);
       }
@@ -187,15 +313,21 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
     >();
     let totalConZona = 0;
     for (const s of sesiones) {
-      const zonaLimpia = capitalizarZona(s.Zona || '');
-      if (!zonaLimpia) continue;
-      totalConZona += 1;
-      const clave = zonaLimpia.toLowerCase();
-      const previo = mapaZonas.get(clave);
-      if (previo) {
-        previo.cantidad += 1;
-      } else {
-        mapaZonas.set(clave, { etiqueta: zonaLimpia, cantidad: 1 });
+      const zonasSesion =
+        Array.isArray(s.Piezas) && s.Piezas.length > 0
+          ? s.Piezas.map((p) => p.Zona || '').filter(Boolean)
+          : [s.Zona || ''];
+      for (const zRaw of zonasSesion) {
+        const zonaLimpia = capitalizarZona(zRaw);
+        if (!zonaLimpia) continue;
+        totalConZona += 1;
+        const clave = zonaLimpia.toLowerCase();
+        const previo = mapaZonas.get(clave);
+        if (previo) {
+          previo.cantidad += 1;
+        } else {
+          mapaZonas.set(clave, { etiqueta: zonaLimpia, cantidad: 1 });
+        }
       }
     }
     const zonasMasTatuadas: ConteoItem[] = Array.from(mapaZonas.values())
@@ -269,6 +401,117 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
       },
     );
 
+    // 5) Rango de presupuesto del cliente más frecuente (última sesión con presupuesto por cliente)
+    const presupuestoPorCliente = new Map<string, string>();
+    for (const s of sesionesOrdenadas) {
+      const claveCliente =
+        (s.Cliente_ID || '').trim() ||
+        clientePorCorreo.get(normalizarCorreo(s.Correo_cliente || '')) ||
+        normalizarCorreo(s.Correo_cliente || '');
+      if (!claveCliente || presupuestoPorCliente.has(claveCliente)) continue;
+      let rango = (s.Presupuesto_cliente || '').trim();
+      if (!rango) {
+        const analisis = obtenerAnalisisPresupuestoDeSesion({
+          analisisPresupuesto: s.Analisis_presupuesto,
+          presupuestoCliente: s.Presupuesto_cliente,
+          notasCliente: clienteNotasPorId.get(claveCliente),
+        });
+        rango = (analisis?.presupuestoCliente || '').trim();
+      }
+      if (rango) {
+        presupuestoPorCliente.set(claveCliente, rango);
+      }
+    }
+
+    const clientesConPresupuesto = presupuestoPorCliente.size;
+    const mapaPresupuestos = new Map<string, number>();
+    for (const rango of presupuestoPorCliente.values()) {
+      mapaPresupuestos.set(rango, (mapaPresupuestos.get(rango) ?? 0) + 1);
+    }
+    const ordenRangos = new Map<string, number>(
+      RANGOS_PRESUPUESTO_OPCIONES.map((r, i) => [r, i]),
+    );
+    const presupuestosMasFrecuentes: ConteoItem[] = Array.from(
+      mapaPresupuestos.entries(),
+    )
+      .map(([etiqueta, cantidad]) => ({
+        etiqueta,
+        cantidad,
+        porcentaje:
+          clientesConPresupuesto > 0
+            ? Math.round((cantidad / clientesConPresupuesto) * 100)
+            : 0,
+      }))
+      .sort((a, b) => {
+        if (b.cantidad !== a.cantidad) return b.cantidad - a.cantidad;
+        const oa = ordenRangos.get(a.etiqueta) ?? Number.MAX_SAFE_INTEGER;
+        const ob = ordenRangos.get(b.etiqueta) ?? Number.MAX_SAFE_INTEGER;
+        if (oa !== ob) return oa - ob;
+        return a.etiqueta.localeCompare(b.etiqueta, 'es');
+      });
+
+    // 6) Recomendaciones de portafolio calculadas con el corte actual (al abrir o recalcular)
+    const recomendacionesPortafolio: RecomendacionPortafolioItem[] = [];
+
+    const topArquetipos = [...distribucionArquetipos]
+      .filter((a) => a.cantidad > 0)
+      .sort(
+        (a, b) =>
+          b.cantidad - a.cantidad ||
+          a.arquetipo.localeCompare(b.arquetipo, 'es'),
+      )
+      .slice(0, 2);
+    if (topArquetipos.length > 0) {
+      const nombresArq = formatearListaEs(topArquetipos.map((a) => a.arquetipo));
+      const estilosAsoc = Array.from(
+        new Set(
+          topArquetipos
+            .map(
+              (a) =>
+                obtenerRecomendacionesArquetipo({ arquetipo: a.arquetipo })?.estilo ||
+                '',
+            )
+            .filter(Boolean),
+        ),
+      );
+      if (estilosAsoc.length > 0) {
+        recomendacionesPortafolio.push({
+          clave: 'arquetipos',
+          categoria: 'Arquetipos',
+          texto: `Tus arquetipos más frecuentes son ${nombresArq}. Tu portafolio debería tener más piezas de ${formatearListaEs(estilosAsoc)}.`,
+        });
+      }
+    }
+
+    const topEstilos = estilosMasPedidos.slice(0, 2);
+    if (topEstilos.length > 0) {
+      const nombresEstilos = formatearListaEs(topEstilos.map((e) => e.etiqueta));
+      recomendacionesPortafolio.push({
+        clave: 'estilos',
+        categoria: 'Estilos',
+        texto: `Tus estilos más pedidos son ${nombresEstilos}. Si no tienes piezas de ${nombresEstilos} en tu portafolio, estás perdiendo clientes.`,
+      });
+    }
+
+    const topZonas = zonasMasTatuadas.slice(0, 2);
+    if (topZonas.length > 0) {
+      const nombresZonas = formatearListaEs(topZonas.map((z) => z.etiqueta));
+      recomendacionesPortafolio.push({
+        clave: 'zonas',
+        categoria: 'Zonas',
+        texto: `Tus zonas más tatuadas son ${nombresZonas}. Muestra más piezas de ${nombresZonas} en tu portafolio.`,
+      });
+    }
+
+    const topPresupuesto = presupuestosMasFrecuentes[0];
+    if (topPresupuesto && clientesConPresupuesto > 0) {
+      recomendacionesPortafolio.push({
+        clave: 'presupuesto',
+        categoria: 'Presupuesto',
+        texto: `El ${topPresupuesto.porcentaje}% de tus clientes tiene presupuesto ${topPresupuesto.etiqueta}. Tu portafolio debería tener piezas en ese rango.`,
+      });
+    }
+
     return {
       totalClientes,
       totalSesiones,
@@ -282,8 +525,67 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
       zonasMasTatuadas,
       totalConZona,
       presupuestoPorArquetipo,
+      recomendacionesPortafolio,
+      clientesConPresupuesto,
     };
   }, [clientes, sesiones]);
+
+  // REP.1 — Tendencias de los últimos 6 meses (calculadas solo con el corte al abrir / recalcular)
+  const tendencias: ReporteTendenciasMensuales = useMemo(
+    () =>
+      calcularTendenciasMensuales(
+        sesiones,
+        clientes,
+        calculadoEn ?? new Date(),
+      ),
+    [sesiones, clientes, calculadoEn],
+  );
+
+  // REP.2 — Cierres mensuales (últimos 6 meses, calculados con el corte actual)
+  const cierres: ReporteCierresMensuales = useMemo(
+    () =>
+      calcularCierresMensuales({
+        sesiones,
+        items: itemsInv,
+        recetas: recetasInv,
+        movimientos: movimientosInv,
+        fechaReferencia: calculadoEn ?? new Date(),
+      }),
+    [sesiones, itemsInv, recetasInv, movimientosInv, calculadoEn],
+  );
+
+  const handleExportarReportesCsv = useCallback(() => {
+    if (!hayDatosParaExportarReportes(tendencias, cierres)) {
+      setEstadoCsv({ tipo: 'aviso', texto: MENSAJE_SIN_DATOS_EXPORTAR_CSV });
+      return;
+    }
+    try {
+      const { contenido, nombreArchivo } = construirCsvReportesEstadisticas({
+        tendencias,
+        cierres,
+        fechaGeneracion: new Date(),
+        notaInventarioIncompleto: errorInventarioCierres,
+      });
+      const blob = new Blob([contenido], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = nombreArchivo;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setEstadoCsv({
+        tipo: 'ok',
+        texto: `Reportes exportados en ${nombreArchivo}.`,
+      });
+    } catch {
+      setEstadoCsv({
+        tipo: 'aviso',
+        texto: 'No se pudo generar el archivo CSV en este navegador.',
+      });
+    }
+  }, [tendencias, cierres, errorInventarioCierres]);
 
   if (cargando) {
     return (
@@ -292,20 +594,20 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
           {[0, 1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="bg-white border border-[#E5E3DD] rounded-xl p-5 h-24 animate-pulse"
+              className="dinky-paper-sheet p-5 h-24 animate-pulse"
             >
-              <div className="h-3 w-24 bg-[#ECEAE4] rounded mb-3" />
-              <div className="h-7 w-14 bg-[#ECEAE4] rounded" />
+              <div className="h-3 w-24 bg-[#D8CEB6] rounded mb-3" />
+              <div className="h-7 w-14 bg-[#D8CEB6] rounded" />
             </div>
           ))}
         </div>
-        <div className="bg-white border border-[#E5E3DD] rounded-xl p-6 h-72 animate-pulse">
-          <div className="h-4 w-48 bg-[#ECEAE4] rounded mb-6" />
-          <div className="h-44 bg-[#FAF9F6] rounded" />
+        <div className="dinky-paper-sheet p-6 h-72 animate-pulse">
+          <div className="h-4 w-48 bg-[#D8CEB6] rounded mb-6" />
+          <div className="h-44 bg-[#F4F1EA] rounded" />
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white border border-[#E5E3DD] rounded-xl p-6 h-60 animate-pulse" />
-          <div className="bg-white border border-[#E5E3DD] rounded-xl p-6 h-60 animate-pulse" />
+          <div className="dinky-paper-sheet p-6 h-60 animate-pulse" />
+          <div className="dinky-paper-sheet p-6 h-60 animate-pulse" />
         </div>
       </div>
     );
@@ -313,39 +615,1330 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
 
   if (error) {
     return (
-      <div className="bg-white border border-[#FECACA] rounded-xl p-8 text-center space-y-4">
+      <div className="dinky-paper-sheet border-[#FECACA] p-8 text-center space-y-4">
+        <BinderClip />
         <p className="text-sm text-[#991B1B]">{error}</p>
-        <button
+        <DinkyMotionButton
           type="button"
           onClick={() => void cargarEstadisticas()}
-          className="px-4 py-2 bg-[#141413] text-white text-sm font-medium rounded-lg hover:bg-[#2B2B29] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+          className="px-4 py-2 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
         >
           <RefreshCw className="w-4 h-4" aria-hidden="true" />
           Reintentar
-        </button>
+        </DinkyMotionButton>
       </div>
     );
   }
 
-  if (metricas.totalClientes === 0 && metricas.totalSesiones === 0) {
+  const bloqueRecomendacionesPortafolio = (
+    <section className="dinky-paper-sheet">
+      <BinderClip align="right" />
+      <div className="px-6 py-4 border-b border-[#181818]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
+        <div className="flex items-start gap-2.5">
+          <Lightbulb
+            className="w-4 h-4 text-[#9E2A2B] shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <div>
+            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+              Recomendaciones de portafolio
+            </h2>
+            <p className="text-xs text-[#55534D] mt-0.5">
+              Sugerencias calculadas al abrir Estadísticas a partir del corte actual
+            </p>
+          </div>
+        </div>
+        {metricas.clientesConPresupuesto > 0 && (
+          <span className="text-[11px] text-[#55534D] tabular-nums shrink-0">
+            Presupuesto: {metricas.clientesConPresupuesto}{' '}
+            {metricas.clientesConPresupuesto === 1 ? 'cliente' : 'clientes'} con rango
+          </span>
+        )}
+      </div>
+
+      {metricas.recomendacionesPortafolio.length === 0 ? (
+        <div className="p-6 text-sm text-[#55534D]">
+          Aún no hay suficientes datos para generar recomendaciones de portafolio.
+        </div>
+      ) : (
+        <ul className="divide-y divide-[#181818]/12">
+          {metricas.recomendacionesPortafolio.map((rec) => (
+            <li
+              key={rec.clave}
+              className="px-6 py-4 flex flex-col sm:flex-row sm:items-baseline gap-1.5 sm:gap-4"
+            >
+              <span className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[#9E2A2B] sm:w-28 shrink-0">
+                {rec.categoria}
+              </span>
+              <p className="text-sm text-[#181818] leading-relaxed">
+                {rec.texto}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
+  const renderTablaFrecuenciaMensual = (opts: {
+    filas: FilaMatrizMensual[];
+    totalesPorMes: number[];
+    totalGeneral: number;
+    columnaNombre: string;
+    mensajeVacio: string;
+    mostrarTodas: boolean;
+    onToggleTodas: () => void;
+    etiquetaToggle: string;
+  }) => {
+    if (opts.filas.length === 0) {
+      return (
+        <p className="text-xs text-[#55534D] py-3">{opts.mensajeVacio}</p>
+      );
+    }
+    const hayMas = opts.filas.length > LIMITE_FILAS_TABLA_TENDENCIAS;
+    const visibles =
+      hayMas && !opts.mostrarTodas
+        ? opts.filas.slice(0, LIMITE_FILAS_TABLA_TENDENCIAS)
+        : opts.filas;
     return (
-      <div className="bg-white border border-[#E5E3DD] rounded-xl p-10 text-center space-y-3">
-        <h2 className="text-base font-semibold text-[#141413]">
-          Sin registros para calcular estadísticas
-        </h2>
-        <p className="text-sm text-[#5C5B57] max-w-md mx-auto">
-          Cuando registres clientes y sesiones en el estudio, aquí verás el resumen
-          de arquetipos, estilos recomendados, zonas tatuadas y presupuestos.
-        </p>
-        <div className="pt-2">
+      <div className="space-y-2">
+        <div className="overflow-x-auto border border-[#181818]/12 rounded-[4px] bg-white/70">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-[#181818]/15 bg-[#F4F1EA] text-[11px] font-medium text-[#55534D]">
+                <th className="py-2 px-3 min-w-[160px]">{opts.columnaNombre}</th>
+                {tendencias.meses.map((m) => (
+                  <th
+                    key={m.clave}
+                    className="py-2 px-2.5 text-right whitespace-nowrap font-mono"
+                  >
+                    {m.etiquetaCorta}
+                  </th>
+                ))}
+                <th className="py-2 px-3 text-right whitespace-nowrap font-semibold text-[#181818]">
+                  Total
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#181818]/10">
+              {visibles.map((fila) => (
+                <tr
+                  key={fila.clave}
+                  className="hover:bg-[#F4F1EA]/55 transition-colors"
+                >
+                  <td className="py-2 px-3 font-medium text-[#181818]">
+                    {fila.etiqueta}
+                  </td>
+                  {fila.conteos.map((valor, idx) => (
+                    <td
+                      key={tendencias.meses[idx].clave}
+                      className={`py-2 px-2.5 text-right font-mono tabular-nums ${
+                        valor > 0 ? 'text-[#181818]' : 'text-[#55534D]/55'
+                      }`}
+                    >
+                      {valor > 0 ? valor : '0'}
+                    </td>
+                  ))}
+                  <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold text-[#181818]">
+                    {fila.total}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t border-[#181818]/20 bg-[#F4F1EA]/70 font-semibold text-[#181818]">
+                <td className="py-2 px-3">Total</td>
+                {opts.totalesPorMes.map((valor, idx) => (
+                  <td
+                    key={tendencias.meses[idx].clave}
+                    className="py-2 px-2.5 text-right font-mono tabular-nums"
+                  >
+                    {valor}
+                  </td>
+                ))}
+                <td className="py-2 px-3 text-right font-mono tabular-nums">
+                  {opts.totalGeneral}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        {hayMas && (
           <button
             type="button"
-            onClick={onIrASesiones}
-            className="px-4 py-2 bg-[#141413] text-white text-sm font-medium rounded-lg hover:bg-[#2B2B29] transition-colors whitespace-nowrap"
+            onClick={opts.onToggleTodas}
+            className="text-xs font-medium text-[#9E2A2B] hover:underline"
           >
-            Ir a Sesiones
+            {opts.mostrarTodas
+              ? `Mostrar solo los ${LIMITE_FILAS_TABLA_TENDENCIAS} principales`
+              : `${opts.etiquetaToggle} (${opts.filas.length})`}
           </button>
+        )}
+      </div>
+    );
+  };
+
+  const bloqueTendencias = (() => {
+    // Geometría SVG — Gráfico de barras apiladas de arquetipos
+    const maxArqMes = Math.max(1, ...tendencias.totalArquetiposPorMes);
+    const svgW = 620;
+    const barH = 210;
+    const padL = 36;
+    const padR = 16;
+    const padT = 22;
+    const padB = 34;
+    const plotW = svgW - padL - padR;
+    const plotH = barH - padT - padB;
+    const slotW = plotW / tendencias.meses.length;
+    const anchoBarra = Math.min(48, Math.round(slotW * 0.56));
+    const ticksArq = Array.from(
+      new Set([0, Math.ceil(maxArqMes / 2), maxArqMes]),
+    ).sort((a, b) => a - b);
+
+    // Geometría SVG — Gráfico de línea de presupuesto promedio
+    const lineH = 210;
+    const lPadL = 52;
+    const lPadR = 24;
+    const lPadT = 26;
+    const lPadB = 34;
+    const lPlotW = svgW - lPadL - lPadR;
+    const lPlotH = lineH - lPadT - lPadB;
+    const valoresPres = tendencias.presupuestoPorMes
+      .map((p) => p.promedioUsd)
+      .filter((v): v is number => v !== null && Number.isFinite(v));
+    const maxPresRaw = valoresPres.length > 0 ? Math.max(...valoresPres) : 100;
+    const techoPres = Math.max(10, Math.ceil(maxPresRaw / 10) * 10);
+    const ticksPres = [0, Math.round(techoPres / 2), techoPres];
+    const puntosPresSvg = tendencias.presupuestoPorMes.map((p, idx) => {
+      const cx =
+        lPadL +
+        (tendencias.meses.length > 1
+          ? (idx / (tendencias.meses.length - 1)) * lPlotW
+          : lPlotW / 2);
+      const cy =
+        p.promedioUsd !== null
+          ? lPadT + lPlotH - (p.promedioUsd / techoPres) * lPlotH
+          : null;
+      return { ...p, cx, cy, idx };
+    });
+    const segmentosLinea: Array<{
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      conSalto: boolean;
+    }> = [];
+    let puntoPrevio: { cx: number; cy: number; idx: number } | null = null;
+    for (const pt of puntosPresSvg) {
+      if (pt.cy === null) continue;
+      if (puntoPrevio !== null) {
+        segmentosLinea.push({
+          x1: puntoPrevio.cx,
+          y1: puntoPrevio.cy,
+          x2: pt.cx,
+          y2: pt.cy,
+          conSalto: pt.idx - puntoPrevio.idx > 1,
+        });
+      }
+      puntoPrevio = { cx: pt.cx, cy: pt.cy, idx: pt.idx };
+    }
+
+    return (
+      <section
+        id="tendencias"
+        aria-labelledby="titulo-tendencias"
+        className="dinky-paper-sheet"
+      >
+        <BinderClip />
+        <div className="px-6 py-4 border-b border-[#181818]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
+          <div className="flex items-start gap-2.5">
+            <TrendingUp
+              className="w-4 h-4 text-[#9E2A2B] shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <div>
+              <h2
+                id="titulo-tendencias"
+                className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]"
+              >
+                Tendencias
+              </h2>
+              <p className="text-xs text-[#55534D] mt-0.5">
+                Evolución de los últimos 6 meses ({tendencias.rangoEtiqueta}) · calculado al abrir Estadísticas (hasta {MAX_SESIONES_TENDENCIAS} sesiones más recientes)
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] text-[#55534D] tabular-nums shrink-0">
+            {tendencias.mesesConDatos} de 6 meses con datos ·{' '}
+            {tendencias.sesionesEnVentana}{' '}
+            {tendencias.sesionesEnVentana === 1 ? 'sesión' : 'sesiones'}
+          </span>
         </div>
+
+        {tendencias.datosInsuficientes ? (
+          <div className="p-8 text-center space-y-1.5">
+            <p className="text-sm font-medium text-[#181818]">
+              {MENSAJE_TENDENCIAS_INSUFICIENTES}
+            </p>
+            <p className="text-xs text-[#55534D]">
+              Se necesitan sesiones registradas en al menos 2 meses distintos dentro de los últimos 6 meses ({tendencias.rangoEtiqueta}).
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#181818]/15">
+            {/* 1. Arquetipos por mes */}
+            <div className="p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5">
+                <div>
+                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                    Arquetipos por mes
+                  </h3>
+                  <p className="text-xs text-[#55534D]">
+                    Distribución mensual de sesiones con arquetipo definido (últimos 6 meses)
+                  </p>
+                </div>
+                <span className="text-xs text-[#55534D] tabular-nums shrink-0">
+                  {tendencias.totalArquetipos}{' '}
+                  {tendencias.totalArquetipos === 1 ? 'sesión' : 'sesiones'}
+                </span>
+              </div>
+
+              {tendencias.totalArquetipos === 0 ? (
+                <p className="text-xs text-[#55534D] py-2">
+                  No hay sesiones con arquetipo definido en los últimos 6 meses.
+                </p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[#55534D]">
+                    {ARQUETIPOS_TENDENCIAS.map((arq) => (
+                      <span key={arq} className="inline-flex items-center gap-1.5">
+                        <span
+                          className={`w-2.5 h-2.5 rounded-[2px] shrink-0 ${CLASE_SWATCH_ARQUETIPO[arq]}`}
+                          aria-hidden="true"
+                        />
+                        <span>{arq}</span>
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="overflow-x-auto rounded-[4px] border border-[#181818]/12 bg-[#F4F1EA]/45 p-3">
+                    <div className="min-w-[460px]">
+                      <svg
+                        viewBox={`0 0 ${svgW} ${barH}`}
+                        className="w-full h-auto max-h-[240px]"
+                        role="img"
+                        aria-label="Gráfico de barras apiladas de arquetipos por mes en los últimos 6 meses"
+                      >
+                        <title>Arquetipos por mes (últimos 6 meses)</title>
+                        {ticksArq.map((tick) => {
+                          const y = padT + plotH - (tick / maxArqMes) * plotH;
+                          return (
+                            <g key={tick}>
+                              <line
+                                x1={padL}
+                                y1={y}
+                                x2={svgW - padR}
+                                y2={y}
+                                stroke="#181818"
+                                strokeOpacity={tick === 0 ? 0.25 : 0.1}
+                                strokeDasharray={tick === 0 ? undefined : '3 3'}
+                              />
+                              <text
+                                x={padL - 8}
+                                y={y + 4}
+                                textAnchor="end"
+                                fontSize="10"
+                                fill="#55534D"
+                                className="font-mono"
+                              >
+                                {tick}
+                              </text>
+                            </g>
+                          );
+                        })}
+
+                        {tendencias.meses.map((mes, idx) => {
+                          const xCentro = padL + slotW * idx + slotW / 2;
+                          const xBar = xCentro - anchoBarra / 2;
+                          const totalMes = tendencias.totalArquetiposPorMes[idx];
+                          let yCursor = padT + plotH;
+
+                          return (
+                            <g key={mes.clave}>
+                              {totalMes === 0 ? (
+                                <rect
+                                  x={xBar}
+                                  y={padT + plotH - 3}
+                                  width={anchoBarra}
+                                  height={3}
+                                  rx={1}
+                                  fill="#CFC5AF"
+                                >
+                                  <title>{mes.etiquetaLarga}: 0 sesiones</title>
+                                </rect>
+                              ) : (
+                                tendencias.arquetiposPorMes.map((fila) => {
+                                  const cant = fila.conteos[idx];
+                                  if (cant <= 0) return null;
+                                  const segH = Math.max(
+                                    2,
+                                    (cant / maxArqMes) * plotH,
+                                  );
+                                  const ySeg = yCursor - segH;
+                                  yCursor = ySeg;
+                                  const arqNombre =
+                                    fila.clave as NombreArquetipoTendencia;
+                                  return (
+                                    <rect
+                                      key={fila.clave}
+                                      x={xBar}
+                                      y={ySeg}
+                                      width={anchoBarra}
+                                      height={segH}
+                                      fill={COLOR_ARQUETIPO_SVG[arqNombre]}
+                                      stroke="#FBF9F4"
+                                      strokeWidth={0.75}
+                                    >
+                                      <title>
+                                        {mes.etiquetaLarga} · {fila.etiqueta}:{' '}
+                                        {cant}
+                                      </title>
+                                    </rect>
+                                  );
+                                })
+                              )}
+
+                              <text
+                                x={xCentro}
+                                y={Math.max(12, yCursor - 6)}
+                                textAnchor="middle"
+                                fontSize="11"
+                                fontWeight="600"
+                                fill={totalMes > 0 ? '#181818' : '#55534D'}
+                                className="font-mono"
+                              >
+                                {totalMes}
+                              </text>
+
+                              <text
+                                x={xCentro}
+                                y={padT + plotH + 19}
+                                textAnchor="middle"
+                                fontSize="10"
+                                fill="#55534D"
+                                className="font-mono"
+                              >
+                                {mes.etiquetaCorta}
+                              </text>
+                            </g>
+                          );
+                        })}
+                      </svg>
+                    </div>
+                  </div>
+
+                  {renderTablaFrecuenciaMensual({
+                    filas: tendencias.arquetiposPorMes,
+                    totalesPorMes: tendencias.totalArquetiposPorMes,
+                    totalGeneral: tendencias.totalArquetipos,
+                    columnaNombre: 'Arquetipo',
+                    mensajeVacio: '',
+                    mostrarTodas: true,
+                    onToggleTodas: () => undefined,
+                    etiquetaToggle: '',
+                  })}
+                </>
+              )}
+            </div>
+
+            {/* 2. Estilos más pedidos por mes */}
+            <div className="p-6 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5">
+                <div>
+                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                    Estilos más pedidos por mes
+                  </h3>
+                  <p className="text-xs text-[#55534D]">
+                    Usa el estilo registrado en la sesión (o el estilo recomendado si aún no fue editado)
+                  </p>
+                </div>
+                <span className="text-xs text-[#55534D] tabular-nums shrink-0">
+                  {tendencias.totalEstilos}{' '}
+                  {tendencias.totalEstilos === 1 ? 'sesión' : 'sesiones'}
+                </span>
+              </div>
+              {renderTablaFrecuenciaMensual({
+                filas: tendencias.estilosPorMes,
+                totalesPorMes: tendencias.totalEstilosPorMes,
+                totalGeneral: tendencias.totalEstilos,
+                columnaNombre: 'Estilo',
+                mensajeVacio:
+                  'No hay sesiones con estilo registrado en los últimos 6 meses.',
+                mostrarTodas: verTodosEstilosTend,
+                onToggleTodas: () => setVerTodosEstilosTend((prev) => !prev),
+                etiquetaToggle: 'Ver todos los estilos',
+              })}
+            </div>
+
+            {/* 3. Zonas más tatuadas por mes */}
+            <div className="p-6 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5">
+                <div>
+                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                    Zonas más tatuadas por mes
+                  </h3>
+                  <p className="text-xs text-[#55534D]">
+                    Frecuencia mensual por zona corporal (incluye piezas múltiples; omite &quot;Por definir&quot;)
+                  </p>
+                </div>
+                <span className="text-xs text-[#55534D] tabular-nums shrink-0">
+                  {tendencias.totalZonas}{' '}
+                  {tendencias.totalZonas === 1 ? 'registro' : 'registros'}
+                </span>
+              </div>
+              {renderTablaFrecuenciaMensual({
+                filas: tendencias.zonasPorMes,
+                totalesPorMes: tendencias.totalZonasPorMes,
+                totalGeneral: tendencias.totalZonas,
+                columnaNombre: 'Zona del cuerpo',
+                mensajeVacio:
+                  'No hay zonas corporales registradas en los últimos 6 meses.',
+                mostrarTodas: verTodasZonasTend,
+                onToggleTodas: () => setVerTodasZonasTend((prev) => !prev),
+                etiquetaToggle: 'Ver todas las zonas',
+              })}
+            </div>
+
+            {/* 4. Presupuesto promedio del cliente por mes */}
+            <div className="p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5">
+                <div>
+                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                    Presupuesto promedio por mes
+                  </h3>
+                  <p className="text-xs text-[#55534D]">
+                    Promedio mensual del presupuesto del cliente en USD (punto medio de cada rango registrado)
+                  </p>
+                </div>
+                {tendencias.promedioGeneralPresupuestoUsd !== null && (
+                  <span className="text-xs text-[#181818] font-mono tabular-nums font-semibold shrink-0">
+                    Prom. 6m: {formatearUsd(tendencias.promedioGeneralPresupuestoUsd)}
+                  </span>
+                )}
+              </div>
+
+              {tendencias.mesesConPresupuesto === 0 ? (
+                <p className="text-xs text-[#55534D] py-2">
+                  No hay presupuestos del cliente registrados en los últimos 6 meses.
+                </p>
+              ) : (
+                <>
+                  <div className="overflow-x-auto rounded-[4px] border border-[#181818]/12 bg-[#F4F1EA]/45 p-3">
+                    <div className="min-w-[460px]">
+                      <svg
+                        viewBox={`0 0 ${svgW} ${lineH}`}
+                        className="w-full h-auto max-h-[240px]"
+                        role="img"
+                        aria-label="Gráfico de línea del presupuesto promedio del cliente por mes en los últimos 6 meses"
+                      >
+                        <title>
+                          Presupuesto promedio del cliente por mes (USD)
+                        </title>
+                        {ticksPres.map((tick) => {
+                          const y = lPadT + lPlotH - (tick / techoPres) * lPlotH;
+                          return (
+                            <g key={tick}>
+                              <line
+                                x1={lPadL}
+                                y1={y}
+                                x2={svgW - lPadR}
+                                y2={y}
+                                stroke="#181818"
+                                strokeOpacity={tick === 0 ? 0.25 : 0.1}
+                                strokeDasharray={tick === 0 ? undefined : '3 3'}
+                              />
+                              <text
+                                x={lPadL - 8}
+                                y={y + 4}
+                                textAnchor="end"
+                                fontSize="10"
+                                fill="#55534D"
+                                className="font-mono"
+                              >
+                                ${tick}
+                              </text>
+                            </g>
+                          );
+                        })}
+
+                        {segmentosLinea.map((seg, i) => (
+                          <line
+                            key={i}
+                            x1={seg.x1}
+                            y1={seg.y1}
+                            x2={seg.x2}
+                            y2={seg.y2}
+                            stroke="#9E2A2B"
+                            strokeWidth={2.25}
+                            strokeDasharray={seg.conSalto ? '5 4' : undefined}
+                            strokeOpacity={seg.conSalto ? 0.65 : 1}
+                          />
+                        ))}
+
+                        {puntosPresSvg.map((pt) => (
+                          <g key={pt.claveMes}>
+                            {pt.cy !== null && pt.promedioUsd !== null ? (
+                              <>
+                                <circle
+                                  cx={pt.cx}
+                                  cy={pt.cy}
+                                  r={4.5}
+                                  fill="#9E2A2B"
+                                  stroke="#FBF9F4"
+                                  strokeWidth={2}
+                                >
+                                  <title>
+                                    {pt.etiquetaCorta}:{' '}
+                                    {formatearUsd(pt.promedioUsd)} ({pt.sesiones}{' '}
+                                    {pt.sesiones === 1 ? 'sesión' : 'sesiones'})
+                                  </title>
+                                </circle>
+                                <text
+                                  x={pt.cx}
+                                  y={Math.max(13, pt.cy - 10)}
+                                  textAnchor="middle"
+                                  fontSize="10.5"
+                                  fontWeight="600"
+                                  fill="#181818"
+                                  className="font-mono"
+                                >
+                                  {formatearUsd(pt.promedioUsd)}
+                                </text>
+                              </>
+                            ) : (
+                              <circle
+                                cx={pt.cx}
+                                cy={lPadT + lPlotH}
+                                r={2.5}
+                                fill="#CFC5AF"
+                              >
+                                <title>{pt.etiquetaCorta}: sin datos</title>
+                              </circle>
+                            )}
+
+                            <text
+                              x={pt.cx}
+                              y={lPadT + lPlotH + 19}
+                              textAnchor="middle"
+                              fontSize="10"
+                              fill="#55534D"
+                              className="font-mono"
+                            >
+                              {pt.etiquetaCorta}
+                            </text>
+                          </g>
+                        ))}
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto border border-[#181818]/12 rounded-[4px] bg-white/70">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-[#181818]/15 bg-[#F4F1EA] text-[11px] font-medium text-[#55534D]">
+                          <th className="py-2 px-3 min-w-[140px]">Métrica</th>
+                          {tendencias.presupuestoPorMes.map((p) => (
+                            <th
+                              key={p.claveMes}
+                              className="py-2 px-2.5 text-right whitespace-nowrap font-mono"
+                            >
+                              {p.etiquetaCorta}
+                            </th>
+                          ))}
+                          <th className="py-2 px-3 text-right whitespace-nowrap font-semibold text-[#181818]">
+                            Período
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#181818]/10">
+                        <tr>
+                          <td className="py-2 px-3 font-medium text-[#181818]">
+                            Promedio (USD)
+                          </td>
+                          {tendencias.presupuestoPorMes.map((p) => (
+                            <td
+                              key={p.claveMes}
+                              className="py-2 px-2.5 text-right font-mono tabular-nums font-semibold text-[#181818]"
+                            >
+                              {formatearUsd(p.promedioUsd)}
+                            </td>
+                          ))}
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold text-[#181818]">
+                            {formatearUsd(tendencias.promedioGeneralPresupuestoUsd)}
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="py-2 px-3 text-[#55534D]">
+                            Sesiones con dato
+                          </td>
+                          {tendencias.presupuestoPorMes.map((p) => (
+                            <td
+                              key={p.claveMes}
+                              className="py-2 px-2.5 text-right font-mono tabular-nums text-[#55534D]"
+                            >
+                              {p.sesiones}
+                            </td>
+                          ))}
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-[#55534D]">
+                            {tendencias.totalSesionesConPresupuesto}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {tendencias.mesesConPresupuesto === 1 && (
+                    <p className="text-[11px] text-[#55534D]">
+                      Solo 1 mes cuenta con presupuesto del cliente registrado; la línea aparecerá al registrar al menos 2 meses.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* 5. Tasa de conversión (ritual -> cita) por mes */}
+            <div className="p-6 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5">
+                <div>
+                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                    Tasa de conversión (ritual → cita) por mes
+                  </h3>
+                  <p className="text-xs text-[#55534D]">
+                    Clientes únicos con ritual completado en el mes que tienen al menos una cita agendada (no cancelada) en ese mes o posterior
+                  </p>
+                </div>
+                {tendencias.tasaConversionGlobalPct !== null && (
+                  <span className="text-xs text-[#181818] font-mono tabular-nums font-semibold shrink-0">
+                    Global 6m: {tendencias.tasaConversionGlobalPct}%
+                  </span>
+                )}
+              </div>
+
+              {tendencias.totalClientesRitualUnicos === 0 ? (
+                <p className="text-xs text-[#55534D] py-2">
+                  No hay sesiones con ritual completado en los últimos 6 meses.
+                </p>
+              ) : (
+                <div className="overflow-x-auto border border-[#181818]/12 rounded-[4px] bg-white/70">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#181818]/15 bg-[#F4F1EA] text-[11px] font-medium text-[#55534D]">
+                        <th className="py-2 px-3">Mes</th>
+                        <th className="py-2 px-3 text-right whitespace-nowrap">
+                          Clientes con ritual
+                        </th>
+                        <th className="py-2 px-3 text-right whitespace-nowrap">
+                          Agendaron cita
+                        </th>
+                        <th className="py-2 px-3 text-right whitespace-nowrap">
+                          Conversión
+                        </th>
+                        <th className="py-2 px-3 w-36 hidden sm:table-cell">
+                          Progreso
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#181818]/10">
+                      {tendencias.conversionPorMes.map((fila) => (
+                        <tr
+                          key={fila.claveMes}
+                          className="hover:bg-[#F4F1EA]/55 transition-colors"
+                        >
+                          <td className="py-2 px-3 font-mono font-medium text-[#181818] whitespace-nowrap">
+                            {fila.etiquetaCorta}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-[#181818]">
+                            {fila.clientesRitual}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-[#181818]">
+                            {fila.clientesAgendaron}
+                          </td>
+                          <td
+                            className={`py-2 px-3 text-right font-mono tabular-nums font-semibold ${
+                              fila.tasaPct === null
+                                ? 'text-[#55534D]'
+                                : fila.tasaPct >= 50
+                                  ? 'text-[#166534]'
+                                  : fila.tasaPct > 0
+                                    ? 'text-[#92400E]'
+                                    : 'text-[#991B1B]'
+                            }`}
+                          >
+                            {fila.tasaPct !== null ? `${fila.tasaPct}%` : '—'}
+                          </td>
+                          <td className="py-2 px-3 hidden sm:table-cell">
+                            <svg
+                              viewBox="0 0 100 8"
+                              className="w-[100px] h-2"
+                              aria-hidden="true"
+                            >
+                              <rect
+                                x={0}
+                                y={0}
+                                width={100}
+                                height={8}
+                                rx={2}
+                                fill="#E6DEC8"
+                              />
+                              {fila.tasaPct !== null && fila.tasaPct > 0 && (
+                                <rect
+                                  x={0}
+                                  y={0}
+                                  width={Math.min(100, fila.tasaPct)}
+                                  height={8}
+                                  rx={2}
+                                  fill={
+                                    fila.tasaPct >= 50
+                                      ? '#2F6B5E'
+                                      : '#9E2A2B'
+                                  }
+                                />
+                              )}
+                            </svg>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-t border-[#181818]/20 bg-[#F4F1EA]/70 font-semibold text-[#181818]">
+                        <td className="py-2 px-3">Total (únicos)</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums">
+                          {tendencias.totalClientesRitualUnicos}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums">
+                          {tendencias.totalClientesConvertidosUnicos}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums">
+                          {tendencias.tasaConversionGlobalPct !== null
+                            ? `${tendencias.tasaConversionGlobalPct}%`
+                            : '—'}
+                        </td>
+                        <td className="py-2 px-3 hidden sm:table-cell" />
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {(tendencias.sesionesRecortadas > 0 ||
+              tendencias.sesionesSinFecha > 0 ||
+              tendencias.sesionesFuturas > 0 ||
+              tendencias.incluyeRangoAbiertoPresupuesto) && (
+              <div className="px-6 py-3 bg-[#F4F1EA]/50 text-[11px] text-[#55534D] space-y-0.5">
+                {tendencias.sesionesRecortadas > 0 && (
+                  <p>
+                    Se analizaron las {tendencias.sesionesEvaluadas} sesiones más recientes de {tendencias.sesionesTotalesRecibidas} registradas (se omitieron {tendencias.sesionesRecortadas} más antiguas).
+                  </p>
+                )}
+                {tendencias.sesionesSinFecha > 0 && (
+                  <p>
+                    {tendencias.sesionesSinFecha}{' '}
+                    {tendencias.sesionesSinFecha === 1
+                      ? 'sesión no tiene'
+                      : 'sesiones no tienen'}{' '}
+                    fecha ni historial de creación y quedaron fuera del cálculo mensual.
+                  </p>
+                )}
+                {tendencias.sesionesFuturas > 0 && (
+                  <p>
+                    {tendencias.sesionesFuturas}{' '}
+                    {tendencias.sesionesFuturas === 1
+                      ? 'sesión tiene fecha posterior al mes actual y queda fuera'
+                      : 'sesiones tienen fecha posterior al mes actual y quedan fuera'}{' '}
+                    de la ventana de 6 meses (aunque sí cuentan para validar citas agendadas en la conversión).
+                  </p>
+                )}
+                {tendencias.incluyeRangoAbiertoPresupuesto && (
+                  <p>
+                    En el promedio de presupuesto, los rangos abiertos (como $150+) se promedian usando su valor mínimo.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    );
+  })();
+
+  const bloqueCierres = (() => {
+    const actual = cierres.mesActual;
+    const tieneNotasCierre =
+      cierres.hayMontosEnBs ||
+      cierres.conMontoNoNumerico > 0 ||
+      (!errorInventarioCierres && cierres.sesionesFinalizadasSinReceta > 0) ||
+      cierres.sesionesConItemRecetaFaltante > 0 ||
+      cierres.entradasItemFaltante > 0 ||
+      cierres.hayUnidadesDistintas ||
+      cierres.catalogoAlLimite ||
+      cierres.movimientosAlLimite ||
+      (cierres.totalGastoMaterialRecetaUsd > 0 &&
+        cierres.totalGastoEntradasInventarioUsd > 0);
+
+    return (
+      <section
+        id="cierres"
+        aria-labelledby="titulo-cierres"
+        className="dinky-paper-sheet"
+      >
+        <BinderClip align="right" />
+        <div className="px-6 py-4 border-b border-[#181818]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
+          <div className="flex items-start gap-2.5">
+            <Receipt
+              className="w-4 h-4 text-[#9E2A2B] shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <div>
+              <h2
+                id="titulo-cierres"
+                className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]"
+              >
+                Cierres
+              </h2>
+              <p className="text-xs text-[#55534D] mt-0.5">
+                Ingresos, gastos, margen, señas cobradas y saldos pendientes ({cierres.rangoEtiqueta}) · montos base en USD
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] text-[#55534D] tabular-nums shrink-0">
+            Mes actual: {actual.etiquetaLarga}
+          </span>
+        </div>
+
+        {errorInventarioCierres && (
+          <div
+            role="alert"
+            className="mx-6 mt-4 p-3 bg-[#FFFBEB] border border-[#F59E0B] rounded-[4px] flex items-start gap-2 text-xs text-[#92400E]"
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{errorInventarioCierres}</span>
+          </div>
+        )}
+
+        {!cierres.tieneDatos ? (
+          <div className="p-8 text-center space-y-1.5">
+            <p className="text-sm font-medium text-[#181818]">
+              {MENSAJE_SIN_DATOS_CIERRES}
+            </p>
+            <p className="text-xs text-[#55534D]">
+              No hay sesiones finalizadas, señas, saldos pendientes ni entradas de inventario en los últimos 6 meses ({cierres.rangoEtiqueta}).
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#181818]/15">
+            {/* Resumen del mes actual */}
+            <div className="p-6 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                  Resumen del mes actual ({actual.etiquetaLarga})
+                </h3>
+                <span className="text-xs text-[#55534D] tabular-nums">
+                  {actual.sesionesFinalizadas}{' '}
+                  {actual.sesionesFinalizadas === 1
+                    ? 'sesión finalizada'
+                    : 'sesiones finalizadas'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
+                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                    Ingresos del mes
+                  </span>
+                  <span className="block font-mono text-2xl font-bold text-[#181818] tabular-nums">
+                    {formatearMontoPricing(actual.ingresosUsd, 'USD')}
+                  </span>
+                  {actual.ingresosBs > 0 && (
+                    <span className="block font-mono text-xs text-[#55534D] tabular-nums">
+                      + {formatearMontoPricing(actual.ingresosBs, 'Bs a tasa BCV')}
+                    </span>
+                  )}
+                  <span className="block text-[10px] text-[#55534D]">
+                    Montos acordados de sesiones finalizadas
+                  </span>
+                </div>
+
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
+                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                    Gastos del mes
+                  </span>
+                  <span className="block font-mono text-2xl font-bold text-[#181818] tabular-nums">
+                    {formatearMontoPricing(actual.gastosTotalUsd, 'USD')}
+                  </span>
+                  <span className="block text-[10px] text-[#55534D] tabular-nums">
+                    Recetas: {formatearMontoPricing(actual.gastoMaterialRecetaUsd, 'USD')} · Entradas inv.: {formatearMontoPricing(actual.gastoEntradasInventarioUsd, 'USD')}
+                  </span>
+                </div>
+
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
+                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                    Margen del mes
+                  </span>
+                  <span
+                    className={`block font-mono text-2xl font-bold tabular-nums ${
+                      actual.margenUsd > 0
+                        ? 'text-[#166534]'
+                        : actual.margenUsd < 0
+                          ? 'text-[#991B1B]'
+                          : 'text-[#181818]'
+                    }`}
+                  >
+                    {formatearMontoPricing(actual.margenUsd, 'USD')}
+                  </span>
+                  <span className="block text-[10px] text-[#55534D]">
+                    Ingresos − gastos (USD)
+                  </span>
+                </div>
+
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
+                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                    Margen porcentual
+                  </span>
+                  <span
+                    className={`block font-mono text-2xl font-bold tabular-nums ${
+                      actual.margenPct === null
+                        ? 'text-[#55534D]'
+                        : actual.margenPct >= 0
+                          ? 'text-[#166534]'
+                          : 'text-[#991B1B]'
+                    }`}
+                  >
+                    {formatearPorcentajeMargen(actual.margenPct)}
+                  </span>
+                  <span className="block text-[10px] text-[#55534D]">
+                    (Margen / ingresos) × 100
+                  </span>
+                </div>
+
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
+                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                    Seña cobrada del mes
+                  </span>
+                  <span className="block font-mono text-2xl font-bold text-[#181818] tabular-nums">
+                    {formatearMontoPricing(actual.senasUsd, 'USD')}
+                  </span>
+                  {actual.senasBs > 0 && (
+                    <span className="block font-mono text-xs text-[#55534D] tabular-nums">
+                      + {formatearMontoPricing(actual.senasBs, 'Bs a tasa BCV')}
+                    </span>
+                  )}
+                  <span className="block text-[10px] text-[#55534D]">
+                    Señas pagadas en el mes (excluye canceladas)
+                  </span>
+                </div>
+
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
+                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                    Saldo pendiente del mes
+                  </span>
+                  <span
+                    className={`block font-mono text-2xl font-bold tabular-nums ${
+                      actual.saldosUsd > 0 ? 'text-[#9E2A2B]' : 'text-[#181818]'
+                    }`}
+                  >
+                    {formatearMontoPricing(actual.saldosUsd, 'USD')}
+                  </span>
+                  {actual.saldosBs > 0 && (
+                    <span className="block font-mono text-xs text-[#55534D] tabular-nums">
+                      + {formatearMontoPricing(actual.saldosBs, 'Bs a tasa BCV')}
+                    </span>
+                  )}
+                  <span className="block text-[10px] text-[#55534D]">
+                    Saldos pendientes de sesiones del mes
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Tabla últimos 6 meses */}
+            <div className="p-6 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5">
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                  Cierres de los últimos 6 meses
+                </h3>
+                <span className="text-xs text-[#55534D] tabular-nums">
+                  {cierres.totalSesionesFinalizadas}{' '}
+                  {cierres.totalSesionesFinalizadas === 1
+                    ? 'sesión finalizada'
+                    : 'sesiones finalizadas'}{' '}
+                  en el período
+                </span>
+              </div>
+
+              <div className="overflow-x-auto border border-[#181818]/12 rounded-[4px] bg-white/70">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[#181818]/15 bg-[#F4F1EA] text-[11px] font-medium text-[#55534D]">
+                      <th className="py-2.5 px-4">Mes</th>
+                      <th className="py-2.5 px-4 text-right whitespace-nowrap">
+                        Ingresos
+                      </th>
+                      <th className="py-2.5 px-4 text-right whitespace-nowrap">
+                        Gastos
+                      </th>
+                      <th className="py-2.5 px-4 text-right whitespace-nowrap">
+                        Margen
+                      </th>
+                      <th className="py-2.5 px-4 text-right whitespace-nowrap">
+                        Margen %
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#181818]/10">
+                    {cierres.filas.map((fila) => (
+                      <tr
+                        key={fila.claveMes}
+                        className={`transition-colors ${
+                          fila.esMesActual
+                            ? 'bg-[#F4F1EA]/65'
+                            : 'hover:bg-[#F4F1EA]/45'
+                        }`}
+                      >
+                        <td className="py-2.5 px-4 align-top whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-semibold text-[#181818]">
+                              {fila.etiquetaCorta}
+                            </span>
+                            {fila.esMesActual && (
+                              <MetalBadge label="Actual" tono="neutral" />
+                            )}
+                          </div>
+                          {fila.sesionesFinalizadas > 0 && (
+                            <span className="block text-[10px] text-[#55534D] mt-0.5 tabular-nums">
+                              {fila.sesionesFinalizadas}{' '}
+                              {fila.sesionesFinalizadas === 1
+                                ? 'finalizada'
+                                : 'finalizadas'}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-2.5 px-4 align-top text-right font-mono tabular-nums whitespace-nowrap text-[#181818]">
+                          <span>{formatearMontoPricing(fila.ingresosUsd, 'USD')}</span>
+                          {fila.ingresosBs > 0 && (
+                            <span className="block text-[10px] text-[#55534D]">
+                              + {formatearMontoPricing(fila.ingresosBs, 'Bs a tasa BCV')}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-2.5 px-4 align-top text-right font-mono tabular-nums whitespace-nowrap text-[#181818]">
+                          <span>{formatearMontoPricing(fila.gastosTotalUsd, 'USD')}</span>
+                          {fila.gastosTotalUsd > 0 && (
+                            <span className="block font-sans text-[10px] text-[#55534D]">
+                              Mat. {formatearMontoPricing(fila.gastoMaterialRecetaUsd, 'USD')} + Inv. {formatearMontoPricing(fila.gastoEntradasInventarioUsd, 'USD')}
+                            </span>
+                          )}
+                        </td>
+
+                        <td
+                          className={`py-2.5 px-4 align-top text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                            fila.margenUsd > 0
+                              ? 'text-[#166534]'
+                              : fila.margenUsd < 0
+                                ? 'text-[#991B1B]'
+                                : 'text-[#55534D]'
+                          }`}
+                        >
+                          {formatearMontoPricing(fila.margenUsd, 'USD')}
+                        </td>
+
+                        <td
+                          className={`py-2.5 px-4 align-top text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                            fila.margenPct === null
+                              ? 'text-[#55534D]'
+                              : fila.margenPct >= 0
+                                ? 'text-[#166534]'
+                                : 'text-[#991B1B]'
+                          }`}
+                        >
+                          {formatearPorcentajeMargen(fila.margenPct)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t border-[#181818]/20 bg-[#F4F1EA]/75 font-semibold text-[#181818]">
+                      <td className="py-2.5 px-4 whitespace-nowrap">Total 6 meses</td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
+                        <span>
+                          {formatearMontoPricing(cierres.totalIngresosUsd, 'USD')}
+                        </span>
+                        {cierres.totalIngresosBs > 0 && (
+                          <span className="block text-[10px] font-normal text-[#55534D]">
+                            + {formatearMontoPricing(cierres.totalIngresosBs, 'Bs a tasa BCV')}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
+                        <span>
+                          {formatearMontoPricing(cierres.totalGastosUsd, 'USD')}
+                        </span>
+                        {cierres.totalGastosUsd > 0 && (
+                          <span className="block font-sans text-[10px] font-normal text-[#55534D]">
+                            Mat. {formatearMontoPricing(cierres.totalGastoMaterialRecetaUsd, 'USD')} + Inv. {formatearMontoPricing(cierres.totalGastoEntradasInventarioUsd, 'USD')}
+                          </span>
+                        )}
+                      </td>
+                      <td
+                        className={`py-2.5 px-4 text-right font-mono tabular-nums whitespace-nowrap ${
+                          cierres.totalMargenUsd > 0
+                            ? 'text-[#166534]'
+                            : cierres.totalMargenUsd < 0
+                              ? 'text-[#991B1B]'
+                              : 'text-[#181818]'
+                        }`}
+                      >
+                        {formatearMontoPricing(cierres.totalMargenUsd, 'USD')}
+                      </td>
+                      <td
+                        className={`py-2.5 px-4 text-right font-mono tabular-nums whitespace-nowrap ${
+                          cierres.totalMargenPct === null
+                            ? 'text-[#55534D]'
+                            : cierres.totalMargenPct >= 0
+                              ? 'text-[#166534]'
+                              : 'text-[#991B1B]'
+                        }`}
+                      >
+                        {formatearPorcentajeMargen(cierres.totalMargenPct)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            {tieneNotasCierre && (
+              <div className="px-6 py-3 bg-[#F4F1EA]/50 text-[11px] text-[#55534D] space-y-0.5">
+                {cierres.totalGastoMaterialRecetaUsd > 0 &&
+                  cierres.totalGastoEntradasInventarioUsd > 0 && (
+                    <p>
+                      Los gastos suman el costo de material de la receta de cada sesión finalizada más las compras registradas como movimientos de tipo Entrada.
+                    </p>
+                  )}
+                {cierres.hayMontosEnBs && (
+                  <p>
+                    Los montos registrados en Bs a tasa BCV se muestran por separado y no se convierten ni suman al cálculo de margen en USD.
+                  </p>
+                )}
+                {cierres.conMontoNoNumerico > 0 && (
+                  <p>
+                    {cierres.conMontoNoNumerico}{' '}
+                    {cierres.conMontoNoNumerico === 1
+                      ? 'sesión tiene'
+                      : 'sesiones tienen'}{' '}
+                    un monto acordado en texto o rango (ej. &quot;$40-$80&quot;) y no se incluyó en los totales.
+                  </p>
+                )}
+                {!errorInventarioCierres &&
+                  cierres.sesionesFinalizadasSinReceta > 0 && (
+                  <p>
+                    {cierres.sesionesFinalizadasSinReceta}{' '}
+                    {cierres.sesionesFinalizadasSinReceta === 1
+                      ? 'sesión finalizada no tiene'
+                      : 'sesiones finalizadas no tienen'}{' '}
+                    receta definida para su estilo (su costo de material se cuenta como $0).
+                  </p>
+                )}
+                {(cierres.sesionesConItemRecetaFaltante > 0 ||
+                  cierres.entradasItemFaltante > 0) && (
+                  <p>
+                    Algunos ítems referenciados en recetas o entradas ya no existen en el catálogo y no pudieron valorizarse.
+                  </p>
+                )}
+                {cierres.hayUnidadesDistintas && (
+                  <p>
+                    Algunas recetas tienen una unidad distinta a la del stock del ítem; el costo se calcula multiplicando directamente cantidad × precio unitario actual.
+                  </p>
+                )}
+                {(cierres.catalogoAlLimite || cierres.movimientosAlLimite) && (
+                  <p>
+                    La lectura puntual de inventario alcanzó el límite de 500 registros en catálogo o movimientos; los gastos se calculan con los registros cargados.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    );
+  })();
+
+  const avisoExportacionCsv = estadoCsv ? (
+    <div
+      role={estadoCsv.tipo === 'aviso' ? 'alert' : 'status'}
+      className={`px-4 py-2.5 rounded-[4px] border text-xs flex items-center justify-between gap-3 ${
+        estadoCsv.tipo === 'ok'
+          ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
+          : 'bg-[#FFFBEB] border-[#F59E0B] text-[#92400E]'
+      }`}
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        {estadoCsv.tipo === 'ok' ? (
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+        ) : (
+          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+        )}
+        <span className="truncate">{estadoCsv.texto}</span>
+      </div>
+      <button
+        type="button"
+        onClick={() => setEstadoCsv(null)}
+        aria-label="Cerrar aviso de exportación"
+        className="p-0.5 opacity-75 hover:opacity-100 shrink-0"
+      >
+        <X className="w-3.5 h-3.5" aria-hidden="true" />
+      </button>
+    </div>
+  ) : null;
+
+  if (metricas.totalClientes === 0 && metricas.totalSesiones === 0) {
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-end">
+          <DinkyMotionButton
+            type="button"
+            onClick={handleExportarReportesCsv}
+            className="px-4 py-2 border border-[#6E7378]/60 bg-[#232629] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:border-[#D4A373]/70 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            Exportar reportes a CSV
+          </DinkyMotionButton>
+        </div>
+        {avisoExportacionCsv}
+        <div className="dinky-paper-sheet p-10 text-center space-y-3">
+          <BinderClip />
+          <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+            Sin registros para calcular estadísticas
+          </h2>
+          <p className="text-sm text-[#55534D] max-w-md mx-auto">
+            Cuando registres clientes y sesiones en el estudio, aquí verás el resumen
+            de arquetipos, estilos recomendados, zonas tatuadas y presupuestos.
+          </p>
+          <div className="pt-2">
+            <DinkyMotionButton
+              type="button"
+              onClick={onIrASesiones}
+              className="px-4 py-2 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] transition-colors whitespace-nowrap"
+            >
+              Ir a Sesiones
+            </DinkyMotionButton>
+          </div>
+        </div>
+        {bloqueRecomendacionesPortafolio}
+        {bloqueTendencias}
+        {bloqueCierres}
       </div>
     );
   }
@@ -359,61 +1952,72 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Encabezado contextual */}
+      {/* Encabezado contextual sobre fondo oscuro */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="text-xs text-[#5C5B57] flex flex-wrap items-center gap-2">
+        <div className="text-xs text-[#B8BCC2] flex flex-wrap items-center gap-2">
           <span>Corte calculado al abrir la pantalla</span>
           {horaCalculo && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums font-mono">{horaCalculo}</span>
+              <span className="tabular-nums font-mono text-[#F5F5F3]">{horaCalculo}</span>
             </>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => void cargarEstadisticas()}
-          className="self-start sm:self-auto px-4 py-2 border border-[#E5E3DD] bg-white text-[#141413] text-xs font-medium rounded-lg hover:bg-[#FAF9F6] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
-        >
-          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-          Recalcular
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <DinkyMotionButton
+            type="button"
+            onClick={handleExportarReportesCsv}
+            className="px-4 py-2 border border-[#D4A373]/60 bg-[#9E2A2B] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:bg-[#842223] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            Exportar reportes a CSV
+          </DinkyMotionButton>
+          <DinkyMotionButton
+            type="button"
+            onClick={() => void cargarEstadisticas()}
+            className="px-4 py-2 border border-[#6E7378]/60 bg-[#232629] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:border-[#D4A373]/70 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            Recalcular
+          </DinkyMotionButton>
+        </div>
       </div>
+      {avisoExportacionCsv}
 
       {/* 1. Tarjetas de resumen */}
       <section
         aria-label="Resumen general"
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
-        <div className="bg-white border border-[#E5E3DD] rounded-xl p-5">
-          <div className="text-xs font-medium text-[#5C5B57]">
+        <div className="dinky-paper-sheet p-5">
+          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
             Total de clientes
           </div>
-          <div className="mt-2 text-3xl font-bold text-[#141413] tabular-nums font-display">
+          <div className="mt-2 text-3xl font-bold text-[#181818] tabular-nums font-display">
             {metricas.totalClientes}
           </div>
         </div>
 
-        <div className="bg-white border border-[#E5E3DD] rounded-xl p-5">
-          <div className="text-xs font-medium text-[#5C5B57]">
+        <div className="dinky-paper-sheet p-5">
+          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
             Total de sesiones
           </div>
-          <div className="mt-2 text-3xl font-bold text-[#141413] tabular-nums font-display">
+          <div className="mt-2 text-3xl font-bold text-[#181818] tabular-nums font-display">
             {metricas.totalSesiones}
           </div>
         </div>
 
-        <div className="bg-white border border-[#E5E3DD] rounded-xl p-5">
-          <div className="text-xs font-medium text-[#5C5B57]">
+        <div className="dinky-paper-sheet p-5">
+          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
             Sesiones pendientes
           </div>
-          <div className="mt-2 text-3xl font-bold text-[#D97706] tabular-nums font-display">
+          <div className="mt-2 text-3xl font-bold text-[#B45309] tabular-nums font-display">
             {metricas.sesionesPendientes}
           </div>
         </div>
 
-        <div className="bg-white border border-[#E5E3DD] rounded-xl p-5">
-          <div className="text-xs font-medium text-[#5C5B57]">
+        <div className="dinky-paper-sheet p-5">
+          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
             Sesiones confirmadas
           </div>
           <div className="mt-2 text-3xl font-bold text-[#9E2A2B] tabular-nums font-display">
@@ -423,17 +2027,18 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
       </section>
 
       {/* 2. Gráfico de barras: Distribución de arquetipos (clientes por arquetipo) */}
-      <section className="bg-white border border-[#E5E3DD] rounded-xl p-6">
-        <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 pb-5 border-b border-[#E5E3DD]">
+      <section className="dinky-paper-sheet p-6">
+        <BinderClip />
+        <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 pb-5 border-b border-[#181818]/15">
           <div>
-            <h2 className="text-base font-semibold text-[#141413]">
+            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
               Distribución de arquetipos
             </h2>
-            <p className="text-xs text-[#5C5B57] mt-0.5">
+            <p className="text-xs text-[#55534D] mt-0.5">
               Cantidad de clientes clasificados en cada uno de los 6 arquetipos
             </p>
           </div>
-          <div className="text-xs text-[#5C5B57] tabular-nums">
+          <div className="text-xs text-[#55534D] tabular-nums">
             <span>{metricas.clientesConArquetipo} clientes diagnosticados</span>
             {metricas.clientesSinArquetipo > 0 && (
               <>
@@ -447,7 +2052,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         <div className="pt-6 overflow-x-auto">
           <div className="min-w-[560px]">
             <div
-              className="grid grid-cols-6 gap-4 items-end h-56 pb-3 border-b border-[#E5E3DD]"
+              className="grid grid-cols-6 gap-4 items-end h-56 pb-3 border-b border-[#181818]/15"
               role="img"
               aria-label="Gráfico de barras de clientes por arquetipo"
             >
@@ -461,15 +2066,15 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                     key={item.arquetipo}
                     className="flex flex-col items-center justify-end h-full"
                   >
-                    <div className="text-sm font-semibold text-[#141413] tabular-nums mb-1.5">
+                    <div className="text-sm font-semibold text-[#181818] tabular-nums mb-1.5">
                       {item.cantidad}
                     </div>
                     <div
-                      className="w-full max-w-[56px] rounded-t-md transition-opacity"
+                      className="w-full max-w-[56px] rounded-t-[3px] transition-opacity"
                       style={{
                         height: `${alturaPx}px`,
                         backgroundColor:
-                          item.cantidad > 0 ? '#9E2A2B' : '#E5E3DD',
+                          item.cantidad > 0 ? '#9E2A2B' : '#CFC5AF',
                       }}
                     />
                   </div>
@@ -480,10 +2085,10 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
             <div className="grid grid-cols-6 gap-4 pt-3">
               {metricas.distribucionArquetipos.map((item) => (
                 <div key={item.arquetipo} className="text-center">
-                  <div className="text-xs font-medium text-[#141413] truncate">
+                  <div className="text-xs font-medium text-[#181818] truncate">
                     {item.arquetipo}
                   </div>
-                  <div className="text-[11px] text-[#5C5B57] tabular-nums font-mono mt-0.5">
+                  <div className="text-[11px] text-[#55534D] tabular-nums font-mono mt-0.5">
                     {item.porcentaje}%
                   </div>
                 </div>
@@ -496,48 +2101,49 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
       {/* 3 y 4. Tablas: Estilos más pedidos y Zonas más tatuadas */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* 3. Estilos más pedidos */}
-        <section className="bg-white border border-[#E5E3DD] rounded-xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-[#E5E3DD] flex items-baseline justify-between gap-4">
+        <section className="dinky-paper-sheet">
+          <BinderClip />
+          <div className="px-6 py-4 border-b border-[#181818]/15 flex items-baseline justify-between gap-4">
             <div>
-              <h2 className="text-base font-semibold text-[#141413]">
+              <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
                 Estilos más pedidos
               </h2>
-              <p className="text-xs text-[#5C5B57] mt-0.5">
+              <p className="text-xs text-[#55534D] mt-0.5">
                 Frecuencia de estilo recomendado por sesión
               </p>
             </div>
-            <span className="text-xs text-[#5C5B57] tabular-nums shrink-0">
+            <span className="text-xs text-[#55534D] tabular-nums shrink-0">
               {metricas.totalConEstilo} sesiones
             </span>
           </div>
 
           {metricas.estilosMasPedidos.length === 0 ? (
-            <div className="p-6 text-sm text-[#5C5B57]">
+            <div className="p-6 text-sm text-[#55534D]">
               Aún no hay sesiones con estilo recomendado calculado.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#E5E3DD] bg-[#FAF9F6] text-xs font-medium text-[#5C5B57]">
+                  <tr className="border-b border-[#181818]/15 bg-[#F4F1EA]/70 text-xs font-medium text-[#55534D]">
                     <th className="py-2.5 px-6">Estilo recomendado</th>
                     <th className="py-2.5 px-4 text-right">Sesiones</th>
                     <th className="py-2.5 px-6 text-right">Part.</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E3DD] text-sm">
+                <tbody className="divide-y divide-[#181818]/12 text-sm">
                   {metricas.estilosMasPedidos.map((fila) => (
                     <tr
                       key={fila.etiqueta}
-                      className="hover:bg-[#FAF9F6] transition-colors"
+                      className="hover:bg-[#F4F1EA]/65 transition-colors"
                     >
-                      <td className="py-3 px-6 font-medium text-[#141413]">
+                      <td className="py-3 px-6 font-medium text-[#181818]">
                         {fila.etiqueta}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[#141413]">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[#181818]">
                         {fila.cantidad}
                       </td>
-                      <td className="py-3 px-6 text-right font-mono tabular-nums text-[#5C5B57]">
+                      <td className="py-3 px-6 text-right font-mono tabular-nums text-[#55534D]">
                         {fila.porcentaje}%
                       </td>
                     </tr>
@@ -549,48 +2155,49 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         </section>
 
         {/* 4. Zonas más tatuadas */}
-        <section className="bg-white border border-[#E5E3DD] rounded-xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-[#E5E3DD] flex items-baseline justify-between gap-4">
+        <section className="dinky-paper-sheet">
+          <BinderClip />
+          <div className="px-6 py-4 border-b border-[#181818]/15 flex items-baseline justify-between gap-4">
             <div>
-              <h2 className="text-base font-semibold text-[#141413]">
+              <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
                 Zonas más tatuadas
               </h2>
-              <p className="text-xs text-[#5C5B57] mt-0.5">
+              <p className="text-xs text-[#55534D] mt-0.5">
                 Zonas corporales registradas en las sesiones
               </p>
             </div>
-            <span className="text-xs text-[#5C5B57] tabular-nums shrink-0">
+            <span className="text-xs text-[#55534D] tabular-nums shrink-0">
               {metricas.totalConZona} sesiones
             </span>
           </div>
 
           {metricas.zonasMasTatuadas.length === 0 ? (
-            <div className="p-6 text-sm text-[#5C5B57]">
+            <div className="p-6 text-sm text-[#55534D]">
               Aún no hay zonas corporales registradas en las sesiones.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#E5E3DD] bg-[#FAF9F6] text-xs font-medium text-[#5C5B57]">
+                  <tr className="border-b border-[#181818]/15 bg-[#F4F1EA]/70 text-xs font-medium text-[#55534D]">
                     <th className="py-2.5 px-6">Zona del cuerpo</th>
                     <th className="py-2.5 px-4 text-right">Sesiones</th>
                     <th className="py-2.5 px-6 text-right">Part.</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E3DD] text-sm">
+                <tbody className="divide-y divide-[#181818]/12 text-sm">
                   {metricas.zonasMasTatuadas.map((fila) => (
                     <tr
                       key={fila.etiqueta}
-                      className="hover:bg-[#FAF9F6] transition-colors"
+                      className="hover:bg-[#F4F1EA]/65 transition-colors"
                     >
-                      <td className="py-3 px-6 font-medium text-[#141413]">
+                      <td className="py-3 px-6 font-medium text-[#181818]">
                         {fila.etiqueta}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[#141413]">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[#181818]">
                         {fila.cantidad}
                       </td>
-                      <td className="py-3 px-6 text-right font-mono tabular-nums text-[#5C5B57]">
+                      <td className="py-3 px-6 text-right font-mono tabular-nums text-[#55534D]">
                         {fila.porcentaje}%
                       </td>
                     </tr>
@@ -603,13 +2210,14 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
       </div>
 
       {/* 5. Presupuesto promedio por arquetipo */}
-      <section className="bg-white border border-[#E5E3DD] rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E5E3DD] flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
+      <section className="dinky-paper-sheet">
+        <BinderClip />
+        <div className="px-6 py-4 border-b border-[#181818]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-[#141413]">
+            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
               Presupuesto promedio por arquetipo
             </h2>
-            <p className="text-xs text-[#5C5B57] mt-0.5">
+            <p className="text-xs text-[#55534D] mt-0.5">
               Promedio calculado con el punto medio del presupuesto estimado por
               sesión y el monto acordado cuando está registrado
             </p>
@@ -619,7 +2227,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#E5E3DD] bg-[#FAF9F6] text-xs font-medium text-[#5C5B57]">
+              <tr className="border-b border-[#181818]/15 bg-[#F4F1EA]/70 text-xs font-medium text-[#55534D]">
                 <th className="py-2.5 px-6">Arquetipo</th>
                 <th className="py-2.5 px-4 text-right">Sesiones</th>
                 <th className="py-2.5 px-4 text-right">
@@ -630,22 +2238,22 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E3DD] text-sm">
+            <tbody className="divide-y divide-[#181818]/12 text-sm">
               {metricas.presupuestoPorArquetipo.map((fila) => (
                 <tr
                   key={fila.arquetipo}
-                  className="hover:bg-[#FAF9F6] transition-colors"
+                  className="hover:bg-[#F4F1EA]/65 transition-colors"
                 >
-                  <td className="py-3 px-6 font-medium text-[#141413]">
+                  <td className="py-3 px-6 font-medium text-[#181818]">
                     {fila.arquetipo}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums text-[#5C5B57]">
+                  <td className="py-3 px-4 text-right font-mono tabular-nums text-[#55534D]">
                     {fila.sesiones}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#141413]">
+                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#181818]">
                     {formatearUsd(fila.presupuestoPromedio)}
                   </td>
-                  <td className="py-3 px-6 text-right font-mono tabular-nums text-[#5C5B57]">
+                  <td className="py-3 px-6 text-right font-mono tabular-nums text-[#55534D]">
                     {fila.montoAcordadoPromedio !== null ? (
                       <span>
                         {formatearUsd(fila.montoAcordadoPromedio)}{' '}
@@ -663,6 +2271,15 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
           </table>
         </div>
       </section>
+
+      {/* 6. Recomendaciones de portafolio */}
+      {bloqueRecomendacionesPortafolio}
+
+      {/* 7. REP.1 — Tendencias (últimos 6 meses) */}
+      {bloqueTendencias}
+
+      {/* 8. REP.2 — Cierres (últimos 6 meses) */}
+      {bloqueCierres}
     </div>
   );
 };

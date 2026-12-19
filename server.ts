@@ -3,10 +3,23 @@ import express from 'express';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  getApps as getClientApps,
+  initializeApp as initializeClientApp,
+} from 'firebase/app';
+import {
+  doc as clientDoc,
+  getDoc as getClientDoc,
+  getFirestore as getClientFirestore,
+} from 'firebase/firestore';
 import { createServer as createViteServer } from 'vite';
-import { calcularDiagnosticoSesion } from './src/engine/archetypeEngine.ts';
+import {
+  calcularDiagnosticoPiezas,
+  calcularDiagnosticoSesion,
+} from './src/engine/archetypeEngine.ts';
 import {
   BLOQUE_I_OPCIONES,
   BLOQUE_II_OPCIONES,
@@ -20,6 +33,11 @@ const STUDIO_OWNER_EMAIL = 'ibrahimgomez13@gmail.com';
 const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
 const firebaseConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
   projectId: string;
+  appId?: string;
+  apiKey?: string;
+  authDomain?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
   firestoreDatabaseId?: string;
 };
 
@@ -30,6 +48,13 @@ const adminAuth = getAuth(adminApp);
 const adminDb = firebaseConfig.firestoreDatabaseId
   ? getFirestore(adminApp, firebaseConfig.firestoreDatabaseId)
   : getFirestore(adminApp);
+
+const publicClientApp =
+  getClientApps().find((a) => a.name === 'public-rules-client') ??
+  initializeClientApp(firebaseConfig, 'public-rules-client');
+const publicDb = firebaseConfig.firestoreDatabaseId
+  ? getClientFirestore(publicClientApp, firebaseConfig.firestoreDatabaseId)
+  : getClientFirestore(publicClientApp);
 
 async function startServer() {
   const app = express();
@@ -55,6 +80,8 @@ async function startServer() {
     'III.B',
     'III.C',
     'III.D',
+    'III.A La Escala - Grande',
+    'III.B La Escala - Pequeño',
     ...BLOQUE_III_OPCIONES,
   ]);
   const OPCIONES_VALIDAS_BLOQUE_IV = new Set<string>([
@@ -112,23 +139,91 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  type AuthPanelResultado =
+    | { ok: true; uid: string; email: string; esDueno: boolean; rol: string }
+    | { ok: false; status: 401 | 403; error: string };
+
+  const firestoreDbId = firebaseConfig.firestoreDatabaseId || '(default)';
+  const leerDocFirestoreConToken = async (
+    coleccion: string,
+    docId: string,
+    idToken: string,
+  ): Promise<Record<string, { stringValue?: string }> | null> => {
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(docId)) return null;
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      firebaseConfig.projectId,
+    )}/databases/${encodeURIComponent(firestoreDbId)}/documents/${encodeURIComponent(
+      coleccion,
+    )}/${encodeURIComponent(docId)}`;
+    const resp = await fetch(url, {
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    if (!resp.ok) return null;
+    const data = (await resp.json().catch(() => null)) as {
+      fields?: Record<string, { stringValue?: string }>;
+    } | null;
+    return data?.fields ?? null;
+  };
+
+  const verificarUsuarioPanelServer = async (
+    req: express.Request,
+  ): Promise<AuthPanelResultado> => {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+    if (!token) {
+      return { ok: false, status: 401, error: 'Token de autenticación requerido.' };
+    }
+    let decoded;
+    try {
+      decoded = await adminAuth.verifyIdToken(token);
+    } catch {
+      return { ok: false, status: 401, error: 'Sesión inválida o expirada.' };
+    }
+    const email = (decoded.email || '').trim().toLowerCase();
+    if (!decoded.email_verified) {
+      return { ok: false, status: 403, error: 'Acceso restringido a cuentas verificadas.' };
+    }
+    if (email === STUDIO_OWNER_EMAIL) {
+      return { ok: true, uid: decoded.uid, email, esDueno: true, rol: 'Dueño' };
+    }
+    try {
+      const artistaFields = await leerDocFirestoreConToken(
+        'artistas',
+        decoded.uid,
+        token,
+      );
+      if (artistaFields && artistaFields.Estado?.stringValue === 'Activo') {
+        const rol = artistaFields.Rol?.stringValue || 'Artista';
+        return {
+          ok: true,
+          uid: decoded.uid,
+          email,
+          esDueno: rol === 'Dueño',
+          rol,
+        };
+      }
+      const adminFields = await leerDocFirestoreConToken('admins', decoded.uid, token);
+      if (adminFields !== null) {
+        return { ok: true, uid: decoded.uid, email, esDueno: true, rol: 'Dueño' };
+      }
+    } catch (err) {
+      console.error('Error consultando rol del artista en Firestore REST:', err);
+    }
+    return {
+      ok: false,
+      status: 403,
+      error: 'Acceso restringido al equipo autorizado del estudio.',
+    };
+  };
+
   // Cálculo determinista en el backend al guardar una sesión (nivel tatuador)
   app.post('/api/sesiones/calcular', async (req, res) => {
     try {
-      const authHeader = req.headers.authorization || '';
-      const token = authHeader.startsWith('Bearer ')
-        ? authHeader.slice(7).trim()
-        : '';
-
-      if (!token) {
-        res.status(401).json({ error: 'Token de autenticación requerido.' });
-        return;
-      }
-
-      const decoded = await adminAuth.verifyIdToken(token);
-      const email = (decoded.email || '').trim().toLowerCase();
-      if (!decoded.email_verified || email !== STUDIO_OWNER_EMAIL) {
-        res.status(403).json({ error: 'Acceso restringido al tatuador autorizado.' });
+      const authRes = await verificarUsuarioPanelServer(req);
+      if (!authRes.ok) {
+        res.status(authRes.status).json({ error: authRes.error });
         return;
       }
 
@@ -151,6 +246,46 @@ async function startServer() {
         Consistencia_vacio: str('Consistencia_vacio'),
         Consistencia_puntaje: numOrNull('Consistencia_puntaje'),
       });
+
+      const rawPiezas = Array.isArray(body.Piezas) ? body.Piezas.slice(0, 8) : [];
+      if (rawPiezas.length > 0) {
+        const piezasInput = rawPiezas.map((item) => {
+          const p =
+            item && typeof item === 'object'
+              ? (item as Record<string, unknown>)
+              : {};
+          const leerCampo = (k: string) =>
+            typeof p[k] === 'string' ? p[k] : '';
+          return {
+            Bloque_I: leerCampo('Bloque_I'),
+            Bloque_II: leerCampo('Bloque_II'),
+            Bloque_III: leerCampo('Bloque_III'),
+            Bloque_IV: leerCampo('Bloque_IV'),
+            Zona: leerCampo('Zona'),
+            Tamaño: leerCampo('Tamaño'),
+          };
+        });
+        const calculoPiezas = calcularDiagnosticoPiezas(piezasInput, {
+          Nombre_V: str('Nombre_V'),
+          Consistencia_peso: str('Consistencia_peso'),
+          Consistencia_ritmo: str('Consistencia_ritmo'),
+          Consistencia_vacio: str('Consistencia_vacio'),
+          Consistencia_puntaje: numOrNull('Consistencia_puntaje'),
+        });
+        if (
+          piezasInput.length > 1 &&
+          calculoPiezas.sesionesRecomendadasTotales
+        ) {
+          diagnostico.Sesiones_recomendadas =
+            calculoPiezas.sesionesRecomendadasTotales;
+        }
+        res.json({
+          diagnostico,
+          piezas: calculoPiezas.piezas,
+          totalCm: calculoPiezas.totalCm,
+        });
+        return;
+      }
 
       res.json({ diagnostico });
     } catch (err) {
@@ -230,6 +365,122 @@ async function startServer() {
       Presupuesto_estimado: diagnostico.Presupuesto_estimado,
       Frase_autor: diagnostico.Frase_autor,
     });
+  });
+
+  // Validación pública controlada para clientes recurrentes (sin privilegios Admin; obedece firestore.rules)
+  const normalizarCorreoRecurrente = (valor: string): string =>
+    (valor ?? '').trim().toLowerCase();
+  const normalizarCedulaRecurrente = (valor: string): string =>
+    (valor ?? '').trim().replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  const normalizarTelefonoClaveRecurrente = (valor: string): string => {
+    const digits = (valor ?? '').replace(/\D/g, '');
+    return digits.length >= 10 ? digits.slice(-10) : digits;
+  };
+  const calcularHashRecurrente = (
+    correo: string,
+    cedula: string,
+    telefono: string,
+  ): string => {
+    const clave = `${normalizarCorreoRecurrente(correo)}|${normalizarCedulaRecurrente(cedula)}|${normalizarTelefonoClaveRecurrente(telefono)}`;
+    return createHash('sha256').update(clave, 'utf8').digest('hex');
+  };
+
+  app.post('/api/clientes/validar-recurrente', async (req, res) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const rate = verificarRateLimitPublico(clientIp);
+    if (!rate.permitido) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'Demasiadas peticiones. Espera un minuto e inténtalo de nuevo.',
+      });
+      return;
+    }
+
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      res.status(400).json({ error: 'Cuerpo de petición inválido.' });
+      return;
+    }
+
+    const body = req.body as Record<string, unknown>;
+    const correoRaw = typeof body.correo === 'string' ? body.correo : '';
+    const cedulaRaw = typeof body.cedula === 'string' ? body.cedula : '';
+    const telefonoRaw = typeof body.telefono === 'string' ? body.telefono : '';
+
+    const correoNorm = normalizarCorreoRecurrente(correoRaw).slice(0, 180);
+    const cedulaNorm = normalizarCedulaRecurrente(cedulaRaw);
+    const telDigits = normalizarTelefonoClaveRecurrente(telefonoRaw);
+
+    const MENSAJE_INVALIDO =
+      'No pudimos verificar tu identidad. Si crees que es un error, contacta al estudio.';
+
+    if (
+      !correoNorm ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoNorm) ||
+      cedulaNorm.length < 4 ||
+      cedulaNorm.length > 40 ||
+      telDigits.length < 6 ||
+      telDigits.length > 20
+    ) {
+      res.status(401).json({ error: MENSAJE_INVALIDO });
+      return;
+    }
+
+    const lookupHash = calcularHashRecurrente(correoNorm, cedulaRaw, telefonoRaw);
+
+    try {
+      const snap = await getClientDoc(
+        clientDoc(publicDb, 'clientes_recurrentes_publico', lookupHash),
+      );
+      if (!snap.exists()) {
+        res.status(401).json({ error: MENSAJE_INVALIDO });
+        return;
+      }
+
+      const raw = snap.data() as Record<string, unknown>;
+      const correoDoc =
+        typeof raw.Correo === 'string'
+          ? normalizarCorreoRecurrente(raw.Correo)
+          : '';
+      if (correoDoc !== correoNorm) {
+        res.status(401).json({ error: MENSAJE_INVALIDO });
+        return;
+      }
+
+      const citasRaw = Array.isArray(raw.Citas_pendientes)
+        ? raw.Citas_pendientes.slice(0, 10)
+        : [];
+      const citasPendientes = citasRaw
+        .filter((item): item is Record<string, unknown> =>
+          Boolean(item && typeof item === 'object' && !Array.isArray(item)),
+        )
+        .map((c) => ({
+          ID_sesion: typeof c.ID_sesion === 'string' ? c.ID_sesion : '',
+          Fecha_sesión:
+            typeof c['Fecha_sesión'] === 'string' ? c['Fecha_sesión'] : '',
+          Zona: typeof c.Zona === 'string' ? c.Zona : 'Por definir',
+          Arquetipo: typeof c.Arquetipo === 'string' ? c.Arquetipo : 'No definido',
+          Estado: typeof c.Estado === 'string' ? c.Estado : 'Pendiente',
+        }))
+        .filter((c) => c.ID_sesion);
+
+      res.json({
+        Cliente_ID: typeof raw.Cliente_ID === 'string' ? raw.Cliente_ID : '',
+        Nombre: typeof raw.Nombre === 'string' ? raw.Nombre : '',
+        Correo: correoDoc,
+        Ultimo_arquetipo:
+          typeof raw.Ultimo_arquetipo === 'string' && raw.Ultimo_arquetipo
+            ? raw.Ultimo_arquetipo
+            : 'Por definir',
+        Fecha_ultima_sesion:
+          typeof raw.Fecha_ultima_sesion === 'string'
+            ? raw.Fecha_ultima_sesion
+            : '',
+        Citas_pendientes: citasPendientes,
+      });
+    } catch (err) {
+      console.error('Error en validación controlada de cliente recurrente:', err);
+      res.status(401).json({ error: MENSAJE_INVALIDO });
+    }
   });
 
   const escapeHtml = (valor: string): string =>
@@ -342,30 +593,216 @@ async function startServer() {
 </html>`;
   };
 
+  const construirPlantillaRecordatorio48hHtml = (datos: {
+    nombreCliente: string;
+    fechaSesion: string;
+    horaSesion: string;
+    zona: string;
+    arquetipo: string;
+  }): string => {
+    const nombre = escapeHtml(datos.nombreCliente || 'Cliente');
+    const fecha = escapeHtml(datos.fechaSesion || 'Próximamente');
+    const hora = datos.horaSesion ? ` · ${escapeHtml(datos.horaSesion)}` : '';
+    const zona = escapeHtml(datos.zona || 'Por definir');
+    const tieneArquetipo =
+      Boolean(datos.arquetipo) && datos.arquetipo !== 'No definido';
+    const bloqueArquetipo = tieneArquetipo
+      ? `<tr><td style="padding: 16px 28px 0 28px;"><div style="background-color: #FAF9F6; border: 1px solid #E5E3DD; border-radius: 8px; padding: 14px 18px;"><div style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #5C5B57;">Tu Arquetipo</div><div style="font-size: 20px; font-weight: 700; color: #9E2A2B; margin-top: 4px;">${escapeHtml(datos.arquetipo)}</div></div></td></tr>`
+      : '';
+
+    return `<!doctype html>
+<html lang="es">
+  <head><meta charset="UTF-8" /><title>Recordatorio de tu cita — DINKY</title></head>
+  <body style="margin: 0; padding: 0; background-color: #F7F6F3; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #141413;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding: 32px 16px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 580px; background-color: #FFFFFF; border: 1px solid #141413; border-radius: 12px; overflow: hidden;">
+          <tr><td style="padding: 22px 28px; border-bottom: 1px solid #E5E3DD;">
+            <div style="font-size: 22px; font-weight: 700; color: #141413;">DINKY</div>
+            <div style="font-size: 12px; color: #5C5B57;">Estudio de Tatuajes · Recordatorio de cita</div>
+          </td></tr>
+          <tr><td style="padding: 26px 28px 8px 28px;">
+            <p style="margin: 0 0 10px 0; font-size: 15px; color: #5C5B57;">Hola, <strong style="color: #141413;">${nombre}</strong></p>
+            <h1 style="margin: 0 0 10px 0; font-size: 21px; line-height: 1.35; color: #141413;">Falta muy poco para tu sesión en DINKY.</h1>
+            <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #5C5B57;">Nos da mucha ilusión recibirte pronto. Aquí tienes el resumen de tu cita para que vengas con calma, descansado/a y bien hidratado/a.</p>
+          </td></tr>
+          <tr><td style="padding: 18px 28px 0 28px;">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top: 1px solid #E5E3DD; border-bottom: 1px solid #E5E3DD;">
+              <tr>
+                <td width="50%" style="padding: 14px 12px 14px 0;"><div style="font-size: 11px; color: #5C5B57; text-transform: uppercase;">Fecha</div><div style="font-size: 15px; font-weight: 600; color: #141413; margin-top: 4px;">${fecha}${hora}</div></td>
+                <td width="50%" style="padding: 14px 0 14px 12px; border-left: 1px solid #E5E3DD;"><div style="font-size: 11px; color: #5C5B57; text-transform: uppercase;">Zona</div><div style="font-size: 15px; font-weight: 600; color: #141413; margin-top: 4px;">${zona}</div></td>
+              </tr>
+            </table>
+          </td></tr>
+          ${bloqueArquetipo}
+          <tr><td style="padding: 22px 28px 28px 28px; font-size: 12px; line-height: 1.6; color: #5C5B57;">Te esperamos en DINKY. Si surge cualquier imprevisto o tienes dudas antes de venir, responde a este correo.</td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>`;
+  };
+
+  app.get('/api/notificaciones/estado', async (req, res) => {
+    const authRes = await verificarUsuarioPanelServer(req);
+    if (!authRes.ok) {
+      res.status(authRes.status).json({ error: authRes.error });
+      return;
+    }
+    const sendgridConfigurado = Boolean(
+      (process.env.SENDGRID_API_KEY || '').trim() &&
+        (process.env.SENDGRID_FROM_EMAIL || '').trim(),
+    );
+    const whatsappConfigurado = Boolean(
+      (process.env.WHATSAPP_API_URL || '').trim() &&
+        (process.env.WHATSAPP_API_TOKEN || '').trim(),
+    );
+    res.json({ sendgridConfigurado, whatsappConfigurado });
+  });
+
+  app.post('/api/notificaciones/recordatorio-48h', async (req, res) => {
+    try {
+      const authRes = await verificarUsuarioPanelServer(req);
+      if (!authRes.ok) {
+        res.status(authRes.status).json({ error: authRes.error });
+        return;
+      }
+
+      const apiKey = (process.env.SENDGRID_API_KEY || '').trim();
+      const fromEmail = (process.env.SENDGRID_FROM_EMAIL || '').trim();
+      if (!apiKey || !fromEmail) {
+        res.status(503).json({
+          enviado: false,
+          programado: false,
+          motivo: 'SENDGRID_NOT_CONFIGURED',
+          error:
+            'SendGrid no está configurado. Los recordatorios automáticos no se enviarán.',
+        });
+        return;
+      }
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const str = (key: string, max: number) =>
+        typeof body[key] === 'string'
+          ? body[key].replace(/[\r\n]+/g, ' ').trim().slice(0, max)
+          : '';
+
+      const toEmail = str('toEmail', 180).toLowerCase();
+      if (!toEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail)) {
+        res.status(400).json({ error: 'Correo de cliente inválido.' });
+        return;
+      }
+
+      const nombreCliente = str('nombreCliente', 160) || 'Cliente';
+      const fechaSesion = str('fechaSesion', 64) || 'Próximamente';
+      const horaSesion = str('horaSesion', 10);
+      const zona = str('zona', 160) || 'Por definir';
+      const arquetipo = str('arquetipo', 60);
+      const enviarAhora = body.enviarAhora === true;
+      const sendAtRaw = body.sendAtUnix;
+      const sendAtUnix =
+        typeof sendAtRaw === 'number' && Number.isFinite(sendAtRaw)
+          ? Math.floor(sendAtRaw)
+          : null;
+
+      const ahoraSeg = Math.floor(Date.now() / 1000);
+      const maxSendAtSeg = ahoraSeg + 72 * 3600 - 60;
+      let sendAtFinal: number | undefined;
+
+      if (!enviarAhora && sendAtUnix !== null) {
+        if (sendAtUnix > maxSendAtSeg) {
+          res.json({
+            enviado: false,
+            programado: false,
+            motivo: 'FUERA_VENTANA_72H',
+            error:
+              'La fecha de recordatorio supera la ventana máxima de 72 horas de SendGrid.',
+          });
+          return;
+        }
+        if (sendAtUnix > ahoraSeg + 60) {
+          sendAtFinal = sendAtUnix;
+        }
+      }
+
+      const html = construirPlantillaRecordatorio48hHtml({
+        nombreCliente,
+        fechaSesion,
+        horaSesion,
+        zona,
+        arquetipo,
+      });
+
+      const tieneArquetipo = Boolean(arquetipo) && arquetipo !== 'No definido';
+      const textoPlano = [
+        `Hola, ${nombreCliente}.`,
+        '',
+        'Falta muy poco para tu sesión en DINKY. Nos da mucha ilusión recibirte pronto.',
+        '',
+        `Fecha: ${fechaSesion}${horaSesion ? ` · ${horaSesion}` : ''}`,
+        `Zona: ${zona}`,
+        ...(tieneArquetipo ? [`Arquetipo: ${arquetipo}`] : []),
+        '',
+        'Te esperamos en DINKY. Si tienes alguna duda, responde a este correo.',
+      ].join('\n');
+
+      const sgPayload: Record<string, unknown> = {
+        personalizations: [
+          {
+            to: [{ email: toEmail, name: nombreCliente }],
+            subject: 'Recordatorio de tu sesión en DINKY',
+            ...(sendAtFinal ? { send_at: sendAtFinal } : {}),
+          },
+        ],
+        from: { email: fromEmail, name: 'DINKY Estudio de Tatuajes' },
+        content: [
+          { type: 'text/plain', value: textoPlano },
+          { type: 'text/html', value: html },
+        ],
+      };
+
+      const sgResponse = await fetch('https://api.sendgrid.com/v3/mail/send', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(sgPayload),
+      });
+
+      if (!sgResponse.ok) {
+        console.error('SendGrid recordatorio devolvió estado:', sgResponse.status);
+        res.status(502).json({
+          enviado: false,
+          programado: false,
+          motivo: 'SENDGRID_ERROR',
+          error: 'No se pudo enviar o programar el recordatorio mediante SendGrid.',
+        });
+        return;
+      }
+
+      res.json({
+        enviado: !sendAtFinal,
+        programado: Boolean(sendAtFinal),
+        sendAtUnix: sendAtFinal ?? null,
+      });
+    } catch (err) {
+      console.error('Error procesando recordatorio 48h:', err);
+      res.status(500).json({
+        enviado: false,
+        programado: false,
+        motivo: 'INTERNAL_ERROR',
+        error: 'Error procesando el recordatorio por correo.',
+      });
+    }
+  });
+
   // Envío de correo de confirmación vía SendGrid cuando una sesión cambia a "Confirmada"
   app.post('/api/notificaciones/sesion-confirmada', async (req, res) => {
     try {
-      const authHeader = req.headers.authorization || '';
-      const token = authHeader.startsWith('Bearer ')
-        ? authHeader.slice(7).trim()
-        : '';
-
-      if (!token) {
-        res.status(401).json({ error: 'Token de autenticación requerido.' });
-        return;
-      }
-
-      let decoded;
-      try {
-        decoded = await adminAuth.verifyIdToken(token);
-      } catch {
-        res.status(401).json({ error: 'Sesión inválida o expirada.' });
-        return;
-      }
-
-      const email = (decoded.email || '').trim().toLowerCase();
-      if (!decoded.email_verified || email !== STUDIO_OWNER_EMAIL) {
-        res.status(403).json({ error: 'Acceso restringido al tatuador autorizado.' });
+      const authRes = await verificarUsuarioPanelServer(req);
+      if (!authRes.ok) {
+        res.status(authRes.status).json({ error: authRes.error });
         return;
       }
 
@@ -619,20 +1056,13 @@ async function startServer() {
 
   app.get('/api/consultas-servicios', async (req, res) => {
     try {
-      const authHeader = req.headers.authorization || '';
-      const token = authHeader.startsWith('Bearer ')
-        ? authHeader.slice(7).trim()
-        : '';
-
-      if (!token) {
-        res.status(401).json({ error: 'Token de autenticación requerido.' });
+      const authRes = await verificarUsuarioPanelServer(req);
+      if (!authRes.ok) {
+        res.status(authRes.status).json({ error: authRes.error });
         return;
       }
-
-      const decoded = await adminAuth.verifyIdToken(token);
-      const email = (decoded.email || '').trim().toLowerCase();
-      if (!decoded.email_verified || email !== STUDIO_OWNER_EMAIL) {
-        res.status(403).json({ error: 'Acceso restringido al tatuador autorizado.' });
+      if (!authRes.esDueno) {
+        res.status(403).json({ error: 'Acceso restringido al dueño del estudio.' });
         return;
       }
 
@@ -753,20 +1183,13 @@ async function startServer() {
 
   app.put('/api/perfil-estudio', async (req, res) => {
     try {
-      const authHeader = req.headers.authorization || '';
-      const token = authHeader.startsWith('Bearer ')
-        ? authHeader.slice(7).trim()
-        : '';
-
-      if (!token) {
-        res.status(401).json({ error: 'Token de autenticación requerido.' });
+      const authRes = await verificarUsuarioPanelServer(req);
+      if (!authRes.ok) {
+        res.status(authRes.status).json({ error: authRes.error });
         return;
       }
-
-      const decoded = await adminAuth.verifyIdToken(token);
-      const email = (decoded.email || '').trim().toLowerCase();
-      if (!decoded.email_verified || email !== STUDIO_OWNER_EMAIL) {
-        res.status(403).json({ error: 'Acceso restringido al tatuador autorizado.' });
+      if (!authRes.esDueno) {
+        res.status(403).json({ error: 'Acceso restringido al dueño del estudio.' });
         return;
       }
 

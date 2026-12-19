@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { TRANSFORMACION_V_OPCIONES } from '../types/dinky';
+import { DinkyMotionButton } from './DinkyMotifs';
 
 export interface ValoresBloqueV {
   Detalle_V: string;
@@ -79,6 +81,7 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
   );
   const [nombreV, setNombreV] = useState(valoresIniciales.Nombre_V);
   const [errorLocal, setErrorLocal] = useState<string | null>(null);
+  const reducedMotion = useReducedMotion();
 
   const avanceTimerRef = useRef<number | null>(null);
   const inputNombreRef = useRef<HTMLInputElement | null>(null);
@@ -211,9 +214,6 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
     }
   };
 
-  const animacionClase =
-    direccion === 'next' ? 'ritual-step-next' : 'ritual-step-prev';
-
   const valorPasoActual =
     paso === 1
       ? detalleV
@@ -228,11 +228,11 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="ritual-bloque-v-titulo"
-      className="no-print fixed inset-0 z-50 bg-[#141413]/85 backdrop-blur-sm overflow-y-auto px-4 py-6 sm:py-12 flex items-start sm:items-center justify-center"
+      className="no-print fixed inset-0 z-50 bg-[#141517]/88 backdrop-blur-sm overflow-y-auto px-4 py-6 sm:py-12 flex items-start sm:items-center justify-center"
     >
-      <div className="w-full max-w-2xl bg-[#141413] text-[#FAF9F6] border border-[#C87D55]/35 rounded-xl p-6 sm:p-9 space-y-7">
+      <div className="w-full max-w-2xl bg-[#232629] text-[#F5F5F3] border border-[#6E7378]/60 rounded-[4px] shadow-[0_14px_28px_rgba(0,0,0,0.55)] p-6 sm:p-9 space-y-7">
         {/* Cabecera y barra de progreso */}
-        <header className="space-y-4 border-b border-white/12 pb-5">
+        <header className="space-y-4 border-b border-[#6E7378]/40 pb-5">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="text-xs text-[#D4A373] flex flex-wrap items-center gap-2 tabular-nums">
@@ -240,65 +240,185 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                   Pregunta {paso} de 4
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#C9C6BE]">{nombreCliente}</span>
+                <span className="text-[#B8BCC2]">{nombreCliente}</span>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono text-[#C9C6BE]">{sesionId}</span>
+                <span className="font-mono text-[#B8BCC2]">{sesionId}</span>
               </div>
-              <p className="text-xs text-[#C9C6BE]">
+              <p className="text-xs font-heading uppercase tracking-wider text-[#B8BCC2]">
                 Ritual de cierre · Bloque V
               </p>
             </div>
 
-            <button
+            <DinkyMotionButton
               type="button"
               disabled={guardando}
               onClick={onCerrar}
               aria-label="Cerrar ritual"
-              className="p-1.5 text-[#C9C6BE] hover:text-[#FAF9F6] border border-white/15 hover:border-white/35 rounded-lg transition-colors disabled:opacity-50 shrink-0"
+              className="p-1.5 text-[#B8BCC2] hover:text-[#F5F5F3] border border-[#6E7378]/50 hover:border-[#F5F5F3]/50 rounded-[4px] transition-colors disabled:opacity-50 shrink-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />
-            </button>
+            </DinkyMotionButton>
           </div>
 
           <div
-            className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden"
+            className="w-full h-1.5 bg-[#141517] rounded-full overflow-hidden border border-[#6E7378]/30"
             aria-hidden="true"
           >
             <div
-              className="h-full bg-[#C87D55] transition-all duration-200"
+              className="h-full bg-[#C87D55] transition-all duration-300"
               style={{ width: `${(paso / 4) * 100}%` }}
             />
           </div>
         </header>
 
         {/* Contenido por pantalla con transición suave */}
-        <div key={paso} className={`${animacionClase} space-y-6`}>
-          {paso === 1 && (
-            <div className="space-y-5">
-              <h2
-                id="ritual-bloque-v-titulo"
-                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#FAF9F6] leading-snug"
-              >
-                ¿Dónde está el detalle de la figura?
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {OPCIONES_DETALLE_V.map((op) => {
-                  const seleccionado = detalleV === op.valor;
-                  return (
-                    <button
-                      key={op.valor}
-                      type="button"
-                      aria-pressed={seleccionado}
-                      disabled={guardando}
-                      onClick={() => seleccionarYAvanzar('detalle', op.valor, 2)}
-                      className={`p-5 text-left border rounded-xl transition-colors flex flex-col justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2B48A] ${
-                        seleccionado
-                          ? 'border-[#C87D55] bg-[#C87D55]/18 text-[#FAF9F6]'
-                          : 'border-white/15 bg-[#1C1B19] text-[#FAF9F6] hover:border-[#C87D55]/70 hover:bg-[#23211E]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="font-display text-base font-semibold text-[#FAF9F6]">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={paso}
+            initial={
+              reducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: direccion === 'next' ? 20 : -16 }
+            }
+            animate={{ opacity: 1, y: 0 }}
+            exit={
+              reducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: direccion === 'next' ? -14 : 14 }
+            }
+            transition={{
+              duration: reducedMotion ? 0.2 : 0.4,
+              ease: [0.16, 1, 0.3, 1],
+            }}
+            className="space-y-6"
+          >
+            {paso === 1 && (
+              <div className="space-y-5">
+                <h2
+                  id="ritual-bloque-v-titulo"
+                  className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[#F5F5F3] leading-snug"
+                >
+                  ¿Dónde está el detalle de la figura?
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {OPCIONES_DETALLE_V.map((op) => {
+                    const seleccionado = detalleV === op.valor;
+                    return (
+                      <motion.button
+                        key={op.valor}
+                        type="button"
+                        aria-pressed={seleccionado}
+                        disabled={guardando}
+                        whileHover={reducedMotion ? undefined : { y: -3 }}
+                        whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                        onClick={() => seleccionarYAvanzar('detalle', op.valor, 2)}
+                        className={`p-5 text-left border rounded-[4px] transition-colors flex flex-col justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2B48A] ${
+                          seleccionado
+                            ? 'border-[#C87D55] bg-[#C87D55]/20 text-[#F5F5F3] shadow-[0_0_18px_rgba(200,125,85,0.22)]'
+                            : 'border-[#6E7378]/50 bg-[#141517] text-[#F5F5F3] hover:border-[#C87D55]/75 hover:bg-[#1B1D21]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="font-display text-base font-semibold uppercase tracking-wide text-[#F5F5F3]">
+                            {op.valor}
+                          </span>
+                          {seleccionado && (
+                            <CheckCircle2
+                              className="w-4 h-4 text-[#E2B48A] shrink-0"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </div>
+                        {op.descripcion && (
+                          <p className="text-xs sm:text-sm text-[#B8BCC2] leading-relaxed">
+                            {op.descripcion}
+                          </p>
+                        )}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {paso === 2 && (
+              <div className="space-y-5">
+                <h2
+                  id="ritual-bloque-v-titulo"
+                  className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[#F5F5F3] leading-snug"
+                >
+                  ¿De dónde viene la imagen?
+                </h2>
+                <div className="grid grid-cols-1 gap-3.5">
+                  {OPCIONES_ORIGEN_V.map((op) => {
+                    const seleccionado = origenV === op.valor;
+                    return (
+                      <motion.button
+                        key={op.valor}
+                        type="button"
+                        aria-pressed={seleccionado}
+                        disabled={guardando}
+                        whileHover={reducedMotion ? undefined : { y: -3 }}
+                        whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                        onClick={() => seleccionarYAvanzar('origen', op.valor, 3)}
+                        className={`p-5 text-left border rounded-[4px] transition-colors flex items-start justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2B48A] ${
+                          seleccionado
+                            ? 'border-[#C87D55] bg-[#C87D55]/20 text-[#F5F5F3] shadow-[0_0_18px_rgba(200,125,85,0.22)]'
+                            : 'border-[#6E7378]/50 bg-[#141517] text-[#F5F5F3] hover:border-[#C87D55]/75 hover:bg-[#1B1D21]'
+                        }`}
+                      >
+                        <div className="space-y-1">
+                          <div className="font-display text-base font-semibold uppercase tracking-wide text-[#F5F5F3]">
+                            {op.valor}
+                          </div>
+                          {op.descripcion && (
+                            <p className="text-xs sm:text-sm text-[#B8BCC2] leading-relaxed">
+                              {op.descripcion}
+                            </p>
+                          )}
+                        </div>
+                        {seleccionado && (
+                          <CheckCircle2
+                            className="w-4 h-4 text-[#E2B48A] shrink-0 mt-1"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {paso === 3 && (
+              <div className="space-y-5">
+                <h2
+                  id="ritual-bloque-v-titulo"
+                  className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[#F5F5F3] leading-snug"
+                >
+                  ¿Cómo se transforma la figura?
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {OPCIONES_TRANSFORMACION_V.map((op) => {
+                    const seleccionado = transformacionV === op.valor;
+                    return (
+                      <motion.button
+                        key={op.valor}
+                        type="button"
+                        aria-pressed={seleccionado}
+                        disabled={guardando}
+                        whileHover={reducedMotion ? undefined : { y: -3 }}
+                        whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                        onClick={() =>
+                          seleccionarYAvanzar('transformacion', op.valor, 4)
+                        }
+                        className={`p-4 sm:p-5 text-left border rounded-[4px] transition-colors flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2B48A] ${
+                          seleccionado
+                            ? 'border-[#C87D55] bg-[#C87D55]/20 text-[#F5F5F3] shadow-[0_0_18px_rgba(200,125,85,0.22)]'
+                            : 'border-[#6E7378]/50 bg-[#141517] text-[#F5F5F3] hover:border-[#C87D55]/75 hover:bg-[#1B1D21]'
+                        }`}
+                      >
+                        <span className="font-display text-sm sm:text-base font-semibold uppercase tracking-wide text-[#F5F5F3]">
                           {op.valor}
                         </span>
                         {seleccionado && (
@@ -307,225 +427,131 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                             aria-hidden="true"
                           />
                         )}
-                      </div>
-                      {op.descripcion && (
-                        <p className="text-xs sm:text-sm text-[#C9C6BE] leading-relaxed">
-                          {op.descripcion}
-                        </p>
-                      )}
-                    </button>
-                  );
-                })}
+                      </motion.button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {paso === 2 && (
-            <div className="space-y-5">
-              <h2
-                id="ritual-bloque-v-titulo"
-                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#FAF9F6] leading-snug"
-              >
-                ¿De dónde viene la imagen?
-              </h2>
-              <div className="grid grid-cols-1 gap-3.5">
-                {OPCIONES_ORIGEN_V.map((op) => {
-                  const seleccionado = origenV === op.valor;
-                  return (
-                    <button
-                      key={op.valor}
-                      type="button"
-                      aria-pressed={seleccionado}
-                      disabled={guardando}
-                      onClick={() => seleccionarYAvanzar('origen', op.valor, 3)}
-                      className={`p-5 text-left border rounded-xl transition-colors flex items-start justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2B48A] ${
-                        seleccionado
-                          ? 'border-[#C87D55] bg-[#C87D55]/18 text-[#FAF9F6]'
-                          : 'border-white/15 bg-[#1C1B19] text-[#FAF9F6] hover:border-[#C87D55]/70 hover:bg-[#23211E]'
-                      }`}
-                    >
-                      <div className="space-y-1">
-                        <div className="font-display text-base font-semibold text-[#FAF9F6]">
-                          {op.valor}
-                        </div>
-                        {op.descripcion && (
-                          <p className="text-xs sm:text-sm text-[#C9C6BE] leading-relaxed">
-                            {op.descripcion}
-                          </p>
-                        )}
-                      </div>
-                      {seleccionado && (
-                        <CheckCircle2
-                          className="w-4 h-4 text-[#E2B48A] shrink-0 mt-1"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+            {paso === 4 && (
+              <form onSubmit={handleFinalizar} className="space-y-6">
+                <div className="space-y-2">
+                  <h2
+                    id="ritual-bloque-v-titulo"
+                    className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[#F5F5F3] leading-snug"
+                  >
+                    ¿Cómo se llama la figura?
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#B8BCC2]">
+                    Escribe el nombre o palabra con la que el cliente nombra su figura.
+                  </p>
+                </div>
 
-          {paso === 3 && (
-            <div className="space-y-5">
-              <h2
-                id="ritual-bloque-v-titulo"
-                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#FAF9F6] leading-snug"
-              >
-                ¿Cómo se transforma la figura?
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {OPCIONES_TRANSFORMACION_V.map((op) => {
-                  const seleccionado = transformacionV === op.valor;
-                  return (
-                    <button
-                      key={op.valor}
-                      type="button"
-                      aria-pressed={seleccionado}
-                      disabled={guardando}
-                      onClick={() =>
-                        seleccionarYAvanzar('transformacion', op.valor, 4)
-                      }
-                      className={`p-4 sm:p-5 text-left border rounded-xl transition-colors flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2B48A] ${
-                        seleccionado
-                          ? 'border-[#C87D55] bg-[#C87D55]/18 text-[#FAF9F6]'
-                          : 'border-white/15 bg-[#1C1B19] text-[#FAF9F6] hover:border-[#C87D55]/70 hover:bg-[#23211E]'
-                      }`}
-                    >
-                      <span className="font-display text-sm sm:text-base font-semibold text-[#FAF9F6]">
-                        {op.valor}
-                      </span>
-                      {seleccionado && (
-                        <CheckCircle2
-                          className="w-4 h-4 text-[#E2B48A] shrink-0"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {paso === 4 && (
-            <form onSubmit={handleFinalizar} className="space-y-6">
-              <div className="space-y-2">
-                <h2
-                  id="ritual-bloque-v-titulo"
-                  className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#FAF9F6] leading-snug"
-                >
-                  ¿Cómo se llama la figura?
-                </h2>
-                <p className="text-xs sm:text-sm text-[#C9C6BE]">
-                  Escribe el nombre o palabra con la que el cliente nombra su figura.
-                </p>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="ritual-nombre-v"
-                  className="block text-xs font-medium text-[#D4A373] mb-2"
-                >
-                  Nombre de la figura
-                </label>
-                <input
-                  id="ritual-nombre-v"
-                  ref={inputNombreRef}
-                  type="text"
-                  value={nombreV}
-                  disabled={guardando}
-                  onChange={(e) => {
-                    setNombreV(e.target.value);
-                    if (errorLocal) setErrorLocal(null);
-                  }}
-                  placeholder="Ej. El Guardián, Viento, Un silbido"
-                  className="w-full px-4 py-3.5 bg-[#1C1B19] border border-white/20 rounded-xl text-base text-[#FAF9F6] placeholder:text-[#8E8B82] focus:outline-none focus:border-[#C87D55]"
-                />
-              </div>
-
-              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-white/12 text-xs">
                 <div>
-                  <dt className="text-[#C9C6BE]">Detalle</dt>
-                  <dd className="font-medium text-[#FAF9F6] mt-0.5">
-                    {detalleV}
-                  </dd>
+                  <label
+                    htmlFor="ritual-nombre-v"
+                    className="block text-xs font-medium text-[#D4A373] mb-2"
+                  >
+                    Nombre de la figura
+                  </label>
+                  <input
+                    id="ritual-nombre-v"
+                    ref={inputNombreRef}
+                    type="text"
+                    value={nombreV}
+                    disabled={guardando}
+                    onChange={(e) => {
+                      setNombreV(e.target.value);
+                      if (errorLocal) setErrorLocal(null);
+                    }}
+                    placeholder="Ej. El Guardián, Viento, Un silbido"
+                    className="dinky-input-dark w-full px-4 py-3.5 text-base"
+                  />
                 </div>
-                <div>
-                  <dt className="text-[#C9C6BE]">Origen</dt>
-                  <dd className="font-medium text-[#FAF9F6] mt-0.5">
-                    {origenV}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[#C9C6BE]">Transformación</dt>
-                  <dd className="font-medium text-[#FAF9F6] mt-0.5">
-                    {transformacionV}
-                  </dd>
-                </div>
-              </dl>
 
-              {errorLocal && (
-                <div className="p-3.5 bg-[#991B1B]/25 border border-[#F87171]/40 rounded-lg text-xs text-[#FECACA]">
-                  {errorLocal}
+                <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-[#6E7378]/40 text-xs">
+                  <div>
+                    <dt className="text-[#B8BCC2]">Detalle</dt>
+                    <dd className="font-medium text-[#F5F5F3] mt-0.5">
+                      {detalleV}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#B8BCC2]">Origen</dt>
+                    <dd className="font-medium text-[#F5F5F3] mt-0.5">
+                      {origenV}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#B8BCC2]">Transformación</dt>
+                    <dd className="font-medium text-[#F5F5F3] mt-0.5">
+                      {transformacionV}
+                    </dd>
+                  </div>
+                </dl>
+
+                {errorLocal && (
+                  <div className="p-3.5 bg-[#991B1B]/25 border border-[#F87171]/40 rounded-[4px] text-xs text-[#FECACA]">
+                    {errorLocal}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-3 pt-5 border-t border-[#6E7378]/40">
+                  <DinkyMotionButton
+                    type="button"
+                    disabled={guardando}
+                    onClick={handleAtras}
+                    className="px-4 py-2.5 border border-[#6E7378]/60 text-xs sm:text-sm font-medium text-[#F5F5F3] hover:bg-[#141517] rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                  >
+                    <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                    Atrás
+                  </DinkyMotionButton>
+
+                  <DinkyMotionButton
+                    type="submit"
+                    disabled={guardando}
+                    className="px-5 py-2.5 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-xs sm:text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
+                  >
+                    {guardando ? 'Guardando ritual...' : 'Guardar y completar ritual'}
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </DinkyMotionButton>
                 </div>
-              )}
-
-              <div className="flex items-center justify-between gap-3 pt-5 border-t border-white/12">
-                <button
-                  type="button"
-                  disabled={guardando}
-                  onClick={handleAtras}
-                  className="px-4 py-2.5 border border-white/20 text-xs sm:text-sm font-medium text-[#FAF9F6] hover:bg-white/10 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
-                >
-                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                  Atrás
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={guardando}
-                  className="px-5 py-2.5 bg-[#9E2A2B] hover:bg-[#822223] text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
-                >
-                  {guardando ? 'Guardando ritual...' : 'Guardar y completar ritual'}
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
+              </form>
+            )}
+          </motion.div>
+        </AnimatePresence>
 
         {/* Barra inferior de navegación para las pantallas 1–3 */}
         {paso < 4 && (
           <div className="space-y-4">
             {errorLocal && (
-              <div className="p-3.5 bg-[#991B1B]/25 border border-[#F87171]/40 rounded-lg text-xs text-[#FECACA]">
+              <div className="p-3.5 bg-[#991B1B]/25 border border-[#F87171]/40 rounded-[4px] text-xs text-[#FECACA]">
                 {errorLocal}
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-3 pt-5 border-t border-white/12">
-              <button
+            <div className="flex items-center justify-between gap-3 pt-5 border-t border-[#6E7378]/40">
+              <DinkyMotionButton
                 type="button"
                 disabled={guardando}
                 onClick={handleAtras}
-                className="px-4 py-2.5 border border-white/20 text-xs sm:text-sm font-medium text-[#FAF9F6] hover:bg-white/10 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                className="px-4 py-2.5 border border-[#6E7378]/60 text-xs sm:text-sm font-medium text-[#F5F5F3] hover:bg-[#141517] rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Atrás
-              </button>
+              </DinkyMotionButton>
 
               {valorPasoActual && (
-                <button
+                <DinkyMotionButton
                   type="button"
                   disabled={guardando}
                   onClick={() => avanzarA((paso + 1) as 2 | 3 | 4)}
-                  className="px-4 py-2.5 border border-[#C87D55]/60 bg-[#C87D55]/15 hover:bg-[#C87D55]/25 text-xs sm:text-sm font-medium text-[#FAF9F6] rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="px-4 py-2.5 border border-[#C87D55]/70 bg-[#C87D55]/20 hover:bg-[#C87D55]/30 text-xs sm:text-sm font-medium text-[#F5F5F3] rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   Siguiente
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </button>
+                </DinkyMotionButton>
               )}
             </div>
           </div>

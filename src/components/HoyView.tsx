@@ -1,0 +1,620 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  Bell,
+  CalendarCheck,
+  Clock,
+  RefreshCw,
+  Stethoscope,
+} from 'lucide-react';
+import { obtenerDatosParaPanelOperativo } from '../services/dinkyDb';
+import { type Cliente, type Sesion } from '../types/dinky';
+import {
+  buscarClienteDeSesion,
+  calcularIngresosEstimadosDia,
+  calcularRecordatoriosOperativos,
+  construirMapaClientes,
+  type DestinoRecordatorio,
+  esMismaFechaHoy,
+  extraerHoraDeSesion,
+  fechaLocalHoyYYYYMMDD,
+  formatearUsd,
+  obtenerSesionesRequierenDiagnostica,
+  type RecordatorioAlerta,
+} from '../utils/panelOperativo';
+import {
+  contarSesionesPendientesConsulta,
+  sesionTieneCamposPendientesConsulta,
+} from '../utils/imagenConsulta';
+import { leerUltimoBackupLocal } from './BackupView';
+import {
+  BinderClip,
+  DinkyMotionButton,
+  EstadoMetalBadge,
+  MetalBadge,
+} from './DinkyMotifs';
+import { RecordatoriosLista } from './RecordatoriosView';
+
+function capitalizarPrimera(texto: string): string {
+  if (!texto) return '';
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+function extraerMensajeError(err: unknown, fallback: string): string {
+  if (!(err instanceof Error)) return fallback;
+  if (err.message.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(err.message) as { error?: string };
+      return parsed.error || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return err.message || fallback;
+}
+
+interface HoyViewProps {
+  onVerDetalleSesion: (sesionId: string) => void;
+  onNavegarRecordatorio: (destino: DestinoRecordatorio) => void;
+  onIrARecordatorios: () => void;
+  artistaUidFiltro?: string | null;
+  esDueno?: boolean;
+}
+
+export const HoyView: React.FC<HoyViewProps> = ({
+  onVerDetalleSesion,
+  onNavegarRecordatorio,
+  onIrARecordatorios,
+  artistaUidFiltro = null,
+  esDueno = true,
+}) => {
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [sesiones, setSesiones] = useState<Sesion[]>([]);
+  const [alertas, setAlertas] = useState<RecordatorioAlerta[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [calculadoEn, setCalculadoEn] = useState<Date>(() => new Date());
+
+  const cargarVistaHoy = useCallback(async () => {
+    setCargando(true);
+    setError(null);
+    try {
+      const datos = await obtenerDatosParaPanelOperativo({
+        artistaUidFiltro,
+        esDueno,
+      });
+      const ultimoBackup = leerUltimoBackupLocal();
+      const ahora = new Date();
+      const listaAlertasRaw = calcularRecordatoriosOperativos({
+        clientes: datos.clientes,
+        sesiones: datos.sesiones,
+        erroresCount: datos.erroresCount,
+        erroresAproximado: datos.erroresAproximado,
+        ultimoBackupIso: ultimoBackup?.exportadoEn ?? null,
+        ahora,
+      });
+      const listaAlertas =
+        esDueno === false
+          ? listaAlertasRaw.filter(
+              (a) =>
+                a.id !== 'sin_backup_semana' && a.id !== 'errores_sin_revisar',
+            )
+          : listaAlertasRaw;
+      setClientes(datos.clientes);
+      setSesiones(datos.sesiones);
+      setAlertas(listaAlertas);
+      setCalculadoEn(ahora);
+    } catch (err) {
+      setError(
+        extraerMensajeError(
+          err,
+          'No se pudo cargar el resumen del día. Intenta de nuevo.',
+        ),
+      );
+    } finally {
+      setCargando(false);
+    }
+  }, [artistaUidFiltro, esDueno]);
+
+  useEffect(() => {
+    void cargarVistaHoy();
+  }, [cargarVistaHoy]);
+
+  const mapaClientes = useMemo(() => construirMapaClientes(clientes), [clientes]);
+
+  const hoyYmd = useMemo(
+    () => fechaLocalHoyYYYYMMDD(calculadoEn),
+    [calculadoEn],
+  );
+
+  const citasHoy = useMemo(() => {
+    return sesiones
+      .filter((s) => esMismaFechaHoy(s.Fecha_sesión, hoyYmd))
+      .sort((a, b) => {
+        const ha = extraerHoraDeSesion(a);
+        const hb = extraerHoraDeSesion(b);
+        const ka = ha === 'Sin hora' ? '99:99' : ha;
+        const kb = hb === 'Sin hora' ? '99:99' : hb;
+        if (ka !== kb) return ka.localeCompare(kb);
+        return a.ID_sesion.localeCompare(b.ID_sesion);
+      });
+  }, [sesiones, hoyYmd]);
+
+  const citasHoyActivas = useMemo(
+    () => citasHoy.filter((s) => s.Estado !== 'Cancelada'),
+    [citasHoy],
+  );
+
+  const citasHoyCanceladas = citasHoy.length - citasHoyActivas.length;
+
+  const citasHoyConfirmadas = useMemo(
+    () => citasHoyActivas.filter((s) => s.Estado === 'Confirmada').length,
+    [citasHoyActivas],
+  );
+
+  const citasHoyPendientes = useMemo(
+    () => citasHoyActivas.filter((s) => s.Estado === 'Pendiente').length,
+    [citasHoyActivas],
+  );
+
+  const ingresosDia = useMemo(
+    () => calcularIngresosEstimadosDia(citasHoyActivas),
+    [citasHoyActivas],
+  );
+
+  const pendientesConfirmar = useMemo(() => {
+    return sesiones
+      .filter((s) => s.Estado === 'Pendiente')
+      .sort((a, b) => {
+        const fa = (a.Fecha_sesión || '').trim() || '9999-99-99';
+        const fb = (b.Fecha_sesión || '').trim() || '9999-99-99';
+        if (fa !== fb) return fa.localeCompare(fb);
+        return a.ID_sesion.localeCompare(b.ID_sesion);
+      });
+  }, [sesiones]);
+
+  const diagnosticasPendientes = useMemo(
+    () => obtenerSesionesRequierenDiagnostica(sesiones, clientes),
+    [sesiones, clientes],
+  );
+
+  const sesionesPendientesConsulta = useMemo(
+    () => sesiones.filter((s) => sesionTieneCamposPendientesConsulta(s)),
+    [sesiones],
+  );
+  const pendientesConsultaCount = contarSesionesPendientesConsulta(sesiones);
+
+  const fechaLegible = capitalizarPrimera(
+    calculadoEn.toLocaleDateString('es-VE', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+  );
+  const horaCalculo = calculadoEn.toLocaleTimeString('es-VE', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const subtituloIngresos = useMemo(() => {
+    if (citasHoyActivas.length === 0) return 'Sin citas activas hoy';
+    const partes: string[] = [];
+    if (ingresosDia.conAcordado > 0) {
+      partes.push(`${ingresosDia.conAcordado} acordado${ingresosDia.conAcordado === 1 ? '' : 's'}`);
+    }
+    if (ingresosDia.conEstimado > 0) {
+      partes.push(`${ingresosDia.conEstimado} estimado${ingresosDia.conEstimado === 1 ? '' : 's'}`);
+    }
+    if (ingresosDia.sinMonto > 0) {
+      partes.push(`${ingresosDia.sinMonto} sin monto`);
+    }
+    return partes.join(' · ') || 'USD referencial';
+  }, [citasHoyActivas.length, ingresosDia]);
+
+  return (
+    <div className="space-y-6">
+      {/* Encabezado contextual sobre fondo oscuro */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="space-y-0.5">
+          <div className="text-sm font-medium text-[#F5F5F3]">{fechaLegible}</div>
+          <div className="text-xs text-[#B8BCC2] flex flex-wrap items-center gap-2">
+            <span>Corte calculado al abrir la pantalla</span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums font-mono text-[#E6DEC8]">
+              {horaCalculo}
+            </span>
+          </div>
+        </div>
+        <DinkyMotionButton
+          type="button"
+          disabled={cargando}
+          onClick={() => void cargarVistaHoy()}
+          className="self-start sm:self-auto px-4 py-2 border border-[#6E7378]/60 bg-[#232629] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:border-[#D4A373]/70 disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+        >
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${cargando ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          />
+          {cargando ? 'Actualizando...' : 'Actualizar'}
+        </DinkyMotionButton>
+      </div>
+
+      {error && (
+        <div className="p-4 bg-[#991B1B]/20 border border-[#F87171]/40 rounded-[4px] text-xs text-[#FECACA]">
+          {error}
+        </div>
+      )}
+
+      {!cargando && pendientesConsultaCount > 0 && (
+        <div
+          role="alert"
+          className="p-4 bg-[#FFFBEB] border border-[#D97706] rounded-[4px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-[#78350F]"
+        >
+          <p className="text-xs sm:text-sm font-medium">
+            Tienes {pendientesConsultaCount}{' '}
+            {pendientesConsultaCount === 1
+              ? 'sesión con campos pendientes de completar en consulta.'
+              : 'sesiones con campos pendientes de completar en consulta.'}
+          </p>
+          {sesionesPendientesConsulta[0] && (
+            <DinkyMotionButton
+              type="button"
+              onClick={() =>
+                onVerDetalleSesion(sesionesPendientesConsulta[0].ID_sesion)
+              }
+              className="self-start sm:self-auto px-3.5 py-1.5 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-semibold rounded-[4px] whitespace-nowrap inline-flex items-center gap-1.5"
+            >
+              Revisar primera
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </DinkyMotionButton>
+          )}
+        </div>
+      )}
+
+      {/* Resumen del día */}
+      <section
+        aria-label="Resumen del día"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+      >
+        <div className="dinky-paper-sheet p-5">
+          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
+            Citas de hoy
+          </div>
+          <div className="mt-2 text-3xl font-bold text-[#181818] tabular-nums font-display">
+            {cargando ? '—' : citasHoyActivas.length}
+          </div>
+          <div className="mt-1 text-xs text-[#55534D] tabular-nums">
+            {cargando
+              ? 'Calculando...'
+              : citasHoy.length === 0
+                ? 'Agenda libre por hoy'
+                : `${citasHoyConfirmadas} confirmada${citasHoyConfirmadas === 1 ? '' : 's'} · ${citasHoyPendientes} pendiente${citasHoyPendientes === 1 ? '' : 's'}${
+                    citasHoyCanceladas > 0
+                      ? ` · ${citasHoyCanceladas} cancelada${citasHoyCanceladas === 1 ? '' : 's'}`
+                      : ''
+                  }`}
+          </div>
+        </div>
+
+        <div className="dinky-paper-sheet p-5">
+          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
+            Ingresos estimados
+          </div>
+          <div className="mt-2 text-3xl font-bold text-[#9E2A2B] tabular-nums font-display">
+            {cargando ? '—' : formatearUsd(ingresosDia.totalUsd)}
+          </div>
+          <div className="mt-1 text-xs text-[#55534D]">{subtituloIngresos}</div>
+        </div>
+
+        <div className="dinky-paper-sheet p-5">
+          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
+            Sesiones pendientes
+          </div>
+          <div className="mt-2 text-3xl font-bold text-[#B45309] tabular-nums font-display">
+            {cargando ? '—' : pendientesConfirmar.length}
+          </div>
+          <div className="mt-1 text-xs text-[#55534D]">
+            Por confirmar en toda la agenda
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Columna principal: Citas de hoy + Pendientes de confirmar */}
+        <div className="lg:col-span-7 space-y-6">
+          <section className="dinky-paper-sheet p-5 sm:p-6 space-y-4">
+            <BinderClip />
+            <div className="flex items-center justify-between gap-3 border-b border-[#181818]/15 pb-3.5">
+              <div className="flex items-center gap-2">
+                <CalendarCheck
+                  className="w-4 h-4 text-[#9E2A2B]"
+                  aria-hidden="true"
+                />
+                <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                  Citas de hoy
+                </h2>
+                {!cargando && (
+                  <MetalBadge
+                    label={String(citasHoy.length)}
+                    tono={citasHoyActivas.length > 0 ? 'ok' : 'neutral'}
+                  />
+                )}
+              </div>
+              <span className="text-[11px] font-mono text-[#55534D] tabular-nums">
+                {hoyYmd}
+              </span>
+            </div>
+
+            {cargando ? (
+              <div className="space-y-2.5">
+                <div className="h-12 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+                <div className="h-12 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+              </div>
+            ) : citasHoy.length === 0 ? (
+              <div className="dinky-paper-inset p-6 text-center">
+                <p className="text-sm font-medium text-[#181818]">
+                  No tienes citas programadas para hoy.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto -mx-2 px-2">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#181818]/15 text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+                      <th className="py-2 pr-3 whitespace-nowrap">Hora</th>
+                      <th className="py-2 pr-3 whitespace-nowrap">Cliente</th>
+                      <th className="py-2 pr-3 whitespace-nowrap">Zona</th>
+                      <th className="py-2 pr-3 whitespace-nowrap">Estado</th>
+                      <th className="py-2 text-right whitespace-nowrap">Detalle</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#181818]/12 text-xs sm:text-sm">
+                    {citasHoy.map((s) => {
+                      const cli = buscarClienteDeSesion(s, mapaClientes);
+                      return (
+                        <tr
+                          key={s.ID_sesion}
+                          className="hover:bg-[#F4F1EA]/70 transition-colors"
+                        >
+                          <td className="py-3 pr-3 font-mono text-xs tabular-nums text-[#55534D] whitespace-nowrap">
+                            {extraerHoraDeSesion(s)}
+                          </td>
+                          <td className="py-3 pr-3 min-w-[140px]">
+                            <div className="font-medium text-[#181818] truncate max-w-[200px]">
+                              {cli?.Nombre || s.Correo_cliente}
+                            </div>
+                            <div className="font-mono text-[11px] text-[#55534D] tabular-nums">
+                              {s.ID_sesion}
+                            </div>
+                          </td>
+                          <td className="py-3 pr-3 text-[#181818]">
+                            {s.Zona || 'Por definir'}
+                          </td>
+                          <td className="py-3 pr-3 whitespace-nowrap">
+                            <EstadoMetalBadge estado={s.Estado} />
+                          </td>
+                          <td className="py-3 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => onVerDetalleSesion(s.ID_sesion)}
+                              className="text-xs font-medium text-[#9E2A2B] hover:underline inline-flex items-center gap-1"
+                            >
+                              Ver detalle
+                              <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="dinky-paper-sheet p-5 sm:p-6 space-y-4">
+            <BinderClip />
+            <div className="flex items-center justify-between gap-3 border-b border-[#181818]/15 pb-3.5">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#B45309]" aria-hidden="true" />
+                <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                  Citas pendientes de confirmar
+                </h2>
+                {!cargando && (
+                  <MetalBadge
+                    label={String(pendientesConfirmar.length)}
+                    tono={pendientesConfirmar.length > 0 ? 'alerta' : 'ok'}
+                  />
+                )}
+              </div>
+              {pendientesConfirmar.length > 8 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavegarRecordatorio({
+                      vista: 'sesiones',
+                      filtroEstado: 'Pendiente',
+                    })
+                  }
+                  className="text-xs font-medium text-[#9E2A2B] hover:underline whitespace-nowrap"
+                >
+                  Ver todas
+                </button>
+              )}
+            </div>
+
+            {cargando ? (
+              <div className="space-y-2.5">
+                <div className="h-12 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+                <div className="h-12 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+              </div>
+            ) : pendientesConfirmar.length === 0 ? (
+              <div className="dinky-paper-inset p-5 text-center">
+                <p className="text-xs sm:text-sm text-[#55534D]">
+                  No hay citas pendientes de confirmar.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-[#181818]/12 border border-[#181818]/15 rounded-[4px] bg-[#F4F1EA]/50">
+                {pendientesConfirmar.slice(0, 8).map((s) => {
+                  const cli = buscarClienteDeSesion(s, mapaClientes);
+                  return (
+                    <div
+                      key={s.ID_sesion}
+                      className="px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 hover:bg-[#E6DEC8]/45 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-[#181818] truncate">
+                          {cli?.Nombre || s.Correo_cliente}
+                        </div>
+                        <div className="text-xs text-[#55534D] flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                          <span className="font-mono tabular-nums">
+                            {s.Fecha_sesión || 'Sin fecha'}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{s.Zona || 'Zona por definir'}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono">{s.ID_sesion}</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onVerDetalleSesion(s.ID_sesion)}
+                        className="self-start sm:self-auto text-xs font-medium text-[#9E2A2B] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                      >
+                        Ver detalle
+                        <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Columna secundaria: Recordatorios pendientes + Sesiones diagnósticas */}
+        <div className="lg:col-span-5 space-y-6">
+          <section className="dinky-paper-sheet p-5 sm:p-6 space-y-4">
+            <BinderClip />
+            <div className="flex items-center justify-between gap-3 border-b border-[#181818]/15 pb-3.5">
+              <div className="flex items-center gap-2">
+                <Bell className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />
+                <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                  Recordatorios
+                </h2>
+                {!cargando && (
+                  <MetalBadge
+                    label={String(alertas.length)}
+                    tono={alertas.length > 0 ? 'alerta' : 'ok'}
+                  />
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onIrARecordatorios}
+                className="text-xs font-medium text-[#9E2A2B] hover:underline whitespace-nowrap"
+              >
+                Abrir panel
+              </button>
+            </div>
+
+            {cargando ? (
+              <div className="space-y-2.5">
+                <div className="h-14 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+                <div className="h-14 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+              </div>
+            ) : (
+              <RecordatoriosLista
+                alertas={alertas}
+                onNavegarRecordatorio={onNavegarRecordatorio}
+                compacto
+              />
+            )}
+          </section>
+
+          <section className="dinky-paper-sheet p-5 sm:p-6 space-y-4">
+            <BinderClip />
+            <div className="flex items-center justify-between gap-3 border-b border-[#181818]/15 pb-3.5">
+              <div className="flex items-center gap-2">
+                <Stethoscope
+                  className="w-4 h-4 text-[#9E2A2B]"
+                  aria-hidden="true"
+                />
+                <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                  Requieren diagnóstica
+                </h2>
+                {!cargando && (
+                  <MetalBadge
+                    label={String(diagnosticasPendientes.length)}
+                    tono={diagnosticasPendientes.length > 0 ? 'cobre' : 'ok'}
+                  />
+                )}
+              </div>
+              {diagnosticasPendientes.length > 6 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavegarRecordatorio({
+                      vista: 'sesiones',
+                      filtroEspecial: 'diagnostica',
+                    })
+                  }
+                  className="text-xs font-medium text-[#9E2A2B] hover:underline whitespace-nowrap"
+                >
+                  Ver todas
+                </button>
+              )}
+            </div>
+
+            {cargando ? (
+              <div className="space-y-2.5">
+                <div className="h-14 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+              </div>
+            ) : diagnosticasPendientes.length === 0 ? (
+              <div className="dinky-paper-inset p-5 text-center">
+                <p className="text-xs text-[#55534D]">
+                  Ninguna sesión activa requiere sesión diagnóstica adicional.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {diagnosticasPendientes.slice(0, 6).map((item) => (
+                  <div
+                    key={item.sesion.ID_sesion}
+                    className="dinky-paper-inset p-3.5 border border-[#181818]/15 rounded-[4px] space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs sm:text-sm font-semibold text-[#181818] truncate">
+                          {item.cliente?.Nombre || item.sesion.Correo_cliente}
+                        </div>
+                        <div className="text-[11px] font-mono text-[#55534D] tabular-nums">
+                          {item.sesion.ID_sesion} ·{' '}
+                          {item.sesion.Fecha_sesión || 'Sin fecha'}
+                        </div>
+                      </div>
+                      <EstadoMetalBadge estado={item.sesion.Estado} />
+                    </div>
+                    <p className="text-xs text-[#55534D] leading-relaxed">
+                      {item.motivo}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => onVerDetalleSesion(item.sesion.ID_sesion)}
+                      className="text-xs font-medium text-[#9E2A2B] hover:underline inline-flex items-center gap-1"
+                    >
+                      Ver detalle
+                      <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};

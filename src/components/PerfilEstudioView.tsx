@@ -3,17 +3,30 @@ import { CheckCircle2, Save, Store } from 'lucide-react';
 import { guardarPerfilEstudio } from '../services/dinkyDb';
 import { PERFIL_ESTUDIO_INICIAL, PerfilEstudio } from '../types/dinky';
 import { construirLineasSelloEstudio } from '../utils/perfilEstudioHelpers';
+import {
+  obtenerMensajeCargaAleatorio,
+  TONO_DINKY,
+} from '../utils/personalidadDinky';
+import {
+  CODIGO_PAIS_POR_DEFECTO,
+  formatearTelefono,
+  validarTelefonoOpcional,
+} from '../utils/telefono';
+import { BinderClip, DinkyMotionButton } from './DinkyMotifs';
+import { TelefonoInput } from './TelefonoInput';
 
 interface PerfilEstudioViewProps {
   perfilActual: PerfilEstudio;
   cargando: boolean;
   onPerfilGuardado: (perfil: PerfilEstudio) => void;
+  codigoPais?: string;
 }
 
 export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
   perfilActual,
   cargando,
   onPerfilGuardado,
+  codigoPais = CODIGO_PAIS_POR_DEFECTO,
 }) => {
   const [form, setForm] = useState<PerfilEstudio>(
     perfilActual ?? PERFIL_ESTUDIO_INICIAL,
@@ -27,7 +40,11 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
     setForm(perfilActual ?? PERFIL_ESTUDIO_INICIAL);
   }, [perfilActual]);
 
-  const selloPreview = construirLineasSelloEstudio(form);
+  const selloPreview = construirLineasSelloEstudio({
+    ...form,
+    telefono: formatearTelefono(form.telefono, codigoPais),
+    whatsapp: formatearTelefono(form.whatsapp, codigoPais),
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,9 +57,24 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
       return;
     }
 
+    const telCheck = validarTelefonoOpcional(form.telefono, codigoPais);
+    if (!telCheck.valido) {
+      setError(telCheck.error ?? 'Número de teléfono inválido.');
+      return;
+    }
+    const waCheck = validarTelefonoOpcional(form.whatsapp, codigoPais);
+    if (!waCheck.valido) {
+      setError(waCheck.error ?? 'Número de WhatsApp inválido.');
+      return;
+    }
+
     setGuardando(true);
     try {
-      const res = await guardarPerfilEstudio(form);
+      const res = await guardarPerfilEstudio({
+        ...form,
+        telefono: telCheck.valor,
+        whatsapp: waCheck.valor,
+      });
       setForm(res.perfil);
       onPerfilGuardado(res.perfil);
       setGuardadoOk(true);
@@ -64,25 +96,27 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
 
   if (cargando) {
     return (
-      <div className="bg-white border border-[#E5E3DD] rounded-xl p-10 text-center text-sm text-[#5C5B57]">
-        Cargando perfil del estudio...
+      <div className="dinky-paper-sheet p-10 text-center text-sm text-[#55534D]">
+        <BinderClip />
+        {obtenerMensajeCargaAleatorio()}
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <section className="bg-white border border-[#E5E3DD] rounded-xl p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#E5E3DD] pb-4">
+      <section className="dinky-paper-sheet p-6 sm:p-8 space-y-6">
+        <BinderClip />
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#181818]/15 pb-4">
           <div>
-            <h2 className="text-lg font-semibold text-[#141413]">
+            <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
               Perfil del estudio
             </h2>
-            <p className="text-xs text-[#5C5B57] mt-0.5">
+            <p className="text-xs text-[#55534D] mt-0.5">
               Estos datos aparecen en el sello de la Cédula de Autor y en los mensajes de correo o WhatsApp al enviar un arquetipo.
             </p>
           </div>
-          <Store className="w-5 h-5 text-[#5C5B57] shrink-0" aria-hidden="true" />
+          <Store className="w-5 h-5 text-[#55534D] shrink-0" aria-hidden="true" />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
@@ -90,7 +124,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
             <div>
               <label
                 htmlFor="perfil-nombre-tatuador"
-                className="block text-xs font-medium text-[#141413] mb-1"
+                className="block text-xs font-medium text-[#181818] mb-1"
               >
                 Nombre del tatuador *
               </label>
@@ -103,14 +137,14 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                   setForm({ ...form, nombreTatuador: e.target.value })
                 }
                 placeholder="Ej. Ibrahim Gómez / DINKY"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 
             <div>
               <label
                 htmlFor="perfil-correo"
-                className="block text-xs font-medium text-[#141413] mb-1"
+                className="block text-xs font-medium text-[#181818] mb-1"
               >
                 Correo del estudio
               </label>
@@ -120,48 +154,46 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 value={form.correo}
                 onChange={(e) => setForm({ ...form, correo: e.target.value })}
                 placeholder="estudio@correo.com"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 
             <div>
               <label
                 htmlFor="perfil-telefono"
-                className="block text-xs font-medium text-[#141413] mb-1"
+                className="block text-xs font-medium text-[#181818] mb-1"
               >
                 Teléfono
               </label>
-              <input
+              <TelefonoInput
                 id="perfil-telefono"
-                type="text"
                 value={form.telefono}
-                onChange={(e) => setForm({ ...form, telefono: e.target.value })}
-                placeholder="+58 412 000 0000"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#E5E3DD] rounded-lg text-sm font-mono tabular-nums focus:outline-none focus:border-[#141413]"
+                codigoPais={codigoPais}
+                onChange={(val) => setForm({ ...form, telefono: val })}
+                inputClassName="px-3 py-2.5 text-sm"
               />
             </div>
 
             <div>
               <label
                 htmlFor="perfil-whatsapp"
-                className="block text-xs font-medium text-[#141413] mb-1"
+                className="block text-xs font-medium text-[#181818] mb-1"
               >
                 WhatsApp (número)
               </label>
-              <input
+              <TelefonoInput
                 id="perfil-whatsapp"
-                type="text"
                 value={form.whatsapp}
-                onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
-                placeholder="+58 412 000 0000"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#E5E3DD] rounded-lg text-sm font-mono tabular-nums focus:outline-none focus:border-[#141413]"
+                codigoPais={codigoPais}
+                onChange={(val) => setForm({ ...form, whatsapp: val })}
+                inputClassName="px-3 py-2.5 text-sm"
               />
             </div>
 
             <div>
               <label
                 htmlFor="perfil-instagram"
-                className="block text-xs font-medium text-[#141413] mb-1"
+                className="block text-xs font-medium text-[#181818] mb-1"
               >
                 Instagram (usuario)
               </label>
@@ -171,14 +203,14 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 value={form.instagram}
                 onChange={(e) => setForm({ ...form, instagram: e.target.value })}
                 placeholder="@dinkytattoo"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 
             <div>
               <label
                 htmlFor="perfil-horarios"
-                className="block text-xs font-medium text-[#141413] mb-1"
+                className="block text-xs font-medium text-[#181818] mb-1"
               >
                 Horarios
               </label>
@@ -188,14 +220,14 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 value={form.horarios}
                 onChange={(e) => setForm({ ...form, horarios: e.target.value })}
                 placeholder="Mar–Sáb · 10:00 AM – 6:00 PM"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 
             <div className="md:col-span-2">
               <label
                 htmlFor="perfil-direccion"
-                className="block text-xs font-medium text-[#141413] mb-1"
+                className="block text-xs font-medium text-[#181818] mb-1"
               >
                 Dirección del estudio
               </label>
@@ -205,57 +237,58 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 value={form.direccion}
                 onChange={(e) => setForm({ ...form, direccion: e.target.value })}
                 placeholder="Calle, edificio, ciudad..."
-                className="w-full px-3.5 py-2.5 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
               />
             </div>
           </div>
 
           {error && (
-            <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-lg text-xs text-[#991B1B]">
+            <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
               {error}
             </div>
           )}
 
           {guardadoOk && (
-            <div className="p-3 bg-[#FAF9F6] border border-[#E5E3DD] rounded-lg text-xs text-[#141413] flex items-center gap-2">
+            <div className="p-3 dinky-paper-inset rounded-[4px] text-xs text-[#181818] flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#9E2A2B] shrink-0" aria-hidden="true" />
               <span>
                 {avisoPersistencia ||
-                  'Perfil del estudio guardado en Firestore correctamente.'}
+                  `${TONO_DINKY.guardado} Perfil del estudio actualizado.`}
               </span>
             </div>
           )}
 
-          <div className="flex items-center justify-end pt-2 border-t border-[#E5E3DD]">
-            <button
+          <div className="flex items-center justify-end pt-2 border-t border-[#181818]/15">
+            <DinkyMotionButton
               type="submit"
               disabled={guardando}
-              className="px-5 py-2.5 bg-[#141413] text-white text-sm font-medium rounded-lg hover:bg-[#2B2B29] disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+              className="px-5 py-2.5 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap"
             >
               <Save className="w-4 h-4" aria-hidden="true" />
-              {guardando ? 'Guardando...' : 'Guardar perfil del estudio'}
-            </button>
+              {guardando ? TONO_DINKY.cargando : 'Guardar perfil del estudio'}
+            </DinkyMotionButton>
           </div>
         </form>
       </section>
 
       {/* Vista previa del sello del estudio en Cédula de Autor */}
-      <section className="bg-white border border-[#E5E3DD] rounded-xl p-6 space-y-3">
-        <div className="text-xs font-semibold text-[#5C5B57] uppercase tracking-wider">
+      <section className="dinky-paper-sheet p-6 space-y-3">
+        <BinderClip />
+        <div className="text-xs font-heading font-semibold text-[#55534D] uppercase tracking-wider">
           Vista previa · Sello en la Cédula de Autor
         </div>
-        <div className="p-4 bg-[#FAF9F6] border border-[#E5E3DD] rounded-lg space-y-1">
-          <div className="text-sm font-semibold text-[#141413]">
+        <div className="p-4 dinky-paper-inset rounded-[4px] space-y-1">
+          <div className="text-sm font-semibold text-[#181818]">
             {selloPreview.titulo}
           </div>
           {selloPreview.contacto && (
-            <div className="text-xs text-[#5C5B57]">{selloPreview.contacto}</div>
+            <div className="text-xs text-[#55534D]">{selloPreview.contacto}</div>
           )}
           {selloPreview.ubicacion && (
-            <div className="text-xs text-[#5C5B57]">{selloPreview.ubicacion}</div>
+            <div className="text-xs text-[#55534D]">{selloPreview.ubicacion}</div>
           )}
           {!selloPreview.contacto && !selloPreview.ubicacion && (
-            <div className="text-xs text-[#5C5B57]">
+            <div className="text-xs text-[#55534D]">
               Completa tus datos de contacto y ubicación para incluirlos en el sello.
             </div>
           )}

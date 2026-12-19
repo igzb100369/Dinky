@@ -12,19 +12,38 @@ import {
 
 interface MontoAcordadoFieldProps {
   montoAcordado: string;
-  notasSesion: string;
-  onChange: (cambio: { Monto_acordado: string; Notas_sesión: string }) => void;
+  tipoMonto?: string;
+  notasPago?: string;
+  onChange: (cambio: {
+    Monto_acordado: string;
+    Tipo_monto: string;
+    Notas_pago: string;
+  }) => void;
   labelClassName?: string;
 }
 
-const REGEX_TAG_PAGO =
-  /(?:^|\r?\n)\[Pago:\s*(Fijo|Por sesión|A convenir|Permuta|Seña \+ saldo)\](?:[ \t]*([^\r\n]*))?$/;
+const REGEX_TAG_PAGO_LINEA =
+  /^\s*\[Pago:\s*(Fijo|Por sesión|A convenir|Permuta|Seña \+ saldo)\](?:[ \t]*(.*))?$/i;
+
+const REGEX_TIPO_MONTO_LINEA =
+  /^\s*Tipo de monto:\s*([^|\r\n]+?)(?:\s*\|\s*Notas de pago:\s*(.*))?$/i;
 
 const TIPOS_CON_MONTO: ReadonlySet<TipoMonto> = new Set([
   'Fijo',
   'Por sesión',
   'Seña + saldo',
 ]);
+
+export function normalizarTipoMonto(raw: string | undefined | null): TipoMonto | '' {
+  const limpio = (raw ?? '').trim().toLowerCase();
+  if (!limpio) return '';
+  for (const op of TIPOS_MONTO_OPCIONES) {
+    if (op.toLowerCase() === limpio) {
+      return op;
+    }
+  }
+  return '';
+}
 
 function limpiarNumeroPuro(raw: string): string {
   return raw
@@ -38,92 +57,107 @@ function esNumeroValido(valor: string): boolean {
   return /^\d+(?:[.,]\d+)?$/.test(valor);
 }
 
-export function separarNotasYPago(notasSesion: string): {
-  notasGenerales: string;
-  tipoGuardado: TipoMonto | null;
+export function extraerYLimpiarPagoDeNotas(notasSesion: string): {
+  notasLimpias: string;
+  tipoMonto: TipoMonto | '';
   notasPago: string;
+  encontrado: boolean;
 } {
   const texto = notasSesion || '';
-  const match = texto.match(REGEX_TAG_PAGO);
-  if (!match) {
+  if (!texto) {
     return {
-      notasGenerales: texto,
-      tipoGuardado: null,
+      notasLimpias: '',
+      tipoMonto: '',
       notasPago: '',
+      encontrado: false,
     };
   }
-  const idx = match.index ?? texto.length;
-  const notasGenerales = texto.slice(0, idx).replace(/\r?\n$/, '');
+
+  const lineas = texto.split(/\r?\n/);
+  const restantes: string[] = [];
+  let tipoMonto: TipoMonto | '' = '';
+  let notasPago = '';
+  let encontrado = false;
+
+  for (const linea of lineas) {
+    const matchTag = linea.match(REGEX_TAG_PAGO_LINEA);
+    if (matchTag) {
+      encontrado = true;
+      const tipoNorm = normalizarTipoMonto(matchTag[1]);
+      if (tipoNorm && !tipoMonto) {
+        tipoMonto = tipoNorm;
+      }
+      const notaTag = (matchTag[2] ?? '').trim();
+      if (notaTag && !notasPago) {
+        notasPago = notaTag.slice(0, BLUEPRINT_LIMITS.sesion.Notas_pago);
+      }
+      continue;
+    }
+
+    const matchTexto = linea.match(REGEX_TIPO_MONTO_LINEA);
+    if (matchTexto) {
+      encontrado = true;
+      const tipoNorm = normalizarTipoMonto(matchTexto[1]);
+      if (tipoNorm && !tipoMonto) {
+        tipoMonto = tipoNorm;
+      }
+      const notaTexto = (matchTexto[2] ?? '').trim();
+      if (notaTexto && !notasPago) {
+        notasPago = notaTexto.slice(0, BLUEPRINT_LIMITS.sesion.Notas_pago);
+      }
+      continue;
+    }
+
+    restantes.push(linea);
+  }
+
   return {
-    notasGenerales,
-    tipoGuardado: match[1] as TipoMonto,
-    notasPago: (match[2] ?? '').trimStart(),
+    notasLimpias: restantes.join('\n').replace(/^\n+|\n+$/g, ''),
+    tipoMonto,
+    notasPago,
+    encontrado,
   };
 }
 
-export function combinarNotasYPago(
-  notasGenerales: string,
-  tipo: TipoMonto,
-  notasPago: string,
-): string {
-  const general = notasGenerales.replace(/\r?\n$/, '');
-  const notaLimpia = notasPago.replace(/[\r\n]+/g, ' ');
-  const necesitaTag = tipo !== 'Fijo' || Boolean(notaLimpia.trim());
-  if (!necesitaTag) {
-    return general.slice(0, BLUEPRINT_LIMITS.sesion.Notas_sesión);
-  }
-  const tag = notaLimpia
-    ? `[Pago: ${tipo}] ${notaLimpia}`
-    : `[Pago: ${tipo}]`;
-  const maxGeneral = Math.max(
-    0,
-    BLUEPRINT_LIMITS.sesion.Notas_sesión - tag.length - (general ? 1 : 0),
-  );
-  const generalRecortado = general.slice(0, maxGeneral);
-  return generalRecortado ? `${generalRecortado}\n${tag}` : tag;
-}
-
 export function obtenerNotasGenerales(notasSesion: string): string {
-  return quitarBloqueVerbalizacionDeNotas(
-    separarNotasYPago(notasSesion).notasGenerales,
-  );
+  const sinVerb = quitarBloqueVerbalizacionDeNotas(notasSesion);
+  return extraerYLimpiarPagoDeNotas(sinVerb).notasLimpias;
 }
 
-export function actualizarNotasGeneralesConPago(
+export function actualizarNotasGenerales(
   notasSesionActual: string,
   nuevasNotasGenerales: string,
 ): string {
   const verb = extraerVerbalizacion(notasSesionActual);
-  const { tipoGuardado, notasPago } = separarNotasYPago(notasSesionActual);
-  const conPago = tipoGuardado
-    ? combinarNotasYPago(nuevasNotasGenerales, tipoGuardado, notasPago)
-    : nuevasNotasGenerales.slice(0, BLUEPRINT_LIMITS.sesion.Notas_sesión);
-  return actualizarVerbalizacionEnNotas(conPago, verb);
+  const limpias = nuevasNotasGenerales.slice(0, BLUEPRINT_LIMITS.sesion.Notas_sesión);
+  return actualizarVerbalizacionEnNotas(limpias, verb);
 }
 
 function parsearEstadoPago(
   montoAcordado: string,
-  notasSesion: string,
+  tipoMontoProp?: string,
+  notasPagoProp?: string,
 ): {
   tipo: TipoMonto;
   monto: string;
   notasPago: string;
-  notasGenerales: string;
 } {
-  const { notasGenerales, tipoGuardado, notasPago } =
-    separarNotasYPago(notasSesion);
+  const tipoDirecto = normalizarTipoMonto(tipoMontoProp);
+  const notasDirectas = (notasPagoProp ?? '').slice(
+    0,
+    BLUEPRINT_LIMITS.sesion.Notas_pago,
+  );
   const rawMonto = (montoAcordado || '').trim();
   const sinMoneda = limpiarNumeroPuro(rawMonto);
   const montoNumerico = esNumeroValido(sinMoneda)
     ? sinMoneda.replace(',', '.')
     : '';
 
-  if (tipoGuardado) {
+  if (tipoDirecto) {
     return {
-      tipo: tipoGuardado,
-      monto: TIPOS_CON_MONTO.has(tipoGuardado) ? montoNumerico : '',
-      notasPago,
-      notasGenerales,
+      tipo: tipoDirecto,
+      monto: TIPOS_CON_MONTO.has(tipoDirecto) ? montoNumerico : '',
+      notasPago: notasDirectas,
     };
   }
 
@@ -131,8 +165,7 @@ function parsearEstadoPago(
     return {
       tipo: 'Fijo',
       monto: '',
-      notasPago: '',
-      notasGenerales,
+      notasPago: notasDirectas,
     };
   }
 
@@ -140,28 +173,28 @@ function parsearEstadoPago(
     return {
       tipo: 'Fijo',
       monto: montoNumerico,
-      notasPago: '',
-      notasGenerales,
+      notasPago: notasDirectas,
     };
   }
 
   return {
     tipo: 'A convenir',
     monto: '',
-    notasPago: rawMonto,
-    notasGenerales,
+    notasPago: notasDirectas || rawMonto.slice(0, BLUEPRINT_LIMITS.sesion.Notas_pago),
   };
 }
 
 export const MontoAcordadoField: React.FC<MontoAcordadoFieldProps> = ({
   montoAcordado,
-  notasSesion,
+  tipoMonto,
+  notasPago: notasPagoProp,
   onChange,
-  labelClassName = 'block text-xs font-medium text-[#141413] mb-1',
+  labelClassName = 'block text-xs font-medium text-[#181818] mb-1',
 }) => {
-  const { tipo, monto, notasPago, notasGenerales } = parsearEstadoPago(
+  const { tipo, monto, notasPago } = parsearEstadoPago(
     montoAcordado,
-    notasSesion,
+    tipoMonto,
+    notasPagoProp,
   );
   const mostrarMonto = TIPOS_CON_MONTO.has(tipo);
 
@@ -181,11 +214,8 @@ export const MontoAcordadoField: React.FC<MontoAcordadoFieldProps> = ({
 
     onChange({
       Monto_acordado: nuevoMontoAcordado,
-      Notas_sesión: combinarNotasYPago(
-        notasGenerales,
-        nuevoTipo,
-        nuevasNotasPago,
-      ),
+      Tipo_monto: nuevoTipo,
+      Notas_pago: nuevasNotasPago.slice(0, BLUEPRINT_LIMITS.sesion.Notas_pago),
     });
   };
 
@@ -204,7 +234,7 @@ export const MontoAcordadoField: React.FC<MontoAcordadoFieldProps> = ({
             emitir(nuevoTipo, monto, notasPago);
           }}
           aria-label="Tipo de monto"
-          className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+          className="dinky-input-paper w-full px-3 py-2 text-sm"
         >
           {TIPOS_MONTO_OPCIONES.map((op) => (
             <option key={op} value={op}>
@@ -217,10 +247,10 @@ export const MontoAcordadoField: React.FC<MontoAcordadoFieldProps> = ({
       {mostrarMonto && (
         <div>
           <label className={labelClassName}>Monto</label>
-          <div className="flex items-center bg-white border border-[#E5E3DD] rounded-lg focus-within:border-[#141413] overflow-hidden">
+          <div className="dinky-input-paper flex items-center overflow-hidden">
             <span
               aria-hidden="true"
-              className="pl-3 pr-1.5 text-sm font-mono text-[#5C5B57] select-none"
+              className="pl-3 pr-1.5 text-sm font-mono text-[#55534D] select-none"
             >
               $
             </span>
@@ -233,7 +263,7 @@ export const MontoAcordadoField: React.FC<MontoAcordadoFieldProps> = ({
               value={monto}
               onChange={(e) => emitir(tipo, e.target.value, notasPago)}
               placeholder="0"
-              className="w-full pr-3 pl-1 py-2 bg-transparent text-sm font-mono tabular-nums focus:outline-none"
+              className="w-full pr-3 pl-1 py-2 bg-transparent text-sm font-mono tabular-nums focus:outline-none text-[#181818]"
             />
           </div>
         </div>
@@ -243,10 +273,11 @@ export const MontoAcordadoField: React.FC<MontoAcordadoFieldProps> = ({
         <label className={labelClassName}>Notas de pago</label>
         <input
           type="text"
+          maxLength={BLUEPRINT_LIMITS.sesion.Notas_pago}
           value={notasPago}
           onChange={(e) => emitir(tipo, monto, e.target.value)}
           placeholder="Seña, permuta, forma de pago..."
-          className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+          className="dinky-input-paper w-full px-3 py-2 text-sm"
         />
       </div>
     </div>

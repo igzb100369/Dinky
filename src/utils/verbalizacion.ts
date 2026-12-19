@@ -2,7 +2,13 @@ import {
   calcularDiagnosticoSesion,
   extraerLetra,
 } from '../engine/archetypeEngine';
-import { BLUEPRINT_LIMITS, VerbalizacionGuiada } from '../types/dinky';
+import {
+  BLUEPRINT_LIMITS,
+  MarcaCalidadRitual,
+  OrigenesRitual,
+  OrigenRespuestaRitual,
+  VerbalizacionGuiada,
+} from '../types/dinky';
 
 export const VERBALIZACION_VACIA: VerbalizacionGuiada = {
   Intento_1: '',
@@ -13,6 +19,8 @@ export const VERBALIZACION_VACIA: VerbalizacionGuiada = {
   Sintesis_figura: '',
   Confirmacion_cliente: '',
   Observaciones_verbalizacion: '',
+  Origenes: {},
+  Calidad_resultado: '',
 };
 
 const REGEX_BLOQUE_VERBALIZACION =
@@ -55,6 +63,162 @@ export function calcularSintesisPublica(opts: {
   return '';
 }
 
+const ORIGENES_VALIDOS: ReadonlySet<OrigenRespuestaRitual> = new Set([
+  'Original',
+  'Guiada',
+  'Recomendada',
+  'Categoría',
+  'Azar',
+]);
+
+const MARCAS_CALIDAD_VALIDAS: ReadonlySet<MarcaCalidadRitual> = new Set([
+  'Resultado sólido',
+  'Resultado con apoyo',
+  'Resultado a validar en consulta',
+]);
+
+function limpiarOrigen(val: unknown): OrigenRespuestaRitual | '' {
+  if (typeof val !== 'string') return '';
+  const trimmed = val.trim() as OrigenRespuestaRitual;
+  return ORIGENES_VALIDOS.has(trimmed) ? trimmed : '';
+}
+
+function sanitizarOrigenes(raw: unknown): OrigenesRitual {
+  if (!raw || typeof raw !== 'object') return {};
+  const obj = raw as Record<string, unknown>;
+  const res: OrigenesRitual = {};
+  const b1 = limpiarOrigen(obj.Bloque_I ?? obj.b1);
+  const b2 = limpiarOrigen(obj.Bloque_II ?? obj.b2);
+  const b3 = limpiarOrigen(obj.Bloque_III ?? obj.b3);
+  const b4 = limpiarOrigen(obj.Bloque_IV ?? obj.b4);
+  const i1 = limpiarOrigen(obj.Intento_1 ?? obj.i1);
+  const i2 = limpiarOrigen(obj.Intento_2 ?? obj.i2);
+  const cat = limpiarOrigen(obj.Categoria ?? obj.cat);
+  if (b1) res.Bloque_I = b1;
+  if (b2) res.Bloque_II = b2;
+  if (b3) res.Bloque_III = b3;
+  if (b4) res.Bloque_IV = b4;
+  if (i1) res.Intento_1 = i1;
+  if (i2) res.Intento_2 = i2;
+  if (cat) res.Categoria = cat;
+  return res;
+}
+
+function limpiarCalidad(val: unknown): MarcaCalidadRitual | '' {
+  if (typeof val !== 'string') return '';
+  const trimmed = val.trim() as MarcaCalidadRitual;
+  return MARCAS_CALIDAD_VALIDAS.has(trimmed) ? trimmed : '';
+}
+
+export function tieneOrigenesRegistrados(orig?: OrigenesRitual | null): boolean {
+  if (!orig) return false;
+  return Boolean(
+    orig.Bloque_I ||
+      orig.Bloque_II ||
+      orig.Bloque_III ||
+      orig.Bloque_IV ||
+      orig.Intento_1 ||
+      orig.Intento_2 ||
+      orig.Categoria,
+  );
+}
+
+const PREFIJOS_CONECTORES_CONOCIDOS = [
+  'un animal que',
+  'un objeto que',
+  'una planta que',
+  'un simbolo de',
+  'un paisaje en un dia',
+  'una sensacion que',
+  'en un lugar',
+  'en un momento',
+  'una escena donde',
+  'algo en movimiento que',
+  'entre luz y sombra',
+];
+
+function esGuiadoConSentido(texto: string): boolean {
+  const limpio = (texto ?? '').trim();
+  if (!limpio || esRespuestaIndefinida(limpio)) return false;
+  const norm = normalizar(limpio);
+  let resto = norm;
+  for (const prefijo of PREFIJOS_CONECTORES_CONOCIDOS) {
+    if (norm.startsWith(prefijo)) {
+      resto = norm.slice(prefijo.length).trim();
+      break;
+    }
+  }
+  const palabrasResto = resto.split(/\s+/).filter(Boolean);
+  return palabrasResto.length >= 2 && resto.length >= 6;
+}
+
+export function calcularCalidadResultadoRitual(opts: {
+  origenes?: OrigenesRitual | null;
+  intento1?: string;
+  intento2?: string;
+  categoria?: string;
+}): MarcaCalidadRitual {
+  const orig = opts.origenes ?? {};
+  const i1Texto = (opts.intento1 ?? '').trim();
+  const i2Texto = (opts.intento2 ?? '').trim();
+
+  const listaOrigenes: (OrigenRespuestaRitual | '')[] = [
+    orig.Bloque_I ?? '',
+    orig.Bloque_II ?? '',
+    orig.Bloque_III ?? '',
+    orig.Bloque_IV ?? '',
+    orig.Intento_1 ?? '',
+    orig.Intento_2 ?? '',
+    orig.Categoria ?? '',
+  ];
+
+  // 1. Si hay respuestas por azar o "no sé" en todo
+  if (listaOrigenes.some((o) => o === 'Azar')) {
+    return 'Resultado a validar en consulta';
+  }
+  if (
+    opts.intento1 !== undefined &&
+    opts.intento2 !== undefined &&
+    esRespuestaIndefinida(i1Texto) &&
+    esRespuestaIndefinida(i2Texto)
+  ) {
+    return 'Resultado a validar en consulta';
+  }
+  if (
+    (i1Texto && esRespuestaIndefinida(i1Texto)) ||
+    (i2Texto && esRespuestaIndefinida(i2Texto))
+  ) {
+    return 'Resultado a validar en consulta';
+  }
+
+  // 2. Si alguna respuesta fue recomendada ("Sorpréndeme") o tuvo apoyo parcial
+  if (listaOrigenes.some((o) => o === 'Recomendada')) {
+    return 'Resultado con apoyo';
+  }
+
+  // Si se saltó Intento 2 para ir directo a Categoría, tuvo apoyo de categoría
+  if (opts.intento2 !== undefined && !i2Texto) {
+    return 'Resultado con apoyo';
+  }
+
+  // Si usó conector narrativo ("Guiada"): es sólido si la continuación tiene sentido
+  // (y el resto es original/guiado con sentido), o con apoyo si fue mínimo.
+  const tieneGuiada =
+    orig.Intento_1 === 'Guiada' || orig.Intento_2 === 'Guiada';
+  if (tieneGuiada) {
+    const i1Ok =
+      orig.Intento_1 !== 'Guiada' || esGuiadoConSentido(i1Texto);
+    const i2Ok =
+      orig.Intento_2 !== 'Guiada' || esGuiadoConSentido(i2Texto);
+    if (i1Ok && i2Ok) {
+      return 'Resultado sólido';
+    }
+    return 'Resultado con apoyo';
+  }
+
+  return 'Resultado sólido';
+}
+
 function sanitizarVerbalizacion(
   datos: Partial<VerbalizacionGuiada>,
 ): VerbalizacionGuiada {
@@ -72,6 +236,8 @@ function sanitizarVerbalizacion(
       datos.Observaciones_verbalizacion,
       600,
     ),
+    Origenes: sanitizarOrigenes(datos.Origenes),
+    Calidad_resultado: limpiarCalidad(datos.Calidad_resultado),
   };
 }
 
@@ -84,7 +250,9 @@ export function tieneDatosVerbalizacion(v: VerbalizacionGuiada): boolean {
       v.Intento_3_confirmacion ||
       v.Sintesis_figura ||
       v.Confirmacion_cliente ||
-      v.Observaciones_verbalizacion,
+      v.Observaciones_verbalizacion ||
+      v.Calidad_resultado ||
+      tieneOrigenesRegistrados(v.Origenes),
   );
 }
 
@@ -107,6 +275,8 @@ export function extraerVerbalizacion(
       Sintesis_figura: typeof raw.sin === 'string' ? raw.sin : '',
       Confirmacion_cliente: typeof raw.conf === 'string' ? raw.conf : '',
       Observaciones_verbalizacion: typeof raw.obs === 'string' ? raw.obs : '',
+      Origenes: sanitizarOrigenes(raw.orig),
+      Calidad_resultado: limpiarCalidad(raw.cal),
     });
   } catch {
     return { ...VERBALIZACION_VACIA };
@@ -135,7 +305,7 @@ export function actualizarVerbalizacionEnNotas(
   const limpio = sanitizarVerbalizacion(datos);
   let tagVerb = '';
   if (tieneDatosVerbalizacion(limpio)) {
-    const payload: Record<string, string> = {
+    const payload: Record<string, unknown> = {
       i1: limpio.Intento_1,
       i2: limpio.Intento_2,
       cat: limpio.Categoria,
@@ -146,6 +316,20 @@ export function actualizarVerbalizacionEnNotas(
     if (limpio.Confirmacion_cliente) payload.conf = limpio.Confirmacion_cliente;
     if (limpio.Observaciones_verbalizacion) {
       payload.obs = limpio.Observaciones_verbalizacion;
+    }
+    if (tieneOrigenesRegistrados(limpio.Origenes)) {
+      const origPayload: Record<string, string> = {};
+      if (limpio.Origenes?.Bloque_I) origPayload.b1 = limpio.Origenes.Bloque_I;
+      if (limpio.Origenes?.Bloque_II) origPayload.b2 = limpio.Origenes.Bloque_II;
+      if (limpio.Origenes?.Bloque_III) origPayload.b3 = limpio.Origenes.Bloque_III;
+      if (limpio.Origenes?.Bloque_IV) origPayload.b4 = limpio.Origenes.Bloque_IV;
+      if (limpio.Origenes?.Intento_1) origPayload.i1 = limpio.Origenes.Intento_1;
+      if (limpio.Origenes?.Intento_2) origPayload.i2 = limpio.Origenes.Intento_2;
+      if (limpio.Origenes?.Categoria) origPayload.cat = limpio.Origenes.Categoria;
+      payload.orig = origPayload;
+    }
+    if (limpio.Calidad_resultado) {
+      payload.cal = limpio.Calidad_resultado;
     }
     tagVerb = `[Verbalizacion]${JSON.stringify(payload)}[/Verbalizacion]`;
   }

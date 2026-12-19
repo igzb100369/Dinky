@@ -1,13 +1,26 @@
-import React, { useMemo, useState } from 'react';
-import { Edit3, Plus, Search, Trash2, UserPlus, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Download,
+  Edit3,
+  Plus,
+  Search,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { normalizarCorreo } from '../engine/archetypeEngine';
 import {
   actualizarCliente,
   crearCliente,
   eliminarClienteYSesiones,
 } from '../services/dinkyDb';
+import { obtenerVecesRitualCliente } from '../utils/panelOperativo';
 import {
+  ARQUETIPOS_OPCIONES,
+  BLUEPRINT_LIMITS,
   CANAL_CAPTACION_OPCIONES,
+  CANAL_CAPTACION_OTRO_PREFIX,
   Cliente,
   COLOR_DESEADO_OPCIONES,
   CONSENTIMIENTO_TEXTO,
@@ -17,6 +30,18 @@ import {
   Sesion,
   TIPO_CLIENTE_OPCIONES,
 } from '../types/dinky';
+import {
+  CODIGO_PAIS_POR_DEFECTO,
+  formatearTelefono,
+  validarTelefonoOpcional,
+} from '../utils/telefono';
+import {
+  BinderClip,
+  DinkyMotionButton,
+  EstadoMetalBadge,
+  MetalBadge,
+} from './DinkyMotifs';
+import { TelefonoInput } from './TelefonoInput';
 
 interface ClientesViewProps {
   clientes: Cliente[];
@@ -24,6 +49,11 @@ interface ClientesViewProps {
   cargando: boolean;
   onSeleccionarSesion: (sesionId: string) => void;
   onNuevaSesionParaCliente: (clienteId: string) => void;
+  codigoPais?: string;
+  filtroRitualRecurrenteInicial?: boolean;
+  onLimpiarFiltroRitualRecurrente?: () => void;
+  clienteSeleccionadoInicialId?: string | null;
+  onLimpiarClienteSeleccionadoInicial?: () => void;
 }
 
 interface ClienteFormState {
@@ -36,6 +66,7 @@ interface ClienteFormState {
   Edad: string;
   Género: string;
   Canal_captacion: string;
+  Canal_captacion_otro: string;
   Alergias: string;
   Consentimiento: boolean;
   Timestamp_consentimiento: string;
@@ -60,6 +91,7 @@ function crearEstadoInicial(): ClienteFormState {
     Edad: '',
     Género: '',
     Canal_captacion: '',
+    Canal_captacion_otro: '',
     Alergias: '',
     Consentimiento: false,
     Timestamp_consentimiento: '',
@@ -83,35 +115,195 @@ function formatearFecha(iso: string): string {
   });
 }
 
+const COLUMNAS_CSV_CLIENTES = [
+  'ID_cliente',
+  'Nombre',
+  'Correo',
+  'Teléfono',
+  'Edad',
+  'Género',
+  'Canal_captacion',
+  'Alergias',
+  'Tipo_cliente',
+  'Fecha_registro',
+] as const;
+
+function escaparCeldaCsv(valor: string | number | null | undefined): string {
+  if (valor === null || valor === undefined) return '';
+  let texto = String(valor);
+  if (/^[=+\-@\t\r]/.test(texto)) {
+    texto = `'${texto}`;
+  }
+  if (/[",\r\n]/.test(texto)) {
+    return `"${texto.replace(/"/g, '""')}"`;
+  }
+  return texto;
+}
+
+function fechaLocalIsoArchivo(): string {
+  const hoy = new Date();
+  const y = hoy.getFullYear();
+  const m = String(hoy.getMonth() + 1).padStart(2, '0');
+  const d = String(hoy.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export const ClientesView: React.FC<ClientesViewProps> = ({
   clientes,
   sesiones,
   cargando,
   onSeleccionarSesion,
   onNuevaSesionParaCliente,
+  filtroRitualRecurrenteInicial = false,
+  onLimpiarFiltroRitualRecurrente,
+  clienteSeleccionadoInicialId = null,
+  onLimpiarClienteSeleccionadoInicial,
+  codigoPais = CODIGO_PAIS_POR_DEFECTO,
 }) => {
   const [busqueda, setBusqueda] = useState('');
+  const [filtroArquetipo, setFiltroArquetipo] = useState<string>('TODOS');
+  const [soloRitualRecurrente, setSoloRitualRecurrente] = useState(false);
   const [clienteActivoId, setClienteActivoId] = useState<string | null>(null);
+  const fichaClienteRef = useRef<HTMLDivElement | null>(null);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [modoEdicion, setModoEdicion] = useState(false);
   const [form, setForm] = useState<ClienteFormState>(crearEstadoInicial);
   const [guardando, setGuardando] = useState(false);
   const [errorForm, setErrorForm] = useState<string | null>(null);
   const [mensajeOk, setMensajeOk] = useState<string | null>(null);
+  const [avisoCsv, setAvisoCsv] = useState<string | null>(null);
   const [imagenRefError, setImagenRefError] = useState(false);
   const [modalEliminarAbierto, setModalEliminarAbierto] = useState(false);
   const [eliminandoCliente, setEliminandoCliente] = useState(false);
   const [errorEliminar, setErrorEliminar] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (filtroRitualRecurrenteInicial) {
+      setSoloRitualRecurrente(true);
+      onLimpiarFiltroRitualRecurrente?.();
+    }
+  }, [filtroRitualRecurrenteInicial, onLimpiarFiltroRitualRecurrente]);
+
+  const pendienteScrollFichaRef = useRef(false);
+
+  useEffect(() => {
+    if (!clienteSeleccionadoInicialId) return;
+    setBusqueda('');
+    setFiltroArquetipo('TODOS');
+    setSoloRitualRecurrente(false);
+    setModalAbierto(false);
+    pendienteScrollFichaRef.current = true;
+    setClienteActivoId(clienteSeleccionadoInicialId);
+    onLimpiarClienteSeleccionadoInicial?.();
+  }, [clienteSeleccionadoInicialId, onLimpiarClienteSeleccionadoInicial]);
+
+  useEffect(() => {
+    if (!clienteActivoId || !pendienteScrollFichaRef.current) return;
+    pendienteScrollFichaRef.current = false;
+    const frameId = window.requestAnimationFrame(() => {
+      const reduceMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      fichaClienteRef.current?.scrollIntoView({
+        behavior: reduceMotion ? 'auto' : 'smooth',
+        block: 'nearest',
+      });
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [clienteActivoId]);
+
+  const vecesRitualPorCliente = useMemo(() => {
+    const mapa = new Map<string, number>();
+    for (const c of clientes) {
+      mapa.set(c.ID_cliente, obtenerVecesRitualCliente(c, sesiones));
+    }
+    return mapa;
+  }, [clientes, sesiones]);
+
+  const ultimoArquetipoPorCliente = useMemo(() => {
+    const sesionesPorId = new Map<string, Sesion[]>();
+    const sesionesPorCorreo = new Map<string, Sesion[]>();
+    for (const s of sesiones) {
+      if (s.Cliente_ID) {
+        const listaId = sesionesPorId.get(s.Cliente_ID) ?? [];
+        listaId.push(s);
+        sesionesPorId.set(s.Cliente_ID, listaId);
+      }
+      const correoSes = normalizarCorreo(s.Correo_cliente);
+      if (correoSes) {
+        const listaCorreo = sesionesPorCorreo.get(correoSes) ?? [];
+        listaCorreo.push(s);
+        sesionesPorCorreo.set(correoSes, listaCorreo);
+      }
+    }
+
+    const mapa = new Map<string, string>();
+    for (const c of clientes) {
+      const vistas = new Set<string>();
+      const asociadas: Sesion[] = [];
+      const agregar = (lista?: Sesion[]) => {
+        if (!lista) return;
+        for (const s of lista) {
+          const clave = s.ID_sesion || `${s.Fecha_sesión}_${s.Arquetipo}`;
+          if (vistas.has(clave)) continue;
+          vistas.add(clave);
+          asociadas.push(s);
+        }
+      };
+      agregar(sesionesPorId.get(c.ID_cliente));
+      agregar(sesionesPorCorreo.get(normalizarCorreo(c.Correo)));
+
+      if (asociadas.length === 0) {
+        mapa.set(c.ID_cliente, 'No definido');
+        continue;
+      }
+
+      let masReciente = asociadas[0];
+      for (let i = 1; i < asociadas.length; i += 1) {
+        const candidata = asociadas[i];
+        const fCand = (candidata.Fecha_sesión || '').trim();
+        const fAct = (masReciente.Fecha_sesión || '').trim();
+        if (
+          fCand.localeCompare(fAct) > 0 ||
+          (fCand === fAct &&
+            (candidata.ID_sesion || '').localeCompare(
+              masReciente.ID_sesion || '',
+            ) > 0)
+        ) {
+          masReciente = candidata;
+        }
+      }
+
+      const arq = (masReciente.Arquetipo || '').trim();
+      mapa.set(c.ID_cliente, arq || 'No definido');
+    }
+    return mapa;
+  }, [clientes, sesiones]);
+
   const clientesFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    if (!q) return clientes;
-    return clientes.filter(
-      (c) =>
+    return clientes.filter((c) => {
+      if (soloRitualRecurrente && (vecesRitualPorCliente.get(c.ID_cliente) ?? 0) <= 3) {
+        return false;
+      }
+      if (filtroArquetipo !== 'TODOS') {
+        const ultimo = ultimoArquetipoPorCliente.get(c.ID_cliente) ?? 'No definido';
+        if (ultimo !== filtroArquetipo) return false;
+      }
+      if (!q) return true;
+      return (
         c.Nombre.toLowerCase().includes(q) ||
-        c.Correo.toLowerCase().includes(q),
-    );
-  }, [clientes, busqueda]);
+        c.Correo.toLowerCase().includes(q)
+      );
+    });
+  }, [
+    clientes,
+    busqueda,
+    filtroArquetipo,
+    soloRitualRecurrente,
+    vecesRitualPorCliente,
+    ultimoArquetipoPorCliente,
+  ]);
 
   const clienteActivo = useMemo(
     () => clientes.find((c) => c.ID_cliente === clienteActivoId) ?? null,
@@ -131,12 +323,48 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
   const sesionesClienteActivo = useMemo(() => {
     if (!clienteActivo) return [];
     const correoNorm = normalizarCorreo(clienteActivo.Correo);
-    return sesiones.filter(
-      (s) =>
-        s.Cliente_ID === clienteActivo.ID_cliente ||
-        normalizarCorreo(s.Correo_cliente) === correoNorm,
-    );
+    return sesiones
+      .filter(
+        (s) =>
+          s.Cliente_ID === clienteActivo.ID_cliente ||
+          normalizarCorreo(s.Correo_cliente) === correoNorm,
+      )
+      .sort((a, b) => {
+        const fechaCmp = (a.Fecha_sesión || '').localeCompare(
+          b.Fecha_sesión || '',
+        );
+        if (fechaCmp !== 0) return fechaCmp;
+        return a.ID_sesion.localeCompare(b.ID_sesion);
+      });
   }, [clienteActivo, sesiones]);
+
+  const sesionesConArquetipo = useMemo(() => {
+    return sesionesClienteActivo.filter((s) => {
+      const arq = (s.Arquetipo || '').trim();
+      return arq.length > 0 && arq !== 'No definido';
+    });
+  }, [sesionesClienteActivo]);
+
+  const evolucionArquetiposCliente = useMemo(() => {
+    const definidos = sesionesConArquetipo.map((s) => (s.Arquetipo || '').trim());
+    const distintos = Array.from(new Set(definidos));
+    const transiciones: string[] = [];
+    for (const arq of definidos) {
+      if (transiciones[transiciones.length - 1] !== arq) {
+        transiciones.push(arq);
+      }
+    }
+    return {
+      totalDefinidos: definidos.length,
+      distintosCount: distintos.length,
+      trayectoria: transiciones,
+    };
+  }, [sesionesConArquetipo]);
+
+  const vecesRitualClienteActivo = useMemo(() => {
+    if (!clienteActivo) return 0;
+    return vecesRitualPorCliente.get(clienteActivo.ID_cliente) ?? 0;
+  }, [clienteActivo, vecesRitualPorCliente]);
 
   const abrirNuevoCliente = () => {
     setForm(crearEstadoInicial());
@@ -146,6 +374,22 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
   };
 
   const abrirEditarCliente = (c: Cliente) => {
+    const canalBruto = (c.Canal_captacion || '').trim();
+    const esOtroPrefijo = canalBruto.startsWith(CANAL_CAPTACION_OTRO_PREFIX);
+    const esOpcionConocida = (CANAL_CAPTACION_OPCIONES as readonly string[]).includes(
+      canalBruto,
+    );
+    const canalSelect = esOtroPrefijo
+      ? 'Otro'
+      : canalBruto && !esOpcionConocida
+        ? 'Otro'
+        : canalBruto;
+    const canalOtroTexto = esOtroPrefijo
+      ? canalBruto.slice(CANAL_CAPTACION_OTRO_PREFIX.length)
+      : canalBruto && !esOpcionConocida
+        ? canalBruto
+        : '';
+
     setForm({
       ID_cliente: c.ID_cliente,
       Nombre: c.Nombre,
@@ -155,7 +399,8 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       Nro_cedula: c.Nro_cedula,
       Edad: c.Edad === null || c.Edad === undefined ? '' : String(c.Edad),
       Género: c.Género,
-      Canal_captacion: c.Canal_captacion,
+      Canal_captacion: canalSelect,
+      Canal_captacion_otro: canalOtroTexto,
       Alergias: c.Alergias || '',
       Consentimiento: c.Consentimiento,
       Timestamp_consentimiento: c.Timestamp_consentimiento,
@@ -206,6 +451,12 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       return;
     }
 
+    const telCheck = validarTelefonoOpcional(form.Teléfono, codigoPais);
+    if (!telCheck.valido) {
+      setErrorForm(telCheck.error ?? 'Número de teléfono inválido.');
+      return;
+    }
+
     const edadStr = form.Edad.trim();
     const edadNum = Number(edadStr);
     if (edadStr !== '' && (Number.isNaN(edadNum) || edadNum < 1 || edadNum > 130)) {
@@ -213,6 +464,16 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       return;
     }
     const edadFinal = edadStr === '' ? null : Math.round(edadNum);
+    const canalOtroLimpio = form.Canal_captacion_otro.trim();
+    const canalFinal =
+      form.Canal_captacion === 'Otro'
+        ? canalOtroLimpio
+          ? `${CANAL_CAPTACION_OTRO_PREFIX}${canalOtroLimpio}`.slice(
+              0,
+              BLUEPRINT_LIMITS.cliente.Canal_captacion,
+            )
+          : 'Otro'
+        : form.Canal_captacion;
 
     setGuardando(true);
     try {
@@ -222,11 +483,11 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             ID_cliente: form.ID_cliente,
             Nombre: form.Nombre.trim(),
             Correo: correoNorm,
-            Teléfono: form.Teléfono.trim(),
+            Teléfono: telCheck.valor,
             Nro_cedula: form.Nro_cedula.trim(),
             Edad: edadFinal,
             Género: form.Género,
-            Canal_captacion: form.Canal_captacion,
+            Canal_captacion: canalFinal,
             Alergias: form.Alergias.trim(),
             Consentimiento: form.Consentimiento,
             Timestamp_consentimiento: form.Consentimiento
@@ -239,6 +500,8 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             Nivel_detalle_deseado: form.Nivel_detalle_deseado,
             Imagen_referencia_url: form.Imagen_referencia_url.trim(),
             Fecha_registro: form.Fecha_registro,
+            Veces_ritual: clientes.find((c) => c.ID_cliente === form.ID_cliente)
+              ?.Veces_ritual,
           },
           form.CorreoAnterior,
         );
@@ -249,11 +512,11 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
         const creado = await crearCliente({
           Nombre: form.Nombre.trim(),
           Correo: correoNorm,
-          Teléfono: form.Teléfono.trim(),
+          Teléfono: telCheck.valor,
           Nro_cedula: form.Nro_cedula.trim(),
           Edad: edadFinal,
           Género: form.Género,
-          Canal_captacion: form.Canal_captacion,
+          Canal_captacion: canalFinal,
           Alergias: form.Alergias.trim(),
           Consentimiento: form.Consentimiento,
           Timestamp_consentimiento: form.Consentimiento
@@ -292,21 +555,8 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       setMensajeOk(
         `Cliente ${nombreCliente} y ${res.sesionesEliminadas} sesiones eliminados.`,
       );
-    } catch (err) {
-      let msg = 'No se pudo eliminar el cliente.';
-      if (err instanceof Error) {
-        if (err.message.startsWith('{')) {
-          try {
-            const parsed = JSON.parse(err.message) as { error?: string };
-            msg = parsed.error || msg;
-          } catch {
-            msg = err.message;
-          }
-        } else {
-          msg = err.message;
-        }
-      }
-      setErrorEliminar(msg);
+    } catch {
+      setErrorEliminar('No pudimos eliminar el cliente. Intenta de nuevo.');
     } finally {
       setEliminandoCliente(false);
     }
@@ -314,48 +564,169 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Búsqueda y acciones */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search
-            className="w-4 h-4 text-[#5C5B57] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por nombre o correo..."
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-[#E5E3DD] rounded-lg text-sm text-[#141413] placeholder:text-[#8A8882] focus:outline-none focus:border-[#141413] transition-colors"
-          />
+      {/* Búsqueda y acciones sobre fondo oscuro */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
+          <div className="relative flex-1 max-w-md">
+            <Search
+              className="w-4 h-4 text-[#B8BCC2] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar por nombre o correo..."
+              className="dinky-input-dark w-full pl-10 pr-4 py-2.5 text-sm"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <label
+              htmlFor="filtro-clientes-arquetipo"
+              className="text-xs font-medium text-[#B8BCC2] whitespace-nowrap"
+            >
+              Arquetipo
+            </label>
+            <select
+              id="filtro-clientes-arquetipo"
+              value={filtroArquetipo}
+              onChange={(e) => setFiltroArquetipo(e.target.value)}
+              aria-label="Filtrar clientes por arquetipo"
+              className="dinky-input-dark px-3 py-2.5 text-sm"
+            >
+              <option value="TODOS" className="bg-[#191B1E] text-[#F5F5F3]">
+                Todos
+              </option>
+              {ARQUETIPOS_OPCIONES.map((arq) => (
+                <option
+                  key={arq}
+                  value={arq}
+                  className="bg-[#191B1E] text-[#F5F5F3]"
+                >
+                  {arq}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        <div className="flex items-center gap-6">
-          <div className="text-xs text-[#5C5B57] tabular-nums flex items-center gap-2">
-            <span>{clientes.length} clientes</span>
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          <div className="text-xs text-[#B8BCC2] tabular-nums flex items-center gap-2 mr-1">
+            <span>
+              {busqueda.trim() || filtroArquetipo !== 'TODOS' || soloRitualRecurrente
+                ? `${clientesFiltrados.length} de ${clientes.length} clientes`
+                : `${clientes.length} clientes`}
+            </span>
             <span aria-hidden="true">·</span>
             <span>{sesiones.length} sesiones</span>
           </div>
-          <button
+          <DinkyMotionButton
+            type="button"
+            disabled={cargando}
+            onClick={() => {
+              if (clientes.length === 0) {
+                setMensajeOk(null);
+                setAvisoCsv('No hay clientes para exportar.');
+                return;
+              }
+              setAvisoCsv(null);
+              const filas = [
+                COLUMNAS_CSV_CLIENTES.join(','),
+                ...clientes.map((c) =>
+                  [
+                    c.ID_cliente,
+                    c.Nombre,
+                    c.Correo,
+                    c.Teléfono,
+                    c.Edad,
+                    c.Género,
+                    c.Canal_captacion,
+                    c.Alergias,
+                    c.Tipo_cliente,
+                    c.Fecha_registro,
+                  ]
+                    .map(escaparCeldaCsv)
+                    .join(','),
+                ),
+              ];
+              const contenido = `\uFEFF${filas.join('\r\n')}`;
+              const nombreArchivo = `dinky-clientes-${fechaLocalIsoArchivo()}.csv`;
+              const blob = new Blob([contenido], {
+                type: 'text/csv;charset=utf-8;',
+              });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = nombreArchivo;
+              document.body.appendChild(link);
+              link.click();
+              link.remove();
+              window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+              setMensajeOk(
+                `Se ${clientes.length === 1 ? 'exportó 1 cliente' : `exportaron ${clientes.length} clientes`} en ${nombreArchivo}.`,
+              );
+            }}
+            className="px-3.5 py-2.5 border border-[#6E7378]/70 bg-[#232629] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:border-[#D4A373] disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+          >
+            <Download className="w-4 h-4 text-[#D4A373]" aria-hidden="true" />
+            Exportar a CSV
+          </DinkyMotionButton>
+          <DinkyMotionButton
             type="button"
             onClick={abrirNuevoCliente}
-            className="px-4 py-2.5 bg-[#141413] text-white text-sm font-medium rounded-lg hover:bg-[#2B2B29] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-4 py-2.5 bg-[#E6DEC8] text-[#181818] text-sm font-semibold rounded-[4px] hover:bg-[#F4F1EA] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             Nuevo cliente
-          </button>
+          </DinkyMotionButton>
         </div>
       </div>
 
+      {avisoCsv && (
+        <div
+          role="status"
+          className="dinky-paper-sheet px-4 py-3 text-sm text-[#181818] flex items-center justify-between gap-3"
+        >
+          <span>{avisoCsv}</span>
+          <button
+            type="button"
+            onClick={() => setAvisoCsv(null)}
+            className="text-xs text-[#55534D] hover:text-[#181818] whitespace-nowrap"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+
       {mensajeOk && (
-        <div className="px-4 py-3 bg-white border border-[#E5E3DD] rounded-lg text-sm text-[#141413] flex items-center justify-between">
+        <div className="dinky-paper-sheet px-4 py-3 text-sm text-[#181818] flex items-center justify-between">
           <span>{mensajeOk}</span>
           <button
             type="button"
             onClick={() => setMensajeOk(null)}
-            className="text-xs text-[#5C5B57] hover:text-[#141413] whitespace-nowrap"
+            className="text-xs text-[#55534D] hover:text-[#181818] whitespace-nowrap"
           >
             Cerrar
+          </button>
+        </div>
+      )}
+
+      {soloRitualRecurrente && (
+        <div
+          role="status"
+          className="dinky-paper-sheet px-4 py-3 text-xs sm:text-sm text-[#181818] flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="inline-flex items-center gap-2 font-medium">
+            <AlertTriangle className="w-4 h-4 text-[#B45309] shrink-0" aria-hidden="true" />
+            Filtro activo: clientes que han repetido el ritual más de 3 veces.
+          </span>
+          <button
+            type="button"
+            onClick={() => setSoloRitualRecurrente(false)}
+            className="text-xs font-medium text-[#9E2A2B] hover:underline whitespace-nowrap"
+          >
+            Ver todos los clientes
           </button>
         </div>
       )}
@@ -364,40 +735,57 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
         <div
           className={`${
             clienteActivo ? 'lg:col-span-7' : 'lg:col-span-12'
-          } bg-white border border-[#E5E3DD] rounded-xl overflow-hidden`}
+          } dinky-paper-sheet`}
         >
+          <BinderClip />
           {cargando ? (
             <div className="p-8 space-y-3">
-              <div className="h-5 bg-[#EFECE6] rounded w-1/3 animate-pulse" />
-              <div className="h-10 bg-[#F7F6F3] rounded animate-pulse" />
-              <div className="h-10 bg-[#F7F6F3] rounded animate-pulse" />
+              <div className="h-5 bg-[#D8CEB6] rounded w-1/3 animate-pulse" />
+              <div className="h-10 bg-[#F4F1EA] rounded animate-pulse" />
+              <div className="h-10 bg-[#F4F1EA] rounded animate-pulse" />
             </div>
           ) : clientesFiltrados.length === 0 ? (
             <div className="p-12 text-center">
-              <UserPlus className="w-8 h-8 text-[#8A8882] mx-auto mb-3" aria-hidden="true" />
-              <h2 className="text-base font-semibold text-[#141413]">
-                {busqueda ? 'Sin coincidencias' : 'Aún no hay clientes registrados'}
+              <UserPlus className="w-8 h-8 text-[#55534D] mx-auto mb-3" aria-hidden="true" />
+              <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                {filtroArquetipo !== 'TODOS'
+                  ? 'Sin coincidencias'
+                  : busqueda
+                    ? 'Sin coincidencias'
+                    : 'Aún no hay clientes registrados'}
               </h2>
-              <p className="mt-1.5 text-sm text-[#5C5B57] max-w-md mx-auto">
-                {busqueda
-                  ? 'Prueba con otro nombre o correo electrónico.'
-                  : 'Registra el primer cliente manualmente o espera solicitudes desde el formulario público.'}
+              <p className="mt-1.5 text-sm text-[#55534D] max-w-md mx-auto">
+                {filtroArquetipo !== 'TODOS'
+                  ? 'No hay clientes con ese arquetipo.'
+                  : busqueda
+                    ? 'Prueba con otro nombre o correo electrónico.'
+                    : 'Registra el primer cliente manualmente o espera solicitudes desde el formulario público.'}
               </p>
-              {!busqueda && (
-                <button
+              {filtroArquetipo !== 'TODOS' ? (
+                <DinkyMotionButton
                   type="button"
-                  onClick={abrirNuevoCliente}
-                  className="mt-5 px-4 py-2 bg-[#141413] text-white text-sm font-medium rounded-lg hover:bg-[#2B2B29] transition-colors whitespace-nowrap"
+                  onClick={() => setFiltroArquetipo('TODOS')}
+                  className="mt-5 px-4 py-2 border border-[#181818]/25 bg-[#F4F1EA] text-[#181818] text-sm font-medium rounded-[4px] hover:bg-[#E6DEC8] transition-colors whitespace-nowrap"
                 >
-                  Registrar primer cliente
-                </button>
+                  Ver todos los arquetipos
+                </DinkyMotionButton>
+              ) : (
+                !busqueda && (
+                  <DinkyMotionButton
+                    type="button"
+                    onClick={abrirNuevoCliente}
+                    className="mt-5 px-4 py-2 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] transition-colors whitespace-nowrap"
+                  >
+                    Registrar primer cliente
+                  </DinkyMotionButton>
+                )
               )}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#E5E3DD] bg-[#FAF9F6] text-xs font-medium text-[#5C5B57]">
+                  <tr className="border-b border-[#181818]/15 bg-[#F4F1EA]/70 text-xs font-medium text-[#55534D]">
                     <th className="py-3 px-4 whitespace-nowrap">Cliente</th>
                     <th className="py-3 px-4 whitespace-nowrap">Correo</th>
                     <th className="py-3 px-4 whitespace-nowrap">Teléfono</th>
@@ -405,7 +793,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     <th className="py-3 px-4 text-right whitespace-nowrap">Sesiones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E3DD] text-sm">
+                <tbody className="divide-y divide-[#181818]/12 text-sm">
                   {clientesFiltrados.map((c) => {
                     const seleccionado = c.ID_cliente === clienteActivoId;
                     const cantSesiones = sesionesPorCliente.get(c.ID_cliente)?.length ?? 0;
@@ -417,33 +805,40 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                           setImagenRefError(false);
                         }}
                         className={`cursor-pointer transition-colors ${
-                          seleccionado ? 'bg-[#F4F1EA]' : 'hover:bg-[#FAF9F6]'
+                          seleccionado ? 'bg-[#F4F1EA]' : 'hover:bg-[#F4F1EA]/60'
                         }`}
                       >
                         <td className="py-3 px-4">
-                          <div className="font-medium text-[#141413]">{c.Nombre}</div>
-                          <div className="text-xs font-mono text-[#5C5B57] tabular-nums">
-                            {c.ID_cliente} · {c.Tipo_cliente || 'Nuevo'}
+                          <div className="font-medium text-[#181818]">{c.Nombre}</div>
+                          <div className="text-xs font-mono text-[#55534D] tabular-nums flex flex-wrap items-center gap-1.5 mt-0.5">
+                            <span>
+                              {c.ID_cliente} · {c.Tipo_cliente || 'Nuevo'}
+                            </span>
+                            {(vecesRitualPorCliente.get(c.ID_cliente) ?? 0) > 3 && (
+                              <MetalBadge
+                                label={`${vecesRitualPorCliente.get(c.ID_cliente)} rituales`}
+                                tono={
+                                  (vecesRitualPorCliente.get(c.ID_cliente) ?? 0) > 5
+                                    ? 'critico'
+                                    : 'alerta'
+                                }
+                              />
+                            )}
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-[#141413] font-mono text-xs">
+                        <td className="py-3 px-4 text-[#181818] font-mono text-xs">
                           {c.Correo}
                         </td>
-                        <td className="py-3 px-4 text-[#5C5B57] font-mono text-xs tabular-nums whitespace-nowrap">
-                          {c.Teléfono || '—'}
+                        <td className="py-3 px-4 text-[#55534D] font-mono text-xs tabular-nums whitespace-nowrap">
+                          {formatearTelefono(c.Teléfono, codigoPais) || '—'}
                         </td>
                         <td className="py-3 px-4 text-xs whitespace-nowrap">
-                          <span
-                            className={
-                              c.Consentimiento
-                                ? 'text-[#166534] font-medium'
-                                : 'text-[#9E2A2B] font-medium'
-                            }
-                          >
-                            {c.Consentimiento ? 'Aceptado' : 'Pendiente'}
-                          </span>
+                          <MetalBadge
+                            label={c.Consentimiento ? 'Aceptado' : 'Pendiente'}
+                            tono={c.Consentimiento ? 'ok' : 'critico'}
+                          />
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-xs tabular-nums text-[#141413]">
+                        <td className="py-3 px-4 text-right font-mono text-xs tabular-nums text-[#181818]">
                           {cantSesiones}
                         </td>
                       </tr>
@@ -457,41 +852,45 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
 
         {/* Detalle del cliente (18 campos) e historial */}
         {clienteActivo && (
-          <div className="lg:col-span-5 bg-white border border-[#E5E3DD] rounded-xl p-6 space-y-6">
-            <div className="flex items-start justify-between gap-4 border-b border-[#E5E3DD] pb-4">
+          <div
+            ref={fichaClienteRef}
+            className="lg:col-span-5 dinky-paper-sheet p-6 space-y-6 scroll-mt-32"
+          >
+            <BinderClip />
+            <div className="flex items-start justify-between gap-4 border-b border-[#181818]/15 pb-4">
               <div>
-                <h2 className="text-lg font-semibold text-[#141413]">
+                <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
                   {clienteActivo.Nombre}
                 </h2>
-                <p className="text-xs font-mono text-[#5C5B57] mt-0.5 tabular-nums">
+                <p className="text-xs font-mono text-[#55534D] mt-0.5 tabular-nums">
                   {clienteActivo.ID_cliente} · {clienteActivo.Correo}
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
-                <button
+                <DinkyMotionButton
                   type="button"
                   onClick={() => abrirEditarCliente(clienteActivo)}
-                  className="px-3 py-1.5 text-xs font-medium border border-[#E5E3DD] text-[#141413] rounded-lg hover:bg-[#FAF9F6] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="px-3 py-1.5 text-xs font-medium border border-[#181818]/25 bg-[#F4F1EA] text-[#181818] rounded-[4px] hover:bg-[#E6DEC8] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                   Editar
-                </button>
-                <button
+                </DinkyMotionButton>
+                <DinkyMotionButton
                   type="button"
                   onClick={() => {
                     setErrorEliminar(null);
                     setModalEliminarAbierto(true);
                   }}
-                  className="px-3 py-1.5 text-xs font-semibold bg-[#991B1B] text-white rounded-lg hover:bg-[#7F1D1D] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="px-3 py-1.5 text-xs font-semibold bg-[#991B1B] text-[#F5F5F3] rounded-[4px] hover:bg-[#7F1D1D] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   Eliminar cliente
-                </button>
+                </DinkyMotionButton>
                 <button
                   type="button"
                   onClick={() => setClienteActivoId(null)}
                   aria-label="Cerrar ficha de cliente"
-                  className="p-1.5 text-[#5C5B57] hover:text-[#141413] rounded-lg hover:bg-[#FAF9F6]"
+                  className="p-1.5 text-[#55534D] hover:text-[#181818] rounded-[4px] hover:bg-[#F4F1EA]"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -499,45 +898,45 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             </div>
 
             <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-4 text-xs pb-4 border-b border-[#E5E3DD]">
+              <div className="grid grid-cols-2 gap-4 text-xs pb-4 border-b border-[#181818]/15">
                 <div>
-                  <span className="text-[#5C5B57] block">ID de cliente</span>
-                  <span className="font-mono text-[#141413] tabular-nums mt-0.5 block">
+                  <span className="text-[#55534D] block">ID de cliente</span>
+                  <span className="font-mono text-[#181818] tabular-nums mt-0.5 block">
                     {clienteActivo.ID_cliente}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#5C5B57] block">Fecha de registro</span>
-                  <span className="font-mono text-[#141413] tabular-nums mt-0.5 block">
+                  <span className="text-[#55534D] block">Fecha de registro</span>
+                  <span className="font-mono text-[#181818] tabular-nums mt-0.5 block">
                     {formatearFecha(clienteActivo.Fecha_registro)}
                   </span>
                 </div>
               </div>
 
               <section className="space-y-3">
-                <h3 className="text-xs font-semibold text-[#141413] border-b border-[#E5E3DD] pb-1.5">
+                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818] border-b border-[#181818]/15 pb-1.5">
                   Datos de contacto
                 </h3>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                   <div>
-                    <dt className="text-xs text-[#5C5B57]">Nombre</dt>
-                    <dd className="text-[#141413] mt-0.5">{clienteActivo.Nombre}</dd>
+                    <dt className="text-xs text-[#55534D]">Nombre</dt>
+                    <dd className="text-[#181818] mt-0.5">{clienteActivo.Nombre}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#5C5B57]">Correo</dt>
-                    <dd className="font-mono text-xs text-[#141413] break-all mt-0.5">
+                    <dt className="text-xs text-[#55534D]">Correo</dt>
+                    <dd className="font-mono text-xs text-[#181818] break-all mt-0.5">
                       {clienteActivo.Correo}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#5C5B57]">Teléfono</dt>
-                    <dd className="font-mono text-xs text-[#141413] tabular-nums mt-0.5">
-                      {clienteActivo.Teléfono || '—'}
+                    <dt className="text-xs text-[#55534D]">Teléfono</dt>
+                    <dd className="font-mono text-xs text-[#181818] tabular-nums mt-0.5">
+                      {formatearTelefono(clienteActivo.Teléfono, codigoPais) || '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#5C5B57]">Número de cédula</dt>
-                    <dd className="font-mono text-xs text-[#141413] tabular-nums mt-0.5">
+                    <dt className="text-xs text-[#55534D]">Número de cédula</dt>
+                    <dd className="font-mono text-xs text-[#181818] tabular-nums mt-0.5">
                       {clienteActivo.Nro_cedula || '—'}
                     </dd>
                   </div>
@@ -545,31 +944,31 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               </section>
 
               <section className="space-y-3">
-                <h3 className="text-xs font-semibold text-[#141413] border-b border-[#E5E3DD] pb-1.5">
+                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818] border-b border-[#181818]/15 pb-1.5">
                   Datos personales
                 </h3>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                   <div>
-                    <dt className="text-xs text-[#5C5B57]">Edad</dt>
-                    <dd className="font-mono text-xs text-[#141413] tabular-nums mt-0.5">
+                    <dt className="text-xs text-[#55534D]">Edad</dt>
+                    <dd className="font-mono text-xs text-[#181818] tabular-nums mt-0.5">
                       {clienteActivo.Edad !== null && clienteActivo.Edad !== undefined
                         ? clienteActivo.Edad
                         : '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#5C5B57]">Género</dt>
-                    <dd className="text-[#141413] mt-0.5">{clienteActivo.Género || '—'}</dd>
+                    <dt className="text-xs text-[#55534D]">Género</dt>
+                    <dd className="text-[#181818] mt-0.5">{clienteActivo.Género || '—'}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#5C5B57]">Canal de captación</dt>
-                    <dd className="text-[#141413] mt-0.5">
+                    <dt className="text-xs text-[#55534D]">Canal de captación</dt>
+                    <dd className="text-[#181818] mt-0.5">
                       {clienteActivo.Canal_captacion || '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#5C5B57]">Tipo de cliente</dt>
-                    <dd className="text-[#141413] mt-0.5">
+                    <dt className="text-xs text-[#55534D]">Tipo de cliente</dt>
+                    <dd className="text-[#181818] mt-0.5">
                       {clienteActivo.Tipo_cliente || '—'}
                     </dd>
                   </div>
@@ -577,20 +976,20 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               </section>
 
               <section className="space-y-3">
-                <h3 className="text-xs font-semibold text-[#141413] border-b border-[#E5E3DD] pb-1.5">
+                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818] border-b border-[#181818]/15 pb-1.5">
                   Bioseguridad
                 </h3>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                   <div
-                    className={`col-span-2 p-3 rounded-lg border ${
+                    className={`col-span-2 p-3 rounded-[4px] border ${
                       clienteActivo.Alergias
-                        ? 'bg-[#FAF9F6] border-[#E5E3DD]'
-                        : 'bg-[#FFFBEB] border-[#FDE68A]'
+                        ? 'dinky-paper-inset'
+                        : 'bg-[#FFFBEB] border-[#D97706]'
                     }`}
                   >
-                    <dt className="text-xs font-medium text-[#5C5B57]">Alergias</dt>
+                    <dt className="text-xs font-medium text-[#55534D]">Alergias</dt>
                     {clienteActivo.Alergias ? (
-                      <dd className="text-[#141413] font-medium mt-0.5">
+                      <dd className="text-[#181818] font-medium mt-0.5">
                         {clienteActivo.Alergias}
                       </dd>
                     ) : (
@@ -600,14 +999,14 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     )}
                   </div>
                   <div>
-                    <dt className="text-xs text-[#5C5B57]">Consentimiento</dt>
-                    <dd className="text-[#141413] mt-0.5">
+                    <dt className="text-xs text-[#55534D]">Consentimiento</dt>
+                    <dd className="text-[#181818] mt-0.5">
                       {clienteActivo.Consentimiento ? 'Sí (Aceptado)' : 'No'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#5C5B57]">Fecha de consentimiento</dt>
-                    <dd className="font-mono text-xs text-[#141413] tabular-nums mt-0.5">
+                    <dt className="text-xs text-[#55534D]">Fecha de consentimiento</dt>
+                    <dd className="font-mono text-xs text-[#181818] tabular-nums mt-0.5">
                       {formatearFecha(clienteActivo.Timestamp_consentimiento)}
                     </dd>
                   </div>
@@ -615,30 +1014,30 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               </section>
 
               <section className="space-y-3">
-                <h3 className="text-xs font-semibold text-[#141413] border-b border-[#E5E3DD] pb-1.5">
+                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818] border-b border-[#181818]/15 pb-1.5">
                   Preferencias
                 </h3>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                   <div>
-                    <dt className="text-xs text-[#5C5B57]">Estilo deseado</dt>
-                    <dd className="text-[#141413] mt-0.5">
+                    <dt className="text-xs text-[#55534D]">Estilo deseado</dt>
+                    <dd className="text-[#181818] mt-0.5">
                       {clienteActivo.Estilo_deseado || '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#5C5B57]">Color deseado</dt>
-                    <dd className="text-[#141413] mt-0.5">
+                    <dt className="text-xs text-[#55534D]">Color deseado</dt>
+                    <dd className="text-[#181818] mt-0.5">
                       {clienteActivo.Color_deseado || '—'}
                     </dd>
                   </div>
                   <div className="col-span-2">
-                    <dt className="text-xs text-[#5C5B57]">Nivel de detalle deseado</dt>
-                    <dd className="text-[#141413] mt-0.5">
+                    <dt className="text-xs text-[#55534D]">Nivel de detalle deseado</dt>
+                    <dd className="text-[#181818] mt-0.5">
                       {clienteActivo.Nivel_detalle_deseado || '—'}
                     </dd>
                   </div>
                   <div className="col-span-2">
-                    <dt className="text-xs text-[#5C5B57]">Imagen de referencia</dt>
+                    <dt className="text-xs text-[#55534D]">Imagen de referencia</dt>
                     <dd className="mt-1 space-y-2">
                       {clienteActivo.Imagen_referencia_url ? (
                         <>
@@ -651,7 +1050,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                             {clienteActivo.Imagen_referencia_url}
                           </a>
                           {!imagenRefError ? (
-                            <div className="border border-[#E5E3DD] rounded-lg overflow-hidden bg-[#FAF9F6] max-w-xs">
+                            <div className="border border-[#181818]/20 rounded-[4px] overflow-hidden bg-[#F4F1EA] max-w-xs">
                               <img
                                 src={clienteActivo.Imagen_referencia_url}
                                 alt={`Referencia visual de ${clienteActivo.Nombre}`}
@@ -661,19 +1060,19 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                               />
                             </div>
                           ) : (
-                            <p className="text-xs text-[#5C5B57]">
+                            <p className="text-xs text-[#55534D]">
                               Enlace adjunto (sin vista previa directa disponible).
                             </p>
                           )}
                         </>
                       ) : (
-                        <span className="text-[#141413]">—</span>
+                        <span className="text-[#181818]">—</span>
                       )}
                     </dd>
                   </div>
                   <div className="col-span-2">
-                    <dt className="text-xs text-[#5C5B57]">Notas</dt>
-                    <dd className="text-[#141413] whitespace-pre-wrap mt-0.5">
+                    <dt className="text-xs text-[#55534D]">Notas</dt>
+                    <dd className="text-[#181818] whitespace-pre-wrap mt-0.5">
                       {clienteActivo.Notas || '—'}
                     </dd>
                   </div>
@@ -681,48 +1080,238 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               </section>
             </div>
 
-            <div className="border-t border-[#E5E3DD] pt-4">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-semibold text-[#5C5B57]">
-                  Historial de sesiones ({sesionesClienteActivo.length})
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => onNuevaSesionParaCliente(clienteActivo.ID_cliente)}
-                  className="text-xs font-medium text-[#9E2A2B] hover:underline whitespace-nowrap"
-                >
-                  + Nueva sesión
-                </button>
-              </div>
-
-              {sesionesClienteActivo.length === 0 ? (
-                <p className="text-xs text-[#5C5B57]">
-                  Este cliente aún no tiene sesiones registradas.
-                </p>
-              ) : (
-                <div className="divide-y divide-[#E5E3DD] border border-[#E5E3DD] rounded-lg">
-                  {sesionesClienteActivo.map((s) => (
-                    <button
-                      key={s.ID_sesion}
-                      type="button"
-                      onClick={() => onSeleccionarSesion(s.ID_sesion)}
-                      className="w-full text-left px-3.5 py-2.5 hover:bg-[#FAF9F6] transition-colors flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-[#141413] truncate">
-                          {s.Arquetipo || 'No definido'} · {s.Zona || 'Zona sin definir'}
-                        </div>
-                        <div className="text-xs font-mono text-[#5C5B57] tabular-nums mt-0.5">
-                          {s.ID_sesion} · {s.Fecha_sesión || 'Sin fecha'} · {s.Estado}
-                        </div>
-                      </div>
-                      <span className="text-xs font-medium text-[#9E2A2B] whitespace-nowrap shrink-0">
-                        Ver detalle
-                      </span>
-                    </button>
-                  ))}
+            <div className="border-t border-[#181818]/15 pt-4 space-y-5">
+              <section className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                    Evolución de arquetipos ({sesionesConArquetipo.length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => onNuevaSesionParaCliente(clienteActivo.ID_cliente)}
+                    className="text-xs font-medium text-[#9E2A2B] hover:underline whitespace-nowrap"
+                  >
+                    + Nueva sesión
+                  </button>
                 </div>
-              )}
+
+                <div className="border border-[#181818]/20 rounded-[4px] bg-[#F4F1EA]/80 px-3.5 py-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs sm:text-sm font-medium text-[#181818]">
+                      {vecesRitualClienteActivo === 1
+                        ? 'Este cliente ha hecho el ritual 1 vez.'
+                        : `Este cliente ha hecho el ritual ${vecesRitualClienteActivo} veces.`}
+                    </p>
+                    <MetalBadge
+                      label={`${vecesRitualClienteActivo} ${
+                        vecesRitualClienteActivo === 1 ? 'vez' : 'veces'
+                      }`}
+                      tono={
+                        vecesRitualClienteActivo > 5
+                          ? 'critico'
+                          : vecesRitualClienteActivo > 3
+                            ? 'alerta'
+                            : 'neutral'
+                      }
+                    />
+                  </div>
+
+                  {vecesRitualClienteActivo > 5 ? (
+                    <div
+                      role="alert"
+                      className="p-2.5 bg-[#FEF2F2] border border-[#991B1B] rounded-[4px] text-xs text-[#7F1D1D] flex items-start gap-2 leading-relaxed"
+                    >
+                      <AlertTriangle
+                        className="w-4 h-4 text-[#991B1B] shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <span className="font-medium">
+                        Este cliente ha repetido el ritual {vecesRitualClienteActivo} veces. El resultado puede no ser fiable. Validar en consulta.
+                      </span>
+                    </div>
+                  ) : vecesRitualClienteActivo > 3 ? (
+                    <div
+                      role="status"
+                      className="p-2.5 bg-[#FFFBEB] border border-[#D97706] rounded-[4px] text-xs text-[#92400E] flex items-start gap-2 leading-relaxed"
+                    >
+                      <AlertTriangle
+                        className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <span className="font-medium">
+                        Este cliente ha repetido el ritual {vecesRitualClienteActivo} veces. El resultado puede ser inestable. Considerar sesión diagnóstica.
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+
+                {evolucionArquetiposCliente.totalDefinidos > 0 && (
+                  <div className="border border-[#181818]/20 rounded-[4px] bg-[#E6DEC8]/45 px-3.5 py-2.5 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+                      <span>Trayectoria de arquetipos</span>
+                      <span className="tabular-nums">
+                        {evolucionArquetiposCliente.distintosCount > 1
+                          ? `${evolucionArquetiposCliente.distintosCount} arquetipos distintos`
+                          : evolucionArquetiposCliente.totalDefinidos > 1
+                            ? `${evolucionArquetiposCliente.totalDefinidos} sesiones con el mismo arquetipo`
+                            : '1 sesión registrada'}
+                      </span>
+                    </div>
+                    <div className="text-sm font-semibold text-[#181818] flex flex-wrap items-center gap-1.5">
+                      {evolucionArquetiposCliente.trayectoria.map((arq, idx) => (
+                        <React.Fragment key={`${arq}-${idx}`}>
+                          {idx > 0 && (
+                            <span aria-hidden="true" className="text-[#9E2A2B]">
+                              →
+                            </span>
+                          )}
+                          <span
+                            className={
+                              idx === evolucionArquetiposCliente.trayectoria.length - 1
+                                ? 'text-[#9E2A2B]'
+                                : 'text-[#181818]'
+                            }
+                          >
+                            {arq}
+                          </span>
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {sesionesConArquetipo.length === 0 ? (
+                  <p className="text-xs text-[#55534D] border border-[#181818]/15 rounded-[4px] bg-[#F4F1EA]/55 px-3.5 py-3">
+                    Este cliente aún no tiene arquetipos calculados.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto border border-[#181818]/20 rounded-[4px] bg-[#F4F1EA]/60">
+                    <table className="w-full min-w-[540px] text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#181818]/15 bg-[#E6DEC8]/60 text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+                          <th className="py-2 px-3">Sesión</th>
+                          <th className="py-2 px-3">Fecha</th>
+                          <th className="py-2 px-3">Arquetipo</th>
+                          <th className="py-2 px-3">Bloques (I–IV)</th>
+                          <th className="py-2 px-3">Estado</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#181818]/12 text-xs">
+                        {sesionesConArquetipo.map((s, idx) => {
+                          const previo = idx > 0 ? sesionesConArquetipo[idx - 1] : null;
+                          const cambioArquetipo = Boolean(
+                            previo &&
+                              (previo.Arquetipo || '').trim() !==
+                                (s.Arquetipo || '').trim(),
+                          );
+                          const bloquesLista = [
+                            s.Bloque_I,
+                            s.Bloque_II,
+                            s.Bloque_III,
+                            s.Bloque_IV,
+                          ];
+                          const bloquesCorto = bloquesLista
+                            .map((b) => (b || '').trim().split(/\s+/)[0] || '—')
+                            .join(' · ');
+                          const bloquesDetalle = bloquesLista
+                            .map((b, bIdx) => {
+                              const rom = ['I', 'II', 'III', 'IV'][bIdx];
+                              const limpio = (b || '').trim();
+                              return limpio ? `${rom}: ${limpio}` : `${rom}: —`;
+                            })
+                            .join(' | ');
+                          return (
+                            <tr
+                              key={s.ID_sesion}
+                              className="hover:bg-[#E6DEC8]/55 transition-colors align-top"
+                            >
+                              <td className="py-2.5 px-3 whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => onSeleccionarSesion(s.ID_sesion)}
+                                  className="font-mono font-semibold text-[#9E2A2B] hover:underline tabular-nums"
+                                >
+                                  {s.ID_sesion}
+                                </button>
+                              </td>
+                              <td className="py-2.5 px-3 font-mono text-[#55534D] tabular-nums whitespace-nowrap">
+                                {s.Fecha_sesión || 'Sin fecha'}
+                              </td>
+                              <td className="py-2.5 px-3 whitespace-nowrap">
+                                <div className="font-semibold text-[#181818]">
+                                  {s.Arquetipo}
+                                </div>
+                                {cambioArquetipo && (
+                                  <div className="text-[10px] font-medium text-[#9E2A2B] mt-0.5">
+                                    Cambio desde {previo?.Arquetipo}
+                                  </div>
+                                )}
+                              </td>
+                              <td
+                                className="py-2.5 px-3 font-mono text-[11px] text-[#55534D] tabular-nums whitespace-nowrap"
+                                title={bloquesDetalle}
+                              >
+                                {bloquesCorto}
+                              </td>
+                              <td className="py-2.5 px-3 whitespace-nowrap">
+                                <EstadoMetalBadge estado={s.Estado} />
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
+              <section className="border-t border-[#181818]/12 pt-4 space-y-2.5">
+                <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                  Sesiones registradas ({sesionesClienteActivo.length})
+                </h3>
+
+                {sesionesClienteActivo.length === 0 ? (
+                  <p className="text-xs text-[#55534D]">
+                    Este cliente aún no tiene sesiones registradas.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#181818]/15 border border-[#181818]/20 rounded-[4px] bg-[#F4F1EA]/60">
+                    {sesionesClienteActivo.map((s, idx) => (
+                      <button
+                        key={s.ID_sesion}
+                        type="button"
+                        onClick={() => onSeleccionarSesion(s.ID_sesion)}
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-[#E6DEC8]/70 transition-colors flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-[#181818] truncate">
+                            <span className="font-mono text-xs text-[#55534D] mr-1.5 tabular-nums">
+                              #{idx + 1}
+                            </span>
+                            <span
+                              className={
+                                s.Arquetipo && s.Arquetipo !== 'No definido'
+                                  ? 'text-[#9E2A2B] font-semibold'
+                                  : 'text-[#55534D]'
+                              }
+                            >
+                              {s.Arquetipo || 'No definido'}
+                            </span>
+                            {' · '}
+                            {s.Zona || 'Zona sin definir'}
+                          </div>
+                          <div className="text-xs font-mono text-[#55534D] tabular-nums mt-0.5">
+                            {s.Fecha_sesión || 'Sin fecha'} · {s.Estado} · {s.ID_sesion}
+                          </div>
+                        </div>
+                        <span className="text-xs font-medium text-[#9E2A2B] whitespace-nowrap shrink-0">
+                          Ver detalle
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
             </div>
           </div>
         )}
@@ -730,14 +1319,15 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
 
       {/* Modal de creación / edición de Cliente */}
       {modalAbierto && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white border border-[#E5E3DD] rounded-xl max-w-2xl w-full p-6 my-8 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-[#E5E3DD] pb-4 mb-5">
+        <div className="fixed inset-0 z-50 bg-[#141517]/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="dinky-paper-sheet max-w-2xl w-full p-6 my-8 max-h-[90vh] overflow-y-auto">
+            <BinderClip />
+            <div className="flex items-center justify-between border-b border-[#181818]/15 pb-4 mb-5">
               <div>
-                <h2 className="text-lg font-semibold text-[#141413]">
+                <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
                   {modoEdicion ? 'Editar cliente' : 'Crear cliente manualmente'}
                 </h2>
-                <p className="text-xs text-[#5C5B57] mt-0.5">
+                <p className="text-xs text-[#55534D] mt-0.5">
                   Registro completo de la ficha del cliente.
                 </p>
               </div>
@@ -745,7 +1335,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 type="button"
                 onClick={() => setModalAbierto(false)}
                 aria-label="Cerrar modal"
-                className="p-1.5 text-[#5C5B57] hover:text-[#141413] rounded-lg"
+                className="p-1.5 text-[#55534D] hover:text-[#181818] rounded-[4px]"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -754,36 +1344,36 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             <form onSubmit={handleGuardar} className="space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#5C5B57] mb-1">
+                  <label className="block text-xs font-medium text-[#55534D] mb-1">
                     ID de cliente
                   </label>
                   <input
                     type="text"
                     value={form.ID_cliente || 'Autogenerado al guardar (CLI-XXXX)'}
                     readOnly
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#E5E3DD] rounded-lg text-xs font-mono text-[#5C5B57] tabular-nums"
+                    className="w-full px-3 py-2 bg-[#E6DEC8]/60 border border-[#181818]/20 rounded-[4px] text-xs font-mono text-[#55534D] tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#5C5B57] mb-1">
+                  <label className="block text-xs font-medium text-[#55534D] mb-1">
                     Fecha de registro
                   </label>
                   <input
                     type="text"
                     value={formatearFecha(form.Fecha_registro)}
                     readOnly
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#E5E3DD] rounded-lg text-xs font-mono text-[#5C5B57] tabular-nums"
+                    className="w-full px-3 py-2 bg-[#E6DEC8]/60 border border-[#181818]/20 rounded-[4px] text-xs font-mono text-[#55534D] tabular-nums"
                   />
                 </div>
               </div>
 
-              <section className="space-y-3 border-t border-[#E5E3DD] pt-4">
-                <h3 className="text-sm font-semibold text-[#141413]">
+              <section className="space-y-3 border-t border-[#181818]/15 pt-4">
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[#181818]">
                   Datos de contacto
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Nombre *
                     </label>
                     <input
@@ -791,11 +1381,11 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       required
                       value={form.Nombre}
                       onChange={(e) => setForm({ ...form, Nombre: e.target.value })}
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                      className="dinky-input-paper w-full px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Correo (único) *
                     </label>
                     <input
@@ -803,41 +1393,41 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       required
                       value={form.Correo}
                       onChange={(e) => setForm({ ...form, Correo: e.target.value })}
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                      className="dinky-input-paper w-full px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Teléfono
                     </label>
-                    <input
-                      type="text"
+                    <TelefonoInput
                       value={form.Teléfono}
-                      onChange={(e) => setForm({ ...form, Teléfono: e.target.value })}
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm font-mono tabular-nums focus:outline-none focus:border-[#141413]"
+                      codigoPais={codigoPais}
+                      onChange={(val) => setForm({ ...form, Teléfono: val })}
+                      inputClassName="px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Número de cédula
                     </label>
                     <input
                       type="text"
                       value={form.Nro_cedula}
                       onChange={(e) => setForm({ ...form, Nro_cedula: e.target.value })}
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm font-mono tabular-nums focus:outline-none focus:border-[#141413]"
+                      className="dinky-input-paper w-full px-3 py-2 text-sm font-mono tabular-nums"
                     />
                   </div>
                 </div>
               </section>
 
-              <section className="space-y-3 border-t border-[#E5E3DD] pt-4">
-                <h3 className="text-sm font-semibold text-[#141413]">
+              <section className="space-y-3 border-t border-[#181818]/15 pt-4">
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[#181818]">
                   Datos personales
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Edad
                     </label>
                     <input
@@ -847,17 +1437,17 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       value={form.Edad}
                       placeholder="Opcional"
                       onChange={(e) => setForm({ ...form, Edad: e.target.value })}
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm font-mono tabular-nums focus:outline-none focus:border-[#141413]"
+                      className="dinky-input-paper w-full px-3 py-2 text-sm font-mono tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Género
                     </label>
                     <select
                       value={form.Género}
                       onChange={(e) => setForm({ ...form, Género: e.target.value })}
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                      className="dinky-input-paper w-full px-3 py-2 text-sm"
                     >
                       <option value="">Seleccionar...</option>
                       {GENERO_OPCIONES.map((op) => (
@@ -868,15 +1458,21 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Canal de captación
                     </label>
                     <select
                       value={form.Canal_captacion}
-                      onChange={(e) =>
-                        setForm({ ...form, Canal_captacion: e.target.value })
-                      }
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setForm({
+                          ...form,
+                          Canal_captacion: val,
+                          Canal_captacion_otro:
+                            val === 'Otro' ? form.Canal_captacion_otro : '',
+                        });
+                      }}
+                      className="dinky-input-paper w-full px-3 py-2 text-sm"
                     >
                       <option value="">Seleccionar...</option>
                       {CANAL_CAPTACION_OPCIONES.map((op) => (
@@ -885,9 +1481,36 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                         </option>
                       ))}
                     </select>
+                    {form.Canal_captacion === 'Otro' && (
+                      <div className="mt-2">
+                        <label
+                          htmlFor="cliente-canal-otro"
+                          className="block text-[11px] font-medium text-[#55534D] mb-1"
+                        >
+                          ¿Cuál?
+                        </label>
+                        <input
+                          id="cliente-canal-otro"
+                          type="text"
+                          maxLength={
+                            BLUEPRINT_LIMITS.cliente.Canal_captacion -
+                            CANAL_CAPTACION_OTRO_PREFIX.length
+                          }
+                          value={form.Canal_captacion_otro}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              Canal_captacion_otro: e.target.value,
+                            })
+                          }
+                          placeholder="Especifica el canal..."
+                          className="dinky-input-paper w-full px-3 py-2 text-sm"
+                        />
+                      </div>
+                    )}
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Tipo de cliente
                     </label>
                     <select
@@ -895,7 +1518,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       onChange={(e) =>
                         setForm({ ...form, Tipo_cliente: e.target.value })
                       }
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                      className="dinky-input-paper w-full px-3 py-2 text-sm"
                     >
                       {TIPO_CLIENTE_OPCIONES.map((op) => (
                         <option key={op} value={op}>
@@ -907,18 +1530,18 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 </div>
               </section>
 
-              <section className="space-y-3 border-t border-[#E5E3DD] pt-4">
-                <h3 className="text-sm font-semibold text-[#141413]">
+              <section className="space-y-3 border-t border-[#181818]/15 pt-4">
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[#181818]">
                   Bioseguridad
                 </h3>
                 <div
-                  className={`p-3.5 rounded-lg border ${
+                  className={`p-3.5 rounded-[4px] border ${
                     form.Alergias.trim()
-                      ? 'bg-[#FAF9F6] border-[#E5E3DD]'
-                      : 'bg-[#FFFBEB] border-[#FDE68A]'
+                      ? 'dinky-paper-inset'
+                      : 'bg-[#FFFBEB] border-[#D97706]'
                   }`}
                 >
-                  <label className="block text-xs font-medium text-[#141413] mb-1">
+                  <label className="block text-xs font-medium text-[#181818] mb-1">
                     Alergias
                   </label>
                   <input
@@ -926,7 +1549,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     value={form.Alergias}
                     placeholder='Ej. Látex, penicilina o escribe "Ninguna" si lo confirma'
                     onChange={(e) => setForm({ ...form, Alergias: e.target.value })}
-                    className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                    className="dinky-input-paper w-full px-3 py-2 text-sm"
                   />
                   {!form.Alergias.trim() && (
                     <p className="mt-1.5 text-xs text-[#B45309] font-medium">
@@ -935,12 +1558,12 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   )}
                 </div>
 
-                <div className="p-4 bg-[#FAF9F6] border border-[#E5E3DD] rounded-lg space-y-2">
-                  <p className="text-xs text-[#5C5B57] leading-relaxed">
+                <div className="p-4 dinky-paper-inset rounded-[4px] space-y-2">
+                  <p className="text-xs text-[#55534D] leading-relaxed">
                     {CONSENTIMIENTO_TEXTO}
                   </p>
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2">
-                    <label className="inline-flex items-center gap-2.5 cursor-pointer text-sm font-medium text-[#141413]">
+                    <label className="inline-flex items-center gap-2.5 cursor-pointer text-sm font-medium text-[#181818]">
                       <input
                         type="checkbox"
                         checked={form.Consentimiento}
@@ -949,20 +1572,20 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       />
                       Consentimiento aceptado
                     </label>
-                    <span className="text-xs font-mono text-[#5C5B57] tabular-nums">
+                    <span className="text-xs font-mono text-[#55534D] tabular-nums">
                       Fecha de aceptación: {formatearFecha(form.Timestamp_consentimiento)}
                     </span>
                   </div>
                 </div>
               </section>
 
-              <section className="space-y-3 border-t border-[#E5E3DD] pt-4">
-                <h3 className="text-sm font-semibold text-[#141413]">
+              <section className="space-y-3 border-t border-[#181818]/15 pt-4">
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[#181818]">
                   Preferencias
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Estilo deseado
                     </label>
                     <select
@@ -970,7 +1593,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       onChange={(e) =>
                         setForm({ ...form, Estilo_deseado: e.target.value })
                       }
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                      className="dinky-input-paper w-full px-3 py-2 text-sm"
                     >
                       <option value="">Seleccionar...</option>
                       {ESTILO_DESEADO_OPCIONES.map((op) => (
@@ -982,7 +1605,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Color deseado
                     </label>
                     <select
@@ -990,7 +1613,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       onChange={(e) =>
                         setForm({ ...form, Color_deseado: e.target.value })
                       }
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                      className="dinky-input-paper w-full px-3 py-2 text-sm"
                     >
                       <option value="">Seleccionar...</option>
                       {COLOR_DESEADO_OPCIONES.map((op) => (
@@ -1002,7 +1625,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Nivel de detalle deseado
                     </label>
                     <select
@@ -1010,7 +1633,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       onChange={(e) =>
                         setForm({ ...form, Nivel_detalle_deseado: e.target.value })
                       }
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                      className="dinky-input-paper w-full px-3 py-2 text-sm"
                     >
                       <option value="">Seleccionar...</option>
                       {NIVEL_DETALLE_DESEADO_OPCIONES.map((op) => (
@@ -1022,7 +1645,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Imagen de referencia (URL)
                     </label>
                     <input
@@ -1032,49 +1655,49 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                         setForm({ ...form, Imagen_referencia_url: e.target.value })
                       }
                       placeholder="https://..."
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm font-mono focus:outline-none focus:border-[#141413]"
+                      className="dinky-input-paper w-full px-3 py-2 text-sm font-mono"
                     />
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-[#141413] mb-1">
+                    <label className="block text-xs font-medium text-[#181818] mb-1">
                       Notas
                     </label>
                     <textarea
                       rows={3}
                       value={form.Notas}
                       onChange={(e) => setForm({ ...form, Notas: e.target.value })}
-                      className="w-full px-3 py-2 bg-white border border-[#E5E3DD] rounded-lg text-sm focus:outline-none focus:border-[#141413]"
+                      className="dinky-input-paper w-full px-3 py-2 text-sm"
                     />
                   </div>
                 </div>
               </section>
 
               {errorForm && (
-                <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-lg text-xs text-[#991B1B]">
+                <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
                   {errorForm}
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#E5E3DD]">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#181818]/15">
                 <button
                   type="button"
                   onClick={() => setModalAbierto(false)}
-                  className="px-4 py-2 text-sm font-medium text-[#5C5B57] hover:text-[#141413] whitespace-nowrap"
+                  className="px-4 py-2 text-sm font-medium text-[#55534D] hover:text-[#181818] whitespace-nowrap"
                 >
                   Cancelar
                 </button>
-                <button
+                <DinkyMotionButton
                   type="submit"
                   disabled={guardando}
-                  className="px-5 py-2 bg-[#141413] text-white text-sm font-medium rounded-lg hover:bg-[#2B2B29] disabled:opacity-60 transition-colors whitespace-nowrap"
+                  className="px-5 py-2 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] disabled:opacity-60 transition-colors whitespace-nowrap"
                 >
                   {guardando
                     ? 'Guardando...'
                     : modoEdicion
                       ? 'Guardar cambios'
                       : 'Guardar cliente'}
-                </button>
+                </DinkyMotionButton>
               </div>
             </form>
           </div>
@@ -1082,27 +1705,28 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       )}
       {/* Modal de confirmación para eliminar cliente */}
       {modalEliminarAbierto && clienteActivo && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#141517]/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-eliminar-cliente-titulo"
-            className="bg-white border border-[#E5E3DD] rounded-xl max-w-md w-full p-6 space-y-5"
+            className="dinky-paper-sheet max-w-md w-full p-6 space-y-5"
           >
+            <BinderClip />
             <div className="flex items-start gap-3">
-              <div className="p-2 bg-[#FEF2F2] border border-[#FECACA] rounded-lg text-[#991B1B] shrink-0">
+              <div className="p-2 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-[#991B1B] shrink-0">
                 <Trash2 className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="space-y-1">
                 <h2
                   id="modal-eliminar-cliente-titulo"
-                  className="text-base font-semibold text-[#141413]"
+                  className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]"
                 >
                   Eliminar cliente
                 </h2>
-                <p className="text-sm text-[#5C5B57] leading-relaxed">
-                  ¿Eliminar a <strong className="text-[#141413]">{clienteActivo.Nombre}</strong>? Se borrarán también sus{' '}
-                  <strong className="font-mono tabular-nums text-[#141413]">
+                <p className="text-sm text-[#55534D] leading-relaxed">
+                  ¿Eliminar a <strong className="text-[#181818]">{clienteActivo.Nombre}</strong>? Se borrarán también sus{' '}
+                  <strong className="font-mono tabular-nums text-[#181818]">
                     {sesionesClienteActivo.length}
                   </strong>{' '}
                   sesiones. No se puede deshacer.
@@ -1111,28 +1735,28 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             </div>
 
             {errorEliminar && (
-              <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-lg text-xs text-[#991B1B]">
+              <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
                 {errorEliminar}
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E5E3DD]">
-              <button
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#181818]/15">
+              <DinkyMotionButton
                 type="button"
                 disabled={eliminandoCliente}
                 onClick={() => setModalEliminarAbierto(false)}
-                className="px-4 py-2 border border-[#E5E3DD] bg-white text-xs sm:text-sm font-medium text-[#141413] hover:bg-[#FAF9F6] rounded-lg disabled:opacity-60 transition-colors whitespace-nowrap"
+                className="px-4 py-2 border border-[#181818]/20 bg-[#F4F1EA] text-xs sm:text-sm font-medium text-[#181818] hover:bg-[#E6DEC8] rounded-[4px] disabled:opacity-60 transition-colors whitespace-nowrap"
               >
                 Cancelar
-              </button>
-              <button
+              </DinkyMotionButton>
+              <DinkyMotionButton
                 type="button"
                 disabled={eliminandoCliente}
                 onClick={() => void handleConfirmarEliminarCliente()}
-                className="px-4 py-2 bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-xs sm:text-sm font-semibold rounded-lg disabled:opacity-60 transition-colors whitespace-nowrap"
+                className="px-4 py-2 bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F5F5F3] text-xs sm:text-sm font-semibold rounded-[4px] disabled:opacity-60 transition-colors whitespace-nowrap"
               >
                 {eliminandoCliente ? 'Eliminando...' : 'Eliminar definitivamente'}
-              </button>
+              </DinkyMotionButton>
             </div>
           </div>
         </div>

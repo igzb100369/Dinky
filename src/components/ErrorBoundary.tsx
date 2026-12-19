@@ -1,4 +1,6 @@
 import React from 'react';
+import { registrarErrorSilencioso } from '../firebase';
+import { BinderClip } from './DinkyMotifs';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -21,6 +23,16 @@ export class ErrorBoundary extends React.Component<
     };
   }
 
+  override componentDidCatch(error: Error, errorInfo: React.ErrorInfo): void {
+    void registrarErrorSilencioso({
+      error,
+      contexto: 'ErrorBoundary (renderizado de interfaz)',
+      stackExtra: [error?.stack ?? '', errorInfo?.componentStack ?? '']
+        .filter(Boolean)
+        .join('\n'),
+    });
+  }
+
   override render() {
     if (this.state.hasError) {
       let readableMessage = this.state.message;
@@ -34,18 +46,19 @@ export class ErrorBoundary extends React.Component<
       }
 
       return (
-        <div className="min-h-screen bg-[#F7F6F3] flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-white border border-[#E5E3DD] rounded-xl p-8">
-            <h1 className="text-xl font-semibold text-[#141413]">
+        <div className="min-h-screen dinky-bg-slate flex items-center justify-center p-6">
+          <div className="max-w-lg w-full dinky-paper-sheet p-8">
+            <BinderClip />
+            <h1 className="font-heading text-xl font-semibold uppercase tracking-wide text-[#181818]">
               Ocurrió un error en la aplicación
             </h1>
-            <p className="mt-3 text-sm text-[#5C5B57] leading-relaxed">
+            <p className="mt-3 text-sm text-[#55534D] leading-relaxed">
               {readableMessage}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-6 px-4 py-2 text-sm font-medium bg-[#141413] text-white rounded-lg hover:bg-[#2B2B29] transition-colors whitespace-nowrap"
+              className="mt-6 px-4 py-2 text-sm font-medium bg-[#181818] text-[#F5F5F3] rounded-[4px] hover:bg-[#232629] transition-colors whitespace-nowrap"
             >
               Recargar aplicación
             </button>

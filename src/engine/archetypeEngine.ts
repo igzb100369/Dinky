@@ -401,6 +401,111 @@ export function calcularDiagnosticoSesion(input: {
   };
 }
 
+export function extraerCmMaxDeTamano(
+  tamano: string,
+  bloqueIII?: string,
+): number {
+  const texto = (tamano ?? '').trim();
+  if (texto) {
+    const matches = texto.match(/\d+(?:[.,]\d+)?/g);
+    if (matches && matches.length > 0) {
+      const nums = matches
+        .map((n) => Number.parseFloat(n.replace(',', '.')))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      if (nums.length > 0) {
+        return Math.max(...nums);
+      }
+    }
+  }
+  const letraIII = extraerLetra(bloqueIII ?? '');
+  if (letraIII === 'A') return 20;
+  if (letraIII === 'B') return 10;
+  if (letraIII === 'C') return 15;
+  return 0;
+}
+
+export function calcularSesionesRecomendadasPorCmTotales(
+  totalCm: number,
+): string {
+  if (!Number.isFinite(totalCm) || totalCm <= 0) return '';
+  if (totalCm <= 20) return '1';
+  if (totalCm <= 35) return '2';
+  return '3+';
+}
+
+export interface PiezaCalculoInput {
+  Bloque_I: string;
+  Bloque_II: string;
+  Bloque_III: string;
+  Bloque_IV: string;
+  Zona: string;
+  Tamaño: string;
+}
+
+export interface PiezaCalculada extends PiezaCalculoInput {
+  Arquetipo: string;
+  Presupuesto_estimado: string;
+  Sesiones_recomendadas: string;
+}
+
+export function calcularDiagnosticoPiezas(
+  piezas: PiezaCalculoInput[],
+  opts?: {
+    Nombre_V?: string;
+    Consistencia_peso?: string;
+    Consistencia_ritmo?: string;
+    Consistencia_vacio?: string;
+    Consistencia_puntaje?: number | null;
+  },
+): {
+  piezas: PiezaCalculada[];
+  totalCm: number;
+  sesionesRecomendadasTotales: string;
+} {
+  let totalCm = 0;
+  const calculadas: PiezaCalculada[] = piezas.map((pieza) => {
+    const diag = calcularDiagnosticoSesion({
+      Bloque_I: pieza.Bloque_I,
+      Bloque_II: pieza.Bloque_II,
+      Bloque_III: pieza.Bloque_III,
+      Bloque_IV: pieza.Bloque_IV,
+      Nombre_V: opts?.Nombre_V,
+      Consistencia_peso: opts?.Consistencia_peso,
+      Consistencia_ritmo: opts?.Consistencia_ritmo,
+      Consistencia_vacio: opts?.Consistencia_vacio,
+      Consistencia_puntaje: opts?.Consistencia_puntaje,
+    });
+    const cmPieza = extraerCmMaxDeTamano(
+      pieza.Tamaño || diag.Tamaño_recomendado,
+      pieza.Bloque_III,
+    );
+    totalCm += cmPieza;
+    const sesionesPieza =
+      cmPieza > 0
+        ? calcularSesionesRecomendadasPorCmTotales(cmPieza)
+        : diag.Sesiones_recomendadas;
+
+    return {
+      Bloque_I: pieza.Bloque_I,
+      Bloque_II: pieza.Bloque_II,
+      Bloque_III: pieza.Bloque_III,
+      Bloque_IV: pieza.Bloque_IV,
+      Zona: pieza.Zona,
+      Tamaño: pieza.Tamaño,
+      Arquetipo: diag.Arquetipo,
+      Presupuesto_estimado: diag.Presupuesto_estimado,
+      Sesiones_recomendadas: sesionesPieza,
+    };
+  });
+
+  return {
+    piezas: calculadas,
+    totalCm: Math.round(totalCm * 10) / 10,
+    sesionesRecomendadasTotales:
+      calcularSesionesRecomendadasPorCmTotales(totalCm),
+  };
+}
+
 export function normalizarCorreo(correo: string): string {
   return correo.trim().toLowerCase();
 }
