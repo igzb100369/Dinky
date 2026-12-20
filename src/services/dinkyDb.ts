@@ -566,6 +566,44 @@ async function reservarSecuencia(opts: {
   }
 }
 
+async function resolverIdSecuenciaLibre(
+  coleccion: typeof CLIENTES_COL | typeof SESIONES_COL,
+  tipo: 'cliente' | 'sesion',
+  idInicial: string,
+  maxIntentos = 20,
+): Promise<string> {
+  if (!auth.currentUser) return idInicial;
+  let candidato = idInicial;
+  for (let i = 0; i < maxIntentos; i += 1) {
+    try {
+      const snap = await getDoc(doc(db, coleccion, candidato));
+      if (!snap.exists()) {
+        return candidato;
+      }
+      const res = await reservarSecuencia({
+        cliente: tipo === 'cliente',
+        sesion: tipo === 'sesion',
+      });
+      candidato = (tipo === 'cliente' ? res.clienteId : res.sesionId)!;
+    } catch {
+      return `${candidato}-${generarCodigoCita()}`;
+    }
+  }
+  return `${candidato}-${generarCodigoCita()}`;
+}
+
+async function detectarColisionDocExistente(
+  coleccion: string,
+  docId: string,
+): Promise<boolean> {
+  try {
+    const snap = await getDoc(doc(db, coleccion, docId));
+    return snap.exists();
+  } catch {
+    return false;
+  }
+}
+
 async function calcularEnBackend(input: {
   Bloque_I: string;
   Bloque_II: string;
@@ -685,6 +723,33 @@ function sanitizarCliente(c: Cliente): Cliente {
             c.Foto_cedula_trasera.length <= BLUEPRINT_LIMITS.cliente.Foto_cedula_trasera
               ? c.Foto_cedula_trasera
               : '',
+        }
+      : {}),
+    ...(typeof c.Ya_tatuado === 'string'
+      ? { Ya_tatuado: recortar(c.Ya_tatuado, BLUEPRINT_LIMITS.cliente.Ya_tatuado) }
+      : {}),
+    ...(typeof c.Cantidad_tatuajes === 'string'
+      ? {
+          Cantidad_tatuajes: recortar(
+            c.Cantidad_tatuajes,
+            BLUEPRINT_LIMITS.cliente.Cantidad_tatuajes,
+          ),
+        }
+      : {}),
+    ...(typeof c.Modificaciones === 'string'
+      ? {
+          Modificaciones: recortar(
+            c.Modificaciones,
+            BLUEPRINT_LIMITS.cliente.Modificaciones,
+          ),
+        }
+      : {}),
+    ...(typeof c.Estilo_interes === 'string'
+      ? {
+          Estilo_interes: recortar(
+            c.Estilo_interes,
+            BLUEPRINT_LIMITS.cliente.Estilo_interes,
+          ),
         }
       : {}),
     ...(Array.isArray(c.Artistas_autorizados)
@@ -1980,11 +2045,7 @@ export async function crearCliente(
       : (await reservarSecuencia({ cliente: true })).clienteId!;
 
   if (!datos.ID_cliente) {
-    for (let i = 0; i < 5; i += 1) {
-      const existingSnap = await getDoc(doc(db, CLIENTES_COL, id)).catch(() => null);
-      if (!existingSnap || !existingSnap.exists()) break;
-      id = (await reservarSecuencia({ cliente: true })).clienteId!;
-    }
+    id = await resolverIdSecuenciaLibre(CLIENTES_COL, 'cliente', id);
   }
 
   const artistaCreadorUid =
@@ -2075,6 +2136,18 @@ export async function actualizarCliente(
         : {}),
       ...(limpio.Foto_cedula_trasera !== undefined
         ? { Foto_cedula_trasera: limpio.Foto_cedula_trasera }
+        : {}),
+      ...(limpio.Ya_tatuado !== undefined
+        ? { Ya_tatuado: limpio.Ya_tatuado }
+        : {}),
+      ...(limpio.Cantidad_tatuajes !== undefined
+        ? { Cantidad_tatuajes: limpio.Cantidad_tatuajes }
+        : {}),
+      ...(limpio.Modificaciones !== undefined
+        ? { Modificaciones: limpio.Modificaciones }
+        : {}),
+      ...(limpio.Estilo_interes !== undefined
+        ? { Estilo_interes: limpio.Estilo_interes }
         : {}),
     });
 
@@ -2377,11 +2450,7 @@ export async function crearSesion(
       : (await reservarSecuencia({ sesion: true })).sesionId!;
 
   if (!datos.ID_sesion) {
-    for (let i = 0; i < 5; i += 1) {
-      const existingSnap = await getDoc(doc(db, SESIONES_COL, id)).catch(() => null);
-      if (!existingSnap || !existingSnap.exists()) break;
-      id = (await reservarSecuencia({ sesion: true })).sesionId!;
-    }
+    id = await resolverIdSecuenciaLibre(SESIONES_COL, 'sesion', id);
   }
 
   const codigoCita =
@@ -3276,8 +3345,16 @@ export async function enviarFormularioPublico(
       try {
         resultado = await ejecutarBatchRecurrente(sesionId!);
       } catch (firstErr) {
-        if (!auth.currentUser && esErrorPermisosFirestore(firstErr)) {
-          resultado = await ejecutarBatchRecurrente(`${sesionId!}-${generarCodigoCita()}`);
+        if (esErrorPermisosFirestore(firstErr)) {
+          const sesionColision = auth.currentUser
+            ? (await detectarColisionDocExistente(SESIONES_COL, sesionId!)) ||
+              (await detectarColisionDocExistente(SESION_CODIGOS_COL, sesionId!))
+            : true;
+          if (sesionColision) {
+            resultado = await ejecutarBatchRecurrente(`${sesionId!}-${generarCodigoCita()}`);
+          } else {
+            throw firstErr;
+          }
         } else {
           throw firstErr;
         }
@@ -3302,16 +3379,8 @@ export async function enviarFormularioPublico(
     sesion: true,
   });
   if (auth.currentUser) {
-    for (let i = 0; i < 5; i += 1) {
-      const existingCli = await getDoc(doc(db, CLIENTES_COL, clienteId!)).catch(() => null);
-      if (!existingCli || !existingCli.exists()) break;
-      clienteId = (await reservarSecuencia({ cliente: true, sesion: false })).clienteId!;
-    }
-    for (let i = 0; i < 5; i += 1) {
-      const existingSes = await getDoc(doc(db, SESIONES_COL, sesionId!)).catch(() => null);
-      if (!existingSes || !existingSes.exists()) break;
-      sesionId = (await reservarSecuencia({ cliente: false, sesion: true })).sesionId!;
-    }
+    clienteId = await resolverIdSecuenciaLibre(CLIENTES_COL, 'cliente', clienteId!);
+    sesionId = await resolverIdSecuenciaLibre(SESIONES_COL, 'sesion', sesionId!);
   }
 
   const ejecutarBatchNuevo = async (idClienteFinal: string, idSesionFinal: string) => {
@@ -3426,15 +3495,24 @@ export async function enviarFormularioPublico(
     try {
       resultado = await ejecutarBatchNuevo(clienteId!, sesionId!);
     } catch (firstErr) {
-      if (!auth.currentUser && esErrorPermisosFirestore(firstErr)) {
+      if (esErrorPermisosFirestore(firstErr)) {
         const idxConcurrente = await getDoc(doc(db, CORREOS_COL, correoNormalizado)).catch(() => null);
         if (idxConcurrente?.exists()) {
           throw new Error(
             'Ya existe un registro con este correo. Intenta enviar nuevamente para asociar tu nueva sesión.',
           );
         }
-        const sufijo = generarCodigoCita();
-        resultado = await ejecutarBatchNuevo(`${clienteId!}-${sufijo}`, `${sesionId!}-${sufijo}`);
+        const hayColisionId = auth.currentUser
+          ? (await detectarColisionDocExistente(CLIENTES_COL, clienteId!)) ||
+            (await detectarColisionDocExistente(SESIONES_COL, sesionId!)) ||
+            (await detectarColisionDocExistente(SESION_CODIGOS_COL, sesionId!))
+          : true;
+        if (hayColisionId) {
+          const sufijo = generarCodigoCita();
+          resultado = await ejecutarBatchNuevo(`${clienteId!}-${sufijo}`, `${sesionId!}-${sufijo}`);
+        } else {
+          throw firstErr;
+        }
       } else {
         throw firstErr;
       }
@@ -3943,6 +4021,221 @@ export async function actualizarDatosClienteRecurrentePublico(input: {
   }
 }
 
+async function obtenerEstadoDocDiagnostico(
+  coleccion: string,
+  docId: string,
+): Promise<'exists' | 'missing' | 'denied' | 'error'> {
+  try {
+    const snap = await getDoc(doc(db, coleccion, docId));
+    return snap.exists() ? 'exists' : 'missing';
+  } catch (err) {
+    return esErrorPermisosFirestore(err) ? 'denied' : 'error';
+  }
+}
+
+async function diagnosticarFalloBatchRitual(params: {
+  correoNormalizado: string;
+  clienteId: string;
+  sesionId: string;
+  codigoCita: string;
+  cliente?: Cliente;
+  sesion: Sesion;
+}): Promise<string> {
+  const hallazgos: string[] = [];
+  const { correoNormalizado, clienteId, sesionId, codigoCita, cliente, sesion } =
+    params;
+  const lookupKey = construirCitaLookupKey(sesionId, codigoCita);
+
+  const correoValido =
+    correoNormalizado.length >= 3 &&
+    correoNormalizado.length <= 180 &&
+    correoNormalizado === correoNormalizado.toLowerCase() &&
+    !correoNormalizado.includes('/') &&
+    correoNormalizado !== '.' &&
+    correoNormalizado !== '..';
+  if (!correoValido) hallazgos.push('correo.formato');
+  if (!BLUEPRINT_LIMITS.ID_PATTERN.test(clienteId)) hallazgos.push('clienteId.regex');
+  if (!BLUEPRINT_LIMITS.ID_PATTERN.test(sesionId)) hallazgos.push('sesionId.regex');
+  if (!esCodigoCitaValido(codigoCita)) hallazgos.push('codigoCita.regex');
+  if (lookupKey.length < 8 || lookupKey.length > 135) hallazgos.push('lookupKey.len');
+
+  const requeridosCliente = [
+    'ID_cliente',
+    'Nombre',
+    'Correo',
+    'Teléfono',
+    'Nro_cedula',
+    'Edad',
+    'Género',
+    'Canal_captacion',
+    'Alergias',
+    'Consentimiento',
+    'Timestamp_consentimiento',
+    'Tipo_cliente',
+    'Notas',
+    'Estilo_deseado',
+    'Color_deseado',
+    'Nivel_detalle_deseado',
+    'Imagen_referencia_url',
+    'Fecha_registro',
+  ];
+  const permitidosCliente = new Set([
+    ...requeridosCliente,
+    'Veces_ritual',
+    'Artistas_autorizados',
+    'Foto_cedula_frontal',
+    'Foto_cedula_trasera',
+    'Ya_tatuado',
+    'Cantidad_tatuajes',
+    'Modificaciones',
+    'Estilo_interes',
+  ]);
+  if (cliente) {
+    const cKeys = Object.keys(cliente);
+    const cObj = cliente as unknown as Record<string, unknown>;
+    const missC = requeridosCliente.filter((k) => !(k in cObj));
+    const extraC = cKeys.filter((k) => !permitidosCliente.has(k));
+    if (missC.length) hallazgos.push(`cli.miss:${missC.join(',')}`);
+    if (extraC.length) hallazgos.push(`cli.extra:${extraC.join(',')}`);
+    if (!cliente.Nombre || cliente.Nombre.length > 160) hallazgos.push('cli.Nombre');
+    if (cliente.ID_cliente !== clienteId) hallazgos.push('cli.ID_mismatch');
+    if (cliente.Edad !== null && (typeof cliente.Edad !== 'number' || !Number.isFinite(cliente.Edad))) {
+      hallazgos.push('cli.Edad');
+    }
+    if (cliente.Veces_ritual !== undefined && (!Number.isInteger(cliente.Veces_ritual) || cliente.Veces_ritual < 0 || cliente.Veces_ritual > 10000)) {
+      hallazgos.push('cli.Veces_ritual');
+    }
+    if (cliente['Teléfono'].length > 40) hallazgos.push('cli.Tel.len');
+    if (cliente.Notas.length > 2000) hallazgos.push('cli.Notas.len');
+  }
+
+  const requeridosSesion = [
+    'ID_sesion',
+    'Cliente_ID',
+    'Correo_cliente',
+    'Fecha_sesión',
+    'Bloque_I',
+    'Bloque_II',
+    'Bloque_III',
+    'Bloque_IV',
+    'Detalle_V',
+    'Origen_V',
+    'Transformación_V',
+    'Nombre_V',
+    'Notas_sesión',
+    'Estilo',
+    'Tamaño',
+    'Zona',
+    'Sesiones_estimadas',
+    'Nivel_detalle',
+    'Cover_up',
+    'Monto_acordado',
+    'Tipo_monto',
+    'Notas_pago',
+    'Presupuesto_cliente',
+    'Analisis_presupuesto',
+    'Estado',
+    'Arquetipo',
+    'Consistencia',
+    'Estilo_recomendado',
+    'Tamaño_recomendado',
+    'Sesiones_recomendadas',
+    'Presupuesto_estimado',
+    'Frase_autor',
+  ];
+  const permitidosSesion = new Set([
+    ...requeridosSesion,
+    'Matiz_III',
+    'Codigo_cita',
+    'Consistencia_peso',
+    'Consistencia_ritmo',
+    'Consistencia_vacio',
+    'Consistencia_puntaje',
+    'Piezas',
+    'Historial_estados',
+    'Notas_internas',
+    'Hora_sesión',
+    'Duracion_estimada',
+    'Horas_estimadas',
+    'Sena_monto',
+    'Sena_fecha',
+    'Sena_metodo',
+    'Saldo_pendiente',
+    'Moneda',
+    'Tasa_bcv',
+    'Fecha_abono',
+    'Metodo_pago',
+    'Boceto_estado',
+    'Boceto_fecha_aprobacion',
+    'Boceto_notas',
+    'Curacion_limpieza',
+    'Curacion_crema',
+    'Curacion_proteccion',
+    'Fecha_retoque',
+    'Curacion_notas',
+    'Recordatorio_48h_estado',
+    'Recordatorio_48h_para',
+    'Recordatorio_48h_enviado_at',
+    'Artista_ID',
+    'Google_calendar_event_id',
+    'Material_usado',
+    'Pendiente_consulta',
+    'Firma_cliente',
+    'Firma_tutor',
+    'Firma_tatuador',
+  ]);
+  const sObj = sesion as unknown as Record<string, unknown>;
+  const missS = requeridosSesion.filter((k) => !(k in sObj));
+  const extraS = Object.keys(sesion).filter((k) => !permitidosSesion.has(k));
+  if (missS.length) hallazgos.push(`ses.miss:${missS.join(',')}`);
+  if (extraS.length) hallazgos.push(`ses.extra:${extraS.join(',')}`);
+  if (sesion.ID_sesion !== sesionId) hallazgos.push('ses.ID_mismatch');
+  if (sesion.Cliente_ID !== clienteId) hallazgos.push('ses.Cliente_ID_mismatch');
+  if (sesion.Notas_sesión.length > 4000) hallazgos.push('ses.Notas.len');
+  if (sesion.Consistencia_puntaje !== undefined && sesion.Consistencia_puntaje !== null && !Number.isInteger(sesion.Consistencia_puntaje)) {
+    hallazgos.push('ses.Consistencia_puntaje');
+  }
+  const hist = sesion.Historial_estados;
+  if (Array.isArray(hist)) {
+    if (hist.length !== 1) hallazgos.push(`ses.hist.len:${hist.length}`);
+    else {
+      const h = hist[0];
+      if (h.estado !== sesion.Estado) hallazgos.push('ses.hist.estado');
+      if (!ISO_UTC_REGEX.test(h.timestamp)) hallazgos.push('ses.hist.ts');
+      if (!h.usuario || h.usuario.length > 180) hallazgos.push('ses.hist.usuario');
+    }
+  }
+
+  let tokenInfo = 'anon';
+  if (auth.currentUser) {
+    try {
+      const tok = await auth.currentUser.getIdTokenResult(false);
+      const claimEmail =
+        typeof tok.claims.email === 'string'
+          ? tok.claims.email.trim().toLowerCase()
+          : '';
+      const claimVerified = tok.claims.email_verified === true;
+      const emailOwnerMatch = claimEmail === STUDIO_OWNER_EMAIL.toLowerCase();
+      const histUsuario = Array.isArray(hist) && hist[0] ? hist[0].usuario.toLowerCase() : '';
+      const histMatch = !histUsuario || histUsuario === 'público' || histUsuario === claimEmail;
+      tokenInfo = `v:${claimVerified},o:${emailOwnerMatch},hm:${histMatch}`;
+    } catch {
+      tokenInfo = 'tokErr';
+    }
+  }
+
+  const [estCorreo, estCli, estSes, estCod, estCita] = await Promise.all([
+    obtenerEstadoDocDiagnostico(CORREOS_COL, correoNormalizado),
+    obtenerEstadoDocDiagnostico(CLIENTES_COL, clienteId),
+    obtenerEstadoDocDiagnostico(SESIONES_COL, sesionId),
+    obtenerEstadoDocDiagnostico(SESION_CODIGOS_COL, sesionId),
+    obtenerEstadoDocDiagnostico(CITAS_PUBLICAS_COL, lookupKey),
+  ]);
+
+  const diag = `diag[tok={${tokenInfo}} docs={cor:${estCorreo},cli:${estCli},ses:${estSes},cod:${estCod},cita:${estCita}} checks=${hallazgos.length ? hallazgos.join(';') : 'ok'}]`;
+  return diag;
+}
+
 export async function guardarArquetipoPendienteSinCita(input: {
   correo: string;
   nombre?: string;
@@ -3963,6 +4256,7 @@ export async function guardarArquetipoPendienteSinCita(input: {
   soloDescubrimiento?: boolean;
 }): Promise<{
   correo: string;
+  clienteId: string;
   sesionId: string;
   codigoCita: string;
   clienteExistente: boolean;
@@ -4111,15 +4405,14 @@ export async function guardarArquetipoPendienteSinCita(input: {
       sesion: true,
     });
     if (auth.currentUser) {
-      for (let i = 0; i < 5; i += 1) {
-        const existingSes = await getDoc(doc(db, SESIONES_COL, sesionId!)).catch(
-          () => null,
-        );
-        if (!existingSes || !existingSes.exists()) break;
-        sesionId = (await reservarSecuencia({ cliente: false, sesion: true }))
-          .sesionId!;
-      }
+      sesionId = await resolverIdSecuenciaLibre(SESIONES_COL, 'sesion', sesionId!);
     }
+
+    let ultimoDiagExistente: {
+      sesionId: string;
+      codigoCita: string;
+      sesion: Sesion;
+    } | null = null;
 
     const ejecutarBatchExistente = async (idSesionFinal: string) => {
       const codigoCita = generarCodigoCita();
@@ -4161,6 +4454,11 @@ export async function guardarArquetipoPendienteSinCita(input: {
         },
         input.diagnostico,
       );
+      ultimoDiagExistente = {
+        sesionId: sesionPendiente.ID_sesion,
+        codigoCita,
+        sesion: sesionPendiente,
+      };
 
       const batch = writeBatch(db);
       batch.set(doc(db, SESIONES_COL, sesionPendiente.ID_sesion), sesionPendiente);
@@ -4179,6 +4477,18 @@ export async function guardarArquetipoPendienteSinCita(input: {
       await batch.commit();
       if (esStudioOwnerActual()) {
         await incrementarVecesRitualSeguro(clienteExistenteId!);
+        if (!esSinContacto && (nombreBase || telefonoLimpio)) {
+          const patchContacto: Record<string, string> = {};
+          if (nombreBase) {
+            patchContacto.Nombre = recortar(nombreBase, BLUEPRINT_LIMITS.cliente.Nombre);
+          }
+          if (telefonoLimpio) {
+            patchContacto['Teléfono'] = telefonoLimpio;
+          }
+          await updateDoc(doc(db, CLIENTES_COL, clienteExistenteId!), patchContacto).catch(
+            () => {},
+          );
+        }
       }
       return { sesionId: sesionPendiente.ID_sesion, codigoCita };
     };
@@ -4189,8 +4499,16 @@ export async function guardarArquetipoPendienteSinCita(input: {
       try {
         resultado = await ejecutarBatchExistente(sesionId!);
       } catch (firstErr) {
-        if (!auth.currentUser && esErrorPermisosFirestore(firstErr)) {
-          resultado = await ejecutarBatchExistente(`${sesionId!}-${generarCodigoCita()}`);
+        if (esErrorPermisosFirestore(firstErr)) {
+          const sesionColision = auth.currentUser
+            ? (await detectarColisionDocExistente(SESIONES_COL, sesionId!)) ||
+              (await detectarColisionDocExistente(SESION_CODIGOS_COL, sesionId!))
+            : true;
+          if (sesionColision) {
+            resultado = await ejecutarBatchExistente(`${sesionId!}-${generarCodigoCita()}`);
+          } else {
+            throw firstErr;
+          }
         } else {
           throw firstErr;
         }
@@ -4201,12 +4519,29 @@ export async function guardarArquetipoPendienteSinCita(input: {
       ]);
       return {
         correo: correoNormalizado,
+        clienteId: clienteExistenteId,
         sesionId: resultado.sesionId,
         codigoCita: resultado.codigoCita,
         clienteExistente: true,
       };
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, path);
+      let pathDiag = path;
+      if (esErrorPermisosFirestore(error) && ultimoDiagExistente) {
+        const d = ultimoDiagExistente as {
+          sesionId: string;
+          codigoCita: string;
+          sesion: Sesion;
+        };
+        const detalle = await diagnosticarFalloBatchRitual({
+          correoNormalizado,
+          clienteId: clienteExistenteId,
+          sesionId: d.sesionId,
+          codigoCita: d.codigoCita,
+          sesion: d.sesion,
+        }).catch(() => '');
+        if (detalle) pathDiag = `${path} ${detalle}`;
+      }
+      handleFirestoreError(error, OperationType.CREATE, pathDiag);
     }
   }
 
@@ -4215,23 +4550,17 @@ export async function guardarArquetipoPendienteSinCita(input: {
     sesion: true,
   });
   if (auth.currentUser) {
-    for (let i = 0; i < 5; i += 1) {
-      const existingCli = await getDoc(doc(db, CLIENTES_COL, clienteId!)).catch(
-        () => null,
-      );
-      if (!existingCli || !existingCli.exists()) break;
-      clienteId = (await reservarSecuencia({ cliente: true, sesion: false }))
-        .clienteId!;
-    }
-    for (let i = 0; i < 5; i += 1) {
-      const existingSes = await getDoc(doc(db, SESIONES_COL, sesionId!)).catch(
-        () => null,
-      );
-      if (!existingSes || !existingSes.exists()) break;
-      sesionId = (await reservarSecuencia({ cliente: false, sesion: true }))
-        .sesionId!;
-    }
+    clienteId = await resolverIdSecuenciaLibre(CLIENTES_COL, 'cliente', clienteId!);
+    sesionId = await resolverIdSecuenciaLibre(SESIONES_COL, 'sesion', sesionId!);
   }
+
+  let ultimoDiagNuevo: {
+    clienteId: string;
+    sesionId: string;
+    codigoCita: string;
+    cliente: Cliente;
+    sesion: Sesion;
+  } | null = null;
 
   const ejecutarBatchNuevoSinCita = async (
     idClienteFinal: string,
@@ -4300,6 +4629,13 @@ export async function guardarArquetipoPendienteSinCita(input: {
       },
       input.diagnostico,
     );
+    ultimoDiagNuevo = {
+      clienteId: cliente.ID_cliente,
+      sesionId: sesionPendiente.ID_sesion,
+      codigoCita,
+      cliente,
+      sesion: sesionPendiente,
+    };
 
     const batch = writeBatch(db);
     batch.set(doc(db, CORREOS_COL, correoNormalizado), {
@@ -4321,28 +4657,38 @@ export async function guardarArquetipoPendienteSinCita(input: {
     );
     await batch.commit();
     return {
+      clienteId: cliente.ID_cliente,
       sesionId: sesionPendiente.ID_sesion,
       codigoCita,
     };
   };
 
   try {
-    let resultado: { sesionId: string; codigoCita: string };
+    let resultado: { clienteId: string; sesionId: string; codigoCita: string };
     try {
       resultado = await ejecutarBatchNuevoSinCita(clienteId!, sesionId!);
     } catch (firstErr) {
-      if (!auth.currentUser && esErrorPermisosFirestore(firstErr)) {
+      if (esErrorPermisosFirestore(firstErr)) {
         const idxConcurrente = await getDoc(doc(db, CORREOS_COL, correoNormalizado)).catch(() => null);
         if (idxConcurrente?.exists()) {
           throw new Error(
             'Ya existe un registro con este correo. Intenta enviar nuevamente para asociar tu resultado.',
           );
         }
-        const sufijo = generarCodigoCita();
-        resultado = await ejecutarBatchNuevoSinCita(
-          `${clienteId!}-${sufijo}`,
-          `${sesionId!}-${sufijo}`,
-        );
+        const hayColisionId = auth.currentUser
+          ? (await detectarColisionDocExistente(CLIENTES_COL, clienteId!)) ||
+            (await detectarColisionDocExistente(SESIONES_COL, sesionId!)) ||
+            (await detectarColisionDocExistente(SESION_CODIGOS_COL, sesionId!))
+          : true;
+        if (hayColisionId) {
+          const sufijo = generarCodigoCita();
+          resultado = await ejecutarBatchNuevoSinCita(
+            `${clienteId!}-${sufijo}`,
+            `${sesionId!}-${sufijo}`,
+          );
+        } else {
+          throw firstErr;
+        }
       } else {
         throw firstErr;
       }
@@ -4353,6 +4699,7 @@ export async function guardarArquetipoPendienteSinCita(input: {
     ]);
     return {
       correo: correoNormalizado,
+      clienteId: resultado.clienteId,
       sesionId: resultado.sesionId,
       codigoCita: resultado.codigoCita,
       clienteExistente: false,
@@ -4364,11 +4711,79 @@ export async function guardarArquetipoPendienteSinCita(input: {
     ) {
       throw error;
     }
-    handleFirestoreError(
-      error,
-      OperationType.CREATE,
-      `${CLIENTES_COL}/${clienteId!}`,
-    );
+    let pathDiag = `${CLIENTES_COL}/${clienteId!} (batch: ${SESIONES_COL}/${sesionId!}, ${CORREOS_COL}/${correoNormalizado})`;
+    if (esErrorPermisosFirestore(error) && ultimoDiagNuevo) {
+      const d = ultimoDiagNuevo as {
+        clienteId: string;
+        sesionId: string;
+        codigoCita: string;
+        cliente: Cliente;
+        sesion: Sesion;
+      };
+      const detalle = await diagnosticarFalloBatchRitual({
+        correoNormalizado,
+        clienteId: d.clienteId,
+        sesionId: d.sesionId,
+        codigoCita: d.codigoCita,
+        cliente: d.cliente,
+        sesion: d.sesion,
+      }).catch(() => '');
+      if (detalle) pathDiag = `${pathDiag} ${detalle}`;
+    }
+    handleFirestoreError(error, OperationType.CREATE, pathDiag);
+  }
+}
+
+export async function guardarFiltroDemograficoCliente(params: {
+  clienteId: string;
+  yaTatuado: string;
+  cantidadTatuajes: string;
+  modificaciones: string;
+  estiloInteres: string;
+}): Promise<{ persistidoEnFirestore: boolean }> {
+  const id = recortar(params.clienteId, BLUEPRINT_LIMITS.cliente.ID_cliente);
+  if (!id || !BLUEPRINT_LIMITS.ID_PATTERN.test(id) || !auth.currentUser) {
+    return { persistidoEnFirestore: false };
+  }
+  const yaTatuadoLimpio = ['Sí', 'No'].includes(params.yaTatuado)
+    ? params.yaTatuado
+    : '';
+  const cantidadLimpia =
+    yaTatuadoLimpio === 'Sí' &&
+    ['1-3', '4-10', 'Más de 10'].includes(params.cantidadTatuajes)
+      ? params.cantidadTatuajes
+      : '';
+  const modificacionesLimpia = [
+    'Piercings',
+    'Expansiones',
+    'Ninguna',
+  ].includes(params.modificaciones)
+    ? params.modificaciones
+    : '';
+  const estiloLimpio = [
+    'Línea fina',
+    'Blackwork',
+    'Color',
+    'Realismo',
+    'No lo sé',
+  ].includes(params.estiloInteres)
+    ? params.estiloInteres
+    : '';
+
+  const path = `${CLIENTES_COL}/${id}`;
+  try {
+    await updateDoc(doc(db, CLIENTES_COL, id), {
+      Ya_tatuado: yaTatuadoLimpio,
+      Cantidad_tatuajes: cantidadLimpia,
+      Modificaciones: modificacionesLimpia,
+      Estilo_interes: estiloLimpio,
+    });
+    return { persistidoEnFirestore: true };
+  } catch (error) {
+    if (esErrorPermisosFirestore(error)) {
+      return { persistidoEnFirestore: false };
+    }
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

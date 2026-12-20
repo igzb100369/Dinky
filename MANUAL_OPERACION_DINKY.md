@@ -3,7 +3,7 @@
 **Versión operativa para tatuadores y estudios de autor**  
 *Documento independiente. Un tatuador externo puede leerlo, entenderlo y aplicarlo sin asistencia técnica.*
 
-> **Nota sobre la estructura:** El presente manual desarrolla los **14 capítulos operativos completos** del Método DINKY (la introducción de la solicitud menciona 13 capítulos y lista del 1 al 14; aquí se incluyen los 14 sin omitir ninguno). No modifica el motor de arquetipos ni las colecciones de datos de la aplicación.
+> **Nota sobre la estructura y edición editorial:** El presente manual desarrolla los **14 capítulos operativos completos** del Método DINKY sin modificar el motor de arquetipos ni las colecciones de datos de la aplicación. También existe una **edición editorial imprimible en A4 con las 21 cartas ilustradas integradas** en `/public/manual-dinky-edicion-autor.html` (accesible desde la pestaña *Manual* dentro del panel mediante el botón **Manual Editorial (21 cartas)**).
 
 ---
 
@@ -150,7 +150,8 @@ La sesión se crea en estado **`Pendiente`** con el indicador de que hay datos p
 
 Las 16 cartas componen el mazo base del método. Cada una cuenta con su código, título, subtítulo poético, archivo gráfico previsto en `public/cartas/` (con respaldo SVG automático si aún no se suben las fotos), su texto de lectura de personalidad (tomado literalmente del sistema), qué representa en el proceso, su tradición cultural afín y sus palabras clave.
 
-> **Aviso sobre el contenido:** Los textos de *"Personalidad (lectura de la carta)"* y los subtítulos son los textos literales del sistema. Las columnas *"Qué representa"*, *"Tradición cultural afín"* y *"Palabras clave"* sintetizan la correspondencia operativa para que el tatuador interprete cada carta en consulta sin improvisar.
+> **Aviso sobre el mazo unificado (21 cartas + reverso oficial en `public/cartas/`):** Ya están cargadas las 21 láminas ilustradas limpias (sin marcas de agua ni erratas) y el **reverso oficial (`reverso.jpg`)** usado para Carta 0 boca abajo y el volteo secuencial de Bloques I–IV: **`0-el-tratado.jpg`** (Carta 0), **Bloques I–II** (`I.A–I.D`, `II.A–II.D`), **Bloque III** (`III.A-escala-grande.jpg`, `III.B-escala-pequeno.jpg` con la ilustración oficial de **`XII El Tiempo`**, `III.C-camino.jpg`, `III.D-fragmentado.jpg`), **Bloque IV** (`IV.A–IV.D`) y **Bloque V** (`V.A-el-detalle.jpg` a `V.D-el-nombre.jpg`).  
+> Los textos de *"Personalidad (lectura de la carta)"* y los subtítulos son los textos literales del sistema. Las columnas *"Qué representa"*, *"Tradición cultural afín"* y *"Palabras clave"* sintetizan la correspondencia operativa para que el tatuador interprete cada carta en consulta sin improvisar.
 
 ### Bloque I — *¿Desde dónde miras el mundo?*
 
@@ -225,8 +226,8 @@ Las 16 cartas componen el mazo base del método. Cada una cuenta con su código,
 - **Tradición cultural afín:** Blackwork / Tribal e Irezumi japonés.
 - **Palabras clave:** escala, presencia, impacto, amplitud, fuerza, proyección.
 
-#### III.B — La Contracción
-- **Archivo visual:** `III.B-escala-pequeno.jpg` · **Subtítulo poético:** *Detalle íntimo*
+#### III.B — La Contracción *(XII El Tiempo)*
+- **Archivo visual:** `III.B-escala-pequeno.jpg` (ilustración oficial de *XII El Tiempo*) · **Subtítulo poético:** *Detalle íntimo*
 - **Qué representa:** Síntesis y precisión en pequeño formato; intensidad concentrada. Orienta a **`5-10 cm`**.
 - **Personalidad:** *"El que encuentra precisión en lo contenido. No necesita grandeza para ser intenso."*
 - **Tradición cultural afín:** Fine Line / Sticker y Old School compacto.
@@ -671,6 +672,7 @@ Guía práctica para poner en marcha DINKY en tu propio estudio.
   - Bloque II: `II.A-umbral.jpg`, `II.B-escudo.jpg`, `II.C-espejo.jpg`, `II.D-eje.jpg`
   - Bloque III: `III.A-escala-grande.jpg`, `III.B-escala-pequeno.jpg`, `III.C-camino.jpg`, `III.D-fragmentado.jpg`
   - Bloque IV: `IV.A-peso.jpg`, `IV.B-ritmo.jpg`, `IV.C-ausencia.jpg`, `IV.D-espacio.jpg`
+  - Reverso oficial: `reverso.jpg` (presentación boca abajo y volteo secuencial)
 - **Respaldo automático:** si un archivo aún no existe o no carga, la app muestra automáticamente el **SVG simbólico** de esa carta.
 - **Logo:** coloca tu logo en `public/logo.png` (se aplica automáticamente en la barra, portada de acceso y Cédula de Autor).
 

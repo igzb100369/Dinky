@@ -36,6 +36,11 @@ import {
   validarTelefonoOpcional,
 } from '../utils/telefono';
 import {
+  normalizarCedulaFiltro,
+  normalizarNombreCompleto,
+  soloDigitosFiltro,
+} from '../utils/nombreCliente';
+import {
   BinderClip,
   DinkyMotionButton,
   EstadoMetalBadge,
@@ -117,14 +122,19 @@ function formatearFecha(iso: string): string {
 
 const COLUMNAS_CSV_CLIENTES = [
   'ID_cliente',
-  'Nombre',
+  'Nombre_completo',
   'Correo',
   'Teléfono',
+  'Nro_cedula',
   'Edad',
   'Género',
   'Canal_captacion',
   'Alergias',
   'Tipo_cliente',
+  'Ya_tatuado',
+  'Cantidad_tatuajes',
+  'Modificaciones',
+  'Estilo_interes',
   'Fecha_registro',
 ] as const;
 
@@ -282,6 +292,8 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
 
   const clientesFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
+    const qCedula = normalizarCedulaFiltro(busqueda);
+    const qDigitos = soloDigitosFiltro(busqueda);
     return clientes.filter((c) => {
       if (soloRitualRecurrente && (vecesRitualPorCliente.get(c.ID_cliente) ?? 0) <= 3) {
         return false;
@@ -291,9 +303,23 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
         if (ultimo !== filtroArquetipo) return false;
       }
       if (!q) return true;
+      const coincideNombre = normalizarNombreCompleto(c.Nombre)
+        .toLowerCase()
+        .includes(q);
+      const coincideCorreo = (c.Correo || '').toLowerCase().includes(q);
+      const coincideId = (c.ID_cliente || '').toLowerCase().includes(q);
+      const coincideCedula =
+        Boolean(qCedula) &&
+        normalizarCedulaFiltro(c.Nro_cedula).includes(qCedula);
+      const coincideTelefono =
+        qDigitos.length >= 3 &&
+        soloDigitosFiltro(c.Teléfono).includes(qDigitos);
       return (
-        c.Nombre.toLowerCase().includes(q) ||
-        c.Correo.toLowerCase().includes(q)
+        coincideNombre ||
+        coincideCorreo ||
+        coincideId ||
+        coincideCedula ||
+        coincideTelefono
       );
     });
   }, [
@@ -432,8 +458,9 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
     setErrorForm(null);
     setMensajeOk(null);
 
-    if (!form.Nombre.trim()) {
-      setErrorForm('El nombre del cliente es obligatorio.');
+    const nombreNorm = normalizarNombreCompleto(form.Nombre);
+    if (!nombreNorm) {
+      setErrorForm('El nombre completo del cliente es obligatorio.');
       return;
     }
     const correoNorm = normalizarCorreo(form.Correo);
@@ -481,7 +508,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
         const actualizado = await actualizarCliente(
           {
             ID_cliente: form.ID_cliente,
-            Nombre: form.Nombre.trim(),
+            Nombre: nombreNorm,
             Correo: correoNorm,
             Teléfono: telCheck.valor,
             Nro_cedula: form.Nro_cedula.trim(),
@@ -510,7 +537,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
         setMensajeOk(`Cliente ${actualizado.Nombre} actualizado correctamente.`);
       } else {
         const creado = await crearCliente({
-          Nombre: form.Nombre.trim(),
+          Nombre: nombreNorm,
           Correo: correoNorm,
           Teléfono: telCheck.valor,
           Nro_cedula: form.Nro_cedula.trim(),
@@ -576,7 +603,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               type="search"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar por nombre o correo..."
+              placeholder="Buscar por nombre, correo, teléfono, cédula o ID..."
               className="dinky-input-dark w-full pl-10 pr-4 py-2.5 text-sm"
             />
           </div>
@@ -636,14 +663,19 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 ...clientes.map((c) =>
                   [
                     c.ID_cliente,
-                    c.Nombre,
+                    normalizarNombreCompleto(c.Nombre),
                     c.Correo,
                     c.Teléfono,
+                    c.Nro_cedula,
                     c.Edad,
                     c.Género,
                     c.Canal_captacion,
                     c.Alergias,
                     c.Tipo_cliente,
+                    c.Ya_tatuado,
+                    c.Cantidad_tatuajes,
+                    c.Modificaciones,
+                    c.Estilo_interes,
                     c.Fecha_registro,
                   ]
                     .map(escaparCeldaCsv)
@@ -758,7 +790,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 {filtroArquetipo !== 'TODOS'
                   ? 'No hay clientes con ese arquetipo.'
                   : busqueda
-                    ? 'Prueba con otro nombre o correo electrónico.'
+                    ? 'Prueba con otro nombre, correo, teléfono, cédula o ID.'
                     : 'Registra el primer cliente manualmente o espera solicitudes desde el formulario público.'}
               </p>
               {filtroArquetipo !== 'TODOS' ? (
@@ -919,7 +951,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 </h3>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                   <div>
-                    <dt className="text-xs text-[#55534D]">Nombre</dt>
+                    <dt className="text-xs text-[#55534D]">Nombre completo</dt>
                     <dd className="text-[#181818] mt-0.5">{clienteActivo.Nombre}</dd>
                   </div>
                   <div>
@@ -1374,15 +1406,19 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-medium text-[#181818] mb-1">
-                      Nombre *
+                      Nombre completo *
                     </label>
                     <input
                       type="text"
                       required
                       value={form.Nombre}
                       onChange={(e) => setForm({ ...form, Nombre: e.target.value })}
+                      placeholder="Nombre y apellido"
                       className="dinky-input-paper w-full px-3 py-2 text-sm"
                     />
+                    <p className="text-[11px] text-[#55534D] mt-1">
+                      Se guarda y exporta igual que en la Cédula y el ritual.
+                    </p>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-[#181818] mb-1">

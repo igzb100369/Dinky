@@ -22,7 +22,23 @@ export interface Cliente {
   // CONS.1 — Fotos de cédula (base64 comprimido en Firestore)
   Foto_cedula_frontal?: string;
   Foto_cedula_trasera?: string;
+  // ORD.3 — Filtro corto demográfico post-revelación
+  Ya_tatuado?: string;
+  Cantidad_tatuajes?: string;
+  Modificaciones?: string;
+  Estilo_interes?: string;
 }
+
+export const YA_TATUADO_OPCIONES = ['Sí', 'No'] as const;
+export const CANTIDAD_TATUAJES_OPCIONES = ['1-3', '4-10', 'Más de 10'] as const;
+export const MODIFICACIONES_OPCIONES = ['Piercings', 'Expansiones', 'Ninguna'] as const;
+export const ESTILO_INTERES_OPCIONES = [
+  'Línea fina',
+  'Blackwork',
+  'Color',
+  'Realismo',
+  'No lo sé',
+] as const;
 
 export interface PiezaSesion {
   Bloque_I: string;
@@ -847,6 +863,10 @@ export const BLUEPRINT_LIMITS = {
     Fecha_registro: 64,
     Foto_cedula_frontal: 350000,
     Foto_cedula_trasera: 350000,
+    Ya_tatuado: 10,
+    Cantidad_tatuajes: 20,
+    Modificaciones: 30,
+    Estilo_interes: 40,
   },
   sesion: {
     ID_sesion: 128,

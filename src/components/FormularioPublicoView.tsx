@@ -24,6 +24,7 @@ import {
   calcularDiagnosticoPublico,
   enviarFormularioPublico,
   guardarArquetipoPendienteSinCita,
+  guardarFiltroDemograficoCliente,
   type ResumenClienteRecurrente,
   verificarCorreoRegistradoPublico,
   verificarIdentidadClienteRecurrentePublico,
@@ -37,23 +38,30 @@ import {
   BLUEPRINT_LIMITS,
   CANAL_CAPTACION_OTRO_PREFIX,
   CANAL_CAPTACION_PUBLICO_OPCIONES,
+  CANTIDAD_TATUAJES_OPCIONES,
   CATEGORIAS_VERBALIZACION,
+  type Cliente,
   COLOR_DESEADO_OPCIONES,
   CONDICION_PIEL_OPCIONES,
   CONDICIONES_ABONO_TEXTO,
   CONSENTIMIENTO_TEXTO,
   EMBARAZO_LACTANCIA_OPCIONES,
   ESTILO_DESEADO_OPCIONES,
+  ESTILO_INTERES_OPCIONES,
   GENERO_OPCIONES,
   type MarcaCalidadRitual,
+  MODIFICACIONES_OPCIONES,
   NIVEL_DETALLE_DESEADO_OPCIONES,
   type OrigenesRitual,
   type OrigenRespuestaRitual,
   type PiezaSesion,
   RANGOS_PRESUPUESTO_OPCIONES,
+  type Sesion,
   SI_NO_NO_SE_OPCIONES,
   SI_NO_OPCIONES,
+  YA_TATUADO_OPCIONES,
 } from '../types/dinky';
+import dinkyMesaInicio from '../assets/images/dinky_mesa_inicio_1797789205828.jpg';
 import { CartaRitualOpcion } from '../utils/cartasVisuales';
 import { analizarPresupuestoCliente } from '../utils/presupuestoAnalisis';
 import {
@@ -82,6 +90,7 @@ import {
   reproducirEfecto,
 } from '../utils/audioRitual';
 import { CartaCeroOverlay } from './CartaCeroOverlay';
+import { CedulaAutorCard } from './CedulaAutorCard';
 import { CitaQrCard } from './CitaQrCard';
 import { ClientTopBar } from './ClientTopBar';
 import {
@@ -89,6 +98,11 @@ import {
   DatosTutorMenor,
 } from './ConsentimientoTutorModal';
 import { ConsultaServiciosView } from './ConsultaServiciosView';
+import {
+  normalizarNombreCompleto,
+  separarNombreCompleto,
+  unirNombreCompleto,
+} from '../utils/nombreCliente';
 import {
   formatearTelefono,
   MENSAJE_ERROR_TELEFONO,
@@ -110,6 +124,8 @@ type ModoPublico =
   | 'descubrimiento_bloques'
   | 'descubrimiento_verbalizacion'
   | 'descubrimiento_revelacion'
+  | 'descubrimiento_filtro'
+  | 'descubrimiento_cedula'
   | 'cita';
 
 interface PiezaDraftPublica {
@@ -398,6 +414,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     leerParametrosMiCitaUrl().abrirMiCita ? 'mi_cita' : 'portada',
   );
   const [pasoBloque, setPasoBloque] = useState<number>(1);
+  const [bloqueRevelado, setBloqueRevelado] = useState(false);
   const [ordenCartasBloques, setOrdenCartasBloques] = useState<
     Record<NumeroBloqueRitual, string[]>
   >(() => crearOrdenInicialBloques());
@@ -480,6 +497,19 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
   >(null);
 
   const [nombre, setNombre] = useState('');
+  const [nombrePilaRitual, setNombrePilaRitual] = useState('');
+  const [apellidoRitual, setApellidoRitual] = useState('');
+  const [correoYaDadoInicio, setCorreoYaDadoInicio] = useState(false);
+  const [ritualGuardado, setRitualGuardado] = useState<{
+    clienteId: string;
+    sesionId: string;
+    codigoCita: string;
+  } | null>(null);
+  const [yaTatuado, setYaTatuado] = useState('');
+  const [cantidadTatuajes, setCantidadTatuajes] = useState('');
+  const [modificaciones, setModificaciones] = useState('');
+  const [estiloInteres, setEstiloInteres] = useState('');
+  const [guardandoFiltro, setGuardandoFiltro] = useState(false);
   const [correo, setCorreo] = useState('');
   const [mayorDeEdad, setMayorDeEdad] = useState('');
   const [tutorConsentimiento, setTutorConsentimiento] =
@@ -723,8 +753,10 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
       if (!correoLimpio || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLimpio)) {
         return 'Ingresa un correo electrónico válido.';
       }
-      if (!mayorDeEdad) return 'Indica si eres mayor de 18 años.';
-      if (edadValida === null) return 'Ingresa una edad numérica válida.';
+      if (!tieneDescubrimientoPreseleccionado) {
+        if (!mayorDeEdad) return 'Indica si eres mayor de 18 años.';
+        if (edadValida === null) return 'Ingresa una edad numérica válida.';
+      }
       if (!telefono.trim()) return 'El teléfono es obligatorio.';
       if (!normalizarTelefono(telefono)) return MENSAJE_ERROR_TELEFONO;
       return null;
@@ -902,6 +934,12 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     setErrorCorreoArquetipo(null);
     setCorreoArquetipoEnviado(null);
     setEnviandoCorreoArquetipo(false);
+    setRitualGuardado(null);
+    setYaTatuado('');
+    setCantidadTatuajes('');
+    setModificaciones('');
+    setEstiloInteres('');
+    setGuardandoFiltro(false);
   };
 
   const sugerenciaConectorActiva: SugerenciaConector | null =
@@ -926,7 +964,9 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     modo === 'descubrimiento_datos' ||
     modo === 'descubrimiento_bloques' ||
     modo === 'descubrimiento_verbalizacion' ||
-    modo === 'descubrimiento_revelacion';
+    modo === 'descubrimiento_revelacion' ||
+    modo === 'descubrimiento_filtro' ||
+    modo === 'descubrimiento_cedula';
 
   const solicitarVolverInicioRitual = () => {
     if (calculandoArquetipo) return;
@@ -978,7 +1018,15 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
       cli?.Correo ||
       correoPortada.trim().toLowerCase();
     setCorreo(correoResuelto);
-    if (correoResuelto) conocidos.correo = true;
+    if (correoResuelto) {
+      conocidos.correo = true;
+      setCorreoYaDadoInicio(true);
+    }
+    if (nombreResuelto && !nombrePilaRitual && !apellidoRitual) {
+      const partes = separarNombreCompleto(nombreResuelto);
+      setNombrePilaRitual(partes.nombre);
+      setApellidoRitual(partes.apellido);
+    }
 
     const telefonoResuelto =
       (conservarExistentes ? telefono.trim() : '') ||
@@ -1148,15 +1196,24 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     try {
       const res = await actualizarDatosClienteRecurrentePublico({
         clienteId: resumenRecurrente.clienteId,
-        nombre: nombreEditRecurrente.trim(),
+        nombre: normalizarNombreCompleto(nombreEditRecurrente),
         telefono: telefonoEditRecurrente.trim(),
         alergias: alergiasEditRecurrente.trim(),
       });
+      const nombreActualizado = normalizarNombreCompleto(
+        res.nombre || nombreEditRecurrente,
+      );
       setResumenRecurrente({
         ...resumenRecurrente,
-        nombre: res.nombre || resumenRecurrente.nombre,
+        nombre: nombreActualizado || resumenRecurrente.nombre,
       });
-      setNombreEditRecurrente(res.nombre);
+      setNombreEditRecurrente(nombreActualizado);
+      if (nombreActualizado) {
+        const partes = separarNombreCompleto(nombreActualizado);
+        setNombre(nombreActualizado);
+        setNombrePilaRitual(partes.nombre);
+        setApellidoRitual(partes.apellido);
+      }
       setTelefonoEditRecurrente(res.telefono);
       setAlergiasEditRecurrente(res.alergias);
       setEditandoDatosRecurrente(false);
@@ -1333,7 +1390,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
   };
 
   const handleSoloQueriaDescubrir = async () => {
-    if (correoArquetipoEnviado || !resultadoDescubrimiento) {
+    if (ritualGuardado || correoArquetipoEnviado || !resultadoDescubrimiento) {
       finalizarSalidaSoloDescubrir();
       return;
     }
@@ -1386,7 +1443,12 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     setErrorDescubrimiento(null);
     setMensajeDespedida(null);
     setBorradorRetomado(false);
-    setPasoCita(1);
+    const tieneContactoCompleto = Boolean(
+      nombre.trim() &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim().toLowerCase()) &&
+        normalizarTelefono(telefono),
+    );
+    setPasoCita(tieneContactoCompleto ? 2 : 1);
     setPiezasCita((prev) => {
       if (prev.length === 0) {
         return [
@@ -1517,12 +1579,19 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
   const handleContinuarDatosRitual = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorDescubrimiento(null);
-    const nombreLimpio = nombre.trim();
+    const nombrePilaLimpio = nombrePilaRitual.trim();
+    const apellidoLimpio = apellidoRitual.trim();
     const telefonoLimpio = telefono.trim();
-    if (!nombreLimpio || !telefonoLimpio) {
+    const correoLimpio = correo.trim().toLowerCase();
+
+    if (!nombrePilaLimpio || !apellidoLimpio || !telefonoLimpio) {
       setErrorDescubrimiento(
-        'Completa tu nombre completo y tu número de WhatsApp para continuar.',
+        'Completa tu nombre, apellido y teléfono para continuar.',
       );
+      return;
+    }
+    if (!correoLimpio || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLimpio)) {
+      setErrorDescubrimiento('Ingresa un correo electrónico válido.');
       return;
     }
     const telNorm = normalizarTelefono(telefonoLimpio);
@@ -1530,16 +1599,27 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
       setErrorDescubrimiento(MENSAJE_ERROR_TELEFONO);
       return;
     }
-    setNombre(nombreLimpio);
+    const nombreCompleto = unirNombreCompleto(nombrePilaLimpio, apellidoLimpio);
+    setNombre(nombreCompleto);
     setTelefono(telNorm);
-    if (resultadoDescubrimiento) {
-      abrirFormularioCitaConArquetipo();
+    setCorreo(correoLimpio);
+
+    if (resultadoDescubrimiento && ritualGuardado) {
+      setModo('descubrimiento_revelacion');
       return;
     }
-    void handleRevelarArquetipo();
+    void handleRevelarArquetipo({
+      nombreCompleto,
+      telefonoNorm: telNorm,
+      correoLimpio,
+    });
   };
 
-  const handleRevelarArquetipo = async () => {
+  const handleRevelarArquetipo = async (contacto?: {
+    nombreCompleto: string;
+    telefonoNorm: string;
+    correoLimpio: string;
+  }) => {
     if (!bloqueIV) {
       setErrorDescubrimiento('Elige una opción del bloque 4.');
       return;
@@ -1565,8 +1645,6 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
           setTimeout(resolve, pausaMs);
         }),
       ]);
-      yaReveloEnSesionRef.current = true;
-      marcarRitualCompletadoLocal();
       const origenesFinales = construirOrigenesRitualActual();
       const calidadFinal = calcularCalidadResultadoRitual({
         origenes: origenesFinales,
@@ -1574,18 +1652,76 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         intento2,
         categoria: categoriaVerbalizacion,
       });
+
+      const nombreGuardar = (contacto?.nombreCompleto ?? nombre).trim();
+      const telGuardar = (contacto?.telefonoNorm ?? telefono).trim();
+      const correoGuardar = (contacto?.correoLimpio ?? correo).trim().toLowerCase();
+
+      if (correoGuardar && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoGuardar)) {
+        const resGuardado = await guardarArquetipoPendienteSinCita({
+          correo: correoGuardar,
+          nombre: nombreGuardar,
+          telefono: telGuardar,
+          bloqueI,
+          bloqueII,
+          bloqueIII,
+          bloqueIV,
+          rangoPresupuesto,
+          diagnostico: diag,
+          intento1: intento1.trim(),
+          intento2: intento2.trim(),
+          categoriaVerbalizacion,
+          sintesisFigura: calcularSintesisPublica({ intento1, intento2 }),
+          origenesRitual: origenesFinales,
+          calidadResultado: calidadFinal || undefined,
+          soloDescubrimiento: true,
+        });
+        setRitualGuardado({
+          clienteId: resGuardado.clienteId,
+          sesionId: resGuardado.sesionId,
+          codigoCita: resGuardado.codigoCita,
+        });
+        setCorreoArquetipoEnviado(resGuardado.correo);
+      }
+
+      yaReveloEnSesionRef.current = true;
+      marcarRitualCompletadoLocal();
       setCalidadResultadoRitual(calidadFinal);
       setResultadoDescubrimiento(diag);
       setModo('descubrimiento_revelacion');
       reproducirEfecto('reveal');
     } catch (err) {
       setErrorDescubrimiento(
-        err instanceof Error
+        err instanceof Error && !err.message.startsWith('{')
           ? err.message
-          : 'No pudimos revelar tu arquetipo. Intenta de nuevo.',
+          : 'No pudimos guardar tus datos y revelar tu arquetipo. Intenta de nuevo.',
       );
     } finally {
       setCalculandoArquetipo(false);
+    }
+  };
+
+  const handleGuardarFiltroDemografico = async (saltar: boolean) => {
+    setGuardandoFiltro(true);
+    try {
+      if (!saltar && ritualGuardado?.clienteId) {
+        await guardarFiltroDemograficoCliente({
+          clienteId: ritualGuardado.clienteId,
+          yaTatuado,
+          cantidadTatuajes: yaTatuado === 'Sí' ? cantidadTatuajes : '',
+          modificaciones,
+          estiloInteres,
+        }).catch(() => {});
+      }
+      if (saltar) {
+        setYaTatuado('');
+        setCantidadTatuajes('');
+        setModificaciones('');
+        setEstiloInteres('');
+      }
+      setModo('descubrimiento_cedula');
+    } finally {
+      setGuardandoFiltro(false);
     }
   };
 
@@ -1653,10 +1789,21 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     if (modo === 'descubrimiento_bloques') {
       inicioPasoBloqueRef.current = Date.now();
       exploroBloqueRef.current[pasoBloque] = false;
+      if (reducedMotion) {
+        setBloqueRevelado(true);
+        return;
+      }
+      setBloqueRevelado(false);
+      const timer = window.setTimeout(() => {
+        setBloqueRevelado(true);
+      }, 480);
+      return () => window.clearTimeout(timer);
     }
-  }, [modo, pasoBloque]);
+    return undefined;
+  }, [modo, pasoBloque, reducedMotion]);
 
   const setBloqueActualValor = (valor: string) => {
+    setBloqueRevelado(true);
     const esPrimeraOpcion = valor === bloqueActualOpciones[0];
     if (!esPrimeraOpcion) {
       exploroBloqueRef.current[pasoBloque] = true;
@@ -1721,7 +1868,9 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
               ? 'verbalizacion'
               : modo === 'descubrimiento_datos'
                 ? 'datos'
-                : modo === 'descubrimiento_revelacion'
+                : modo === 'descubrimiento_revelacion' ||
+                    modo === 'descubrimiento_filtro' ||
+                    modo === 'descubrimiento_cedula'
                   ? 'revelacion'
                   : modo === 'cita'
                     ? 'cita'
@@ -1735,18 +1884,18 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
       opacity: 1,
       y: 0,
       transition: {
-        duration: reducedMotion ? 0.2 : 0.5,
-        ease: [0.16, 1, 0.3, 1] as const,
+        duration: reducedMotion ? 0.25 : 0.85,
+        ease: [0.22, 1, 0.36, 1] as const,
       },
     },
     exit: reducedMotion
-      ? { opacity: 0, transition: { duration: 0.2 } }
+      ? { opacity: 0, transition: { duration: 0.25 } }
       : {
           opacity: 0,
           y: -16,
           transition: {
-            duration: 0.3,
-            ease: [0.16, 1, 0.3, 1] as const,
+            duration: 0.45,
+            ease: [0.22, 1, 0.36, 1] as const,
           },
         },
   };
@@ -2045,8 +2194,18 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                 </div>
               )}
 
-              <div className="dinky-paper-sheet p-8 sm:p-10 space-y-6">
+              <div className="dinky-paper-sheet overflow-hidden p-6 sm:p-10 space-y-6">
                 <BinderClip align="right" />
+
+                <div className="overflow-hidden rounded-[6px] border border-[#8C6D46]/40 shadow-[0_12px_28px_rgba(24,24,24,0.18)]">
+                  <img
+                    src={dinkyMesaInicio}
+                    alt="Mazo de cartas DINKY sobre mesa de madera junto a bocetos de tatuaje de distintos estilos"
+                    referrerPolicy="no-referrer"
+                    className="w-full aspect-[16/9] object-cover block"
+                  />
+                </div>
+
                 <div className="space-y-3">
                   <div className="font-script text-2xl sm:text-3xl text-[#9E2A2B] leading-none">
                     Tatuajes de Autor
@@ -2494,51 +2653,72 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
               <BinderClip align="right" />
               <div className="space-y-2 border-b border-[#181818]/15 pb-4">
                 <div className="font-heading text-xs uppercase tracking-wider text-[#55534D] tabular-nums">
-                  {resultadoDescubrimiento
-                    ? 'Paso previo · Antes de agendar tu cita'
-                    : 'Paso final · Datos de contacto'}
+                  Paso previo a tu revelación
                 </div>
                 <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-[#181818]">
                   Un paso más...
                 </h1>
                 <p className="text-sm text-[#55534D] leading-relaxed">
-                  {resultadoDescubrimiento
-                    ? 'Para continuar con tu solicitud de cita, dinos cómo llamarte y tu número de WhatsApp.'
-                    : 'Necesitamos saber cómo llamarte y cómo contactarte para continuar.'}
+                  Necesitamos tus datos básicos para guardar tu resultado y mostrarte tu arquetipo.
                 </p>
               </div>
 
               {calculandoArquetipo ? (
-                renderPausaRevelacion('Interpretando tus elecciones...')
+                renderPausaRevelacion('Guardando tu perfil y revelando tu arquetipo...')
               ) : (
                 <form onSubmit={handleContinuarDatosRitual} className="space-y-5">
-                  <div>
-                    <label
-                      htmlFor="ritual-datos-nombre"
-                      className="block text-sm font-medium text-[#181818] mb-1.5"
-                    >
-                      Nombre completo *
-                    </label>
-                    <input
-                      id="ritual-datos-nombre"
-                      type="text"
-                      required
-                      value={nombre}
-                      onChange={(e) => {
-                        setNombre(e.target.value);
-                        setErrorDescubrimiento(null);
-                      }}
-                      placeholder="Tu nombre y apellido"
-                      className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label
+                        htmlFor="ritual-datos-nombre"
+                        className="block text-sm font-medium text-[#181818] mb-1.5"
+                      >
+                        Nombre *
+                      </label>
+                      <input
+                        id="ritual-datos-nombre"
+                        type="text"
+                        required
+                        value={nombrePilaRitual}
+                        onChange={(e) => {
+                          setNombrePilaRitual(e.target.value);
+                          setErrorDescubrimiento(null);
+                        }}
+                        placeholder="Tu nombre"
+                        className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="ritual-datos-apellido"
+                        className="block text-sm font-medium text-[#181818] mb-1.5"
+                      >
+                        Apellido *
+                      </label>
+                      <input
+                        id="ritual-datos-apellido"
+                        type="text"
+                        required
+                        value={apellidoRitual}
+                        onChange={(e) => {
+                          setApellidoRitual(e.target.value);
+                          setErrorDescubrimiento(null);
+                        }}
+                        placeholder="Tu apellido"
+                        className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
                   </div>
+                  <p className="text-[11px] text-[#55534D] -mt-3">
+                    Se guarda y exporta unificado como <strong>Nombre completo</strong> junto a tu correo y teléfono (y tu cédula si agendas).
+                  </p>
 
                   <div>
                     <label
                       htmlFor="ritual-datos-whatsapp"
                       className="block text-sm font-medium text-[#181818] mb-1.5"
                     >
-                      Número de WhatsApp *
+                      Teléfono *
                     </label>
                     <TelefonoInput
                       id="ritual-datos-whatsapp"
@@ -2552,6 +2732,37 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                     />
                   </div>
 
+                  {correoYaDadoInicio &&
+                  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim().toLowerCase()) ? (
+                    <div className="p-3.5 dinky-paper-inset rounded-[4px] text-xs text-[#55534D]">
+                      Usaremos el correo que indicaste al inicio:{' '}
+                      <strong className="text-[#181818] font-medium">
+                        {correo.trim().toLowerCase()}
+                      </strong>
+                    </div>
+                  ) : (
+                    <div>
+                      <label
+                        htmlFor="ritual-datos-correo"
+                        className="block text-sm font-medium text-[#181818] mb-1.5"
+                      >
+                        Correo electrónico *
+                      </label>
+                      <input
+                        id="ritual-datos-correo"
+                        type="email"
+                        required
+                        value={correo}
+                        onChange={(e) => {
+                          setCorreo(e.target.value);
+                          setErrorDescubrimiento(null);
+                        }}
+                        placeholder="tu@correo.com"
+                        className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                  )}
+
                   {errorDescubrimiento && (
                     <div className="p-3.5 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
                       {errorDescubrimiento}
@@ -2563,10 +2774,6 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                       type="button"
                       onClick={() => {
                         setErrorDescubrimiento(null);
-                        if (resultadoDescubrimiento) {
-                          setModo('descubrimiento_revelacion');
-                          return;
-                        }
                         setPasoVerbalizacion(3);
                         setModo('descubrimiento_verbalizacion');
                       }}
@@ -2577,12 +2784,15 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                     </DinkyMotionButton>
                     <DinkyMotionButton
                       type="submit"
-                      disabled={!nombre.trim() || !telefono.trim()}
+                      disabled={
+                        !nombrePilaRitual.trim() ||
+                        !apellidoRitual.trim() ||
+                        !telefono.trim() ||
+                        !correo.trim()
+                      }
                       className="px-6 py-2.5 bg-[#9E2A2B] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#822223] disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-2 whitespace-nowrap"
                     >
-                      {resultadoDescubrimiento
-                        ? 'Continuar al agendado'
-                        : 'Revelar mi arquetipo'}
+                      Continuar
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </DinkyMotionButton>
                   </div>
@@ -2674,11 +2884,11 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                         }
                         transition={
                           reducedMotion
-                            ? { duration: 0.2 }
+                            ? { duration: 0.25 }
                             : {
-                                duration: seleccionado ? 0.4 : 0.35,
-                                delay: idx * 0.08,
-                                ease: [0.16, 1, 0.3, 1],
+                                duration: seleccionado ? 0.55 : 0.65,
+                                delay: idx * 0.14,
+                                ease: [0.22, 1, 0.36, 1],
                               }
                         }
                         className="text-left flex"
@@ -2689,6 +2899,8 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                           seleccionado={seleccionado}
                           indicadorSuperior={indicadorBloque}
                           pieContenido={pieBloque}
+                          revelada={bloqueRevelado || haySeleccion}
+                          delayVolteoMs={reducedMotion || haySeleccion ? 0 : idx * 550}
                         />
                       </motion.button>
                     );
@@ -3583,11 +3795,16 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                       onClick={() => {
                         if (!categoriaVerbalizacion || calculandoArquetipo) return;
                         setErrorDescubrimiento(null);
-                        void handleRevelarArquetipo();
+                        if (nombre.trim() && !nombrePilaRitual && !apellidoRitual) {
+                          const partes = separarNombreCompleto(nombre);
+                          setNombrePilaRitual(partes.nombre);
+                          setApellidoRitual(partes.apellido);
+                        }
+                        setModo('descubrimiento_datos');
                       }}
                       className="px-5 py-2.5 bg-[#9E2A2B] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#822223] disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-2 whitespace-nowrap"
                     >
-                      Revelar mi arquetipo
+                      Continuar
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </DinkyMotionButton>
                   </div>
@@ -3887,207 +4104,267 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
               })()}
             </motion.div>
 
-            <div className="bg-[#141517] border border-[#C87D55]/35 rounded-[4px] p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center gap-5">
-              <div
-                aria-hidden="true"
-                className="w-20 h-24 sm:w-24 sm:h-28 rounded-[4px] bg-[#232629] border border-[#C87D55]/45 flex items-center justify-center shrink-0"
-              >
-                <svg
-                  viewBox="0 0 80 96"
-                  className="w-14 h-16"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <rect
-                    x="10"
-                    y="14"
-                    width="60"
-                    height="68"
-                    rx="5"
-                    stroke="#C87D55"
-                    strokeWidth="1.5"
-                    strokeOpacity="0.85"
-                  />
-                  <rect
-                    x="15"
-                    y="19"
-                    width="50"
-                    height="58"
-                    rx="3"
-                    stroke="#D4A373"
-                    strokeWidth="1"
-                    strokeOpacity="0.35"
-                  />
-                  <path
-                    d="M10 34L40 54L70 34"
-                    stroke="#C87D55"
-                    strokeWidth="1.5"
-                    strokeOpacity="0.85"
-                  />
-                  <path
-                    d="M40 43L48 53L40 63L32 53L40 43Z"
-                    fill="#141517"
-                    stroke="#E2B48A"
-                    strokeWidth="1.5"
-                  />
-                  <circle cx="40" cy="53" r="2" fill="#E2B48A" />
-                </svg>
-              </div>
-
-              <div className="space-y-1.5">
-                <h2 className="font-display text-lg sm:text-xl font-semibold uppercase tracking-wide text-[#F5F5F3]">
-                  Tu Cédula de Autor está casi lista
-                </h2>
-                <p className="text-xs sm:text-sm text-[#B8BCC2] leading-relaxed">
-                  Falta la última parte del ritual, que haremos juntos el día de tu primera cita. Ahí completaremos los detalles y te la entregaremos.
-                </p>
-              </div>
-            </div>
-
-            {/* F.3 Enviar arquetipo por correo (aunque no agende) */}
-            <div className="bg-[#141517] border border-white/15 rounded-[4px] p-5 space-y-4">
-              {correoArquetipoEnviado ? (
-                <div
-                  role="status"
-                  className="flex items-start gap-3 text-xs sm:text-sm text-[#F5F5F3]"
-                >
-                  <CheckCircle2
-                    className="w-5 h-5 text-[#D4A373] shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <p className="leading-relaxed">
-                    Tu arquetipo se enviará a{' '}
-                    <strong className="font-semibold text-[#D4A373]">
-                      {correoArquetipoEnviado}
-                    </strong>
-                    . Próximamente habilitaremos el envío automático.
-                  </p>
-                </div>
-              ) : mostrarFormCorreoArquetipo ? (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void ejecutarEnvioCorreoArquetipo(
-                      correoArquetipoInput,
-                      nombreArquetipoInput,
-                    );
-                  }}
-                  className="space-y-3"
-                >
-                  <div className="text-sm font-medium text-[#F5F5F3]">
-                    Ingresa tu correo para enviarte tu arquetipo
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label
-                        htmlFor="revelacion-correo-input"
-                        className="block text-xs text-[#B8BCC2] mb-1"
-                      >
-                        Correo electrónico *
-                      </label>
-                      <input
-                        id="revelacion-correo-input"
-                        type="email"
-                        required
-                        value={correoArquetipoInput}
-                        onChange={(e) => setCorreoArquetipoInput(e.target.value)}
-                        placeholder="tu@correo.com"
-                        className="dinky-input-dark w-full px-3.5 py-2 text-sm placeholder:text-[#6E7378]"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="revelacion-nombre-input"
-                        className="block text-xs text-[#B8BCC2] mb-1"
-                      >
-                        Tu nombre (opcional)
-                      </label>
-                      <input
-                        id="revelacion-nombre-input"
-                        type="text"
-                        value={nombreArquetipoInput}
-                        onChange={(e) => setNombreArquetipoInput(e.target.value)}
-                        placeholder="Cómo quieres que te llamemos"
-                        className="dinky-input-dark w-full px-3.5 py-2 text-sm placeholder:text-[#6E7378]"
-                      />
-                    </div>
-                  </div>
-                  <label className="flex items-start gap-2.5 text-xs text-[#B8BCC2] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={consentimientoArquetipo}
-                      onChange={(e) =>
-                        setConsentimientoArquetipo(e.target.checked)
-                      }
-                      className="mt-0.5 w-3.5 h-3.5 accent-[#9E2A2B] shrink-0"
-                    />
-                    <span>
-                      Autorizo guardar mi correo y resultado para que el estudio pueda enviarme mi arquetipo.
-                    </span>
-                  </label>
-                  {errorCorreoArquetipo && (
-                    <div className="p-2.5 bg-[#2A1715] border border-[#C87D55]/60 rounded-[4px] text-xs text-[#FECACA]">
-                      {errorCorreoArquetipo}
-                    </div>
-                  )}
-                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                    <DinkyMotionButton
-                      type="button"
-                      onClick={() => {
-                        setMostrarFormCorreoArquetipo(false);
-                        setErrorCorreoArquetipo(null);
-                      }}
-                      className="px-3.5 py-2 border border-white/20 text-xs font-medium text-[#B8BCC2] hover:text-[#F5F5F3] rounded-[4px] transition-colors whitespace-nowrap"
-                    >
-                      Cancelar
-                    </DinkyMotionButton>
-                    <DinkyMotionButton
-                      type="submit"
-                      disabled={enviandoCorreoArquetipo}
-                      className="px-4 py-2 bg-[#D4A373] hover:bg-[#C87D55] text-[#181818] text-xs font-semibold rounded-[4px] transition-colors inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
-                    >
-                      <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-                      {enviandoCorreoArquetipo
-                        ? 'Guardando...'
-                        : 'Confirmar envío'}
-                    </DinkyMotionButton>
-                  </div>
-                </form>
-              ) : (
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="text-xs text-[#B8BCC2]">
-                    ¿Prefieres guardar tu resultado sin agendar fecha todavía?
-                  </div>
-                  <DinkyMotionButton
-                    type="button"
-                    disabled={enviandoCorreoArquetipo}
-                    onClick={handleClickEnviarArquetipoCorreo}
-                    className="px-4 py-2.5 border border-[#D4A373]/60 bg-white/5 hover:bg-white/10 text-xs sm:text-sm font-medium text-[#F5F5F3] rounded-[4px] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
-                  >
-                    <Mail className="w-4 h-4 text-[#D4A373]" aria-hidden="true" />
-                    {enviandoCorreoArquetipo
-                      ? 'Guardando...'
-                      : 'Enviar mi arquetipo a mi correo'}
-                  </DinkyMotionButton>
-                </div>
-              )}
-              {!mostrarFormCorreoArquetipo && errorCorreoArquetipo && (
-                <div className="p-2.5 bg-[#2A1715] border border-[#C87D55]/60 rounded-[4px] text-xs text-[#FECACA]">
-                  {errorCorreoArquetipo}
-                </div>
-              )}
-            </div>
-
             <div className="pt-6 border-t border-white/15 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="text-xs text-[#B8BCC2]">
+                Tu arquetipo quedó asociado a{' '}
+                <strong className="text-[#F5F5F3] font-medium">
+                  {correo.trim().toLowerCase() || 'tu perfil'}
+                </strong>
+                . Ahora te entregaremos tu Cédula de Autor.
+              </div>
+              <DinkyMotionButton
+                type="button"
+                onClick={() => {
+                  setErrorDescubrimiento(null);
+                  setModo('descubrimiento_filtro');
+                }}
+                className="px-6 py-3 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+              >
+                Continuar a mi Cédula de Autor
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </DinkyMotionButton>
+            </div>
+          </motion.section>
+        ) : modo === 'descubrimiento_filtro' && resultadoDescubrimiento ? (
+          <motion.section
+            key="filtro-demografico"
+            {...screenMotionProps}
+            className="dinky-paper-sheet p-6 sm:p-8 space-y-6"
+          >
+            <BinderClip align="right" />
+            <div className="space-y-2 border-b border-[#181818]/15 pb-4">
+              <div className="font-heading text-xs uppercase tracking-wider text-[#9E2A2B]">
+                Opcional · Menos de 10 segundos
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[#181818] leading-tight">
+                Un último paso antes de entregarte tu Cédula
+              </h1>
+              <p className="text-sm text-[#55534D]">
+                Solo 4 preguntas rápidas. Puedes saltarlas si prefieres.
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              <fieldset className="space-y-2.5">
+                <legend className="text-sm font-medium text-[#181818]">
+                  1. ¿Ya te has tatuado?
+                </legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {YA_TATUADO_OPCIONES.map((op) => {
+                    const activo = yaTatuado === op;
+                    return (
+                      <button
+                        key={op}
+                        type="button"
+                        onClick={() => {
+                          setYaTatuado(op);
+                          if (op === 'No') setCantidadTatuajes('');
+                        }}
+                        className={`p-3.5 text-sm border rounded-[4px] transition-colors font-medium ${
+                          activo
+                            ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
+                            : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
+                        }`}
+                      >
+                        {op}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              {yaTatuado === 'Sí' && (
+                <fieldset className="space-y-2.5">
+                  <legend className="text-sm font-medium text-[#181818]">
+                    2. ¿Cuántos aproximadamente?
+                  </legend>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {CANTIDAD_TATUAJES_OPCIONES.map((op) => {
+                      const activo = cantidadTatuajes === op;
+                      return (
+                        <button
+                          key={op}
+                          type="button"
+                          onClick={() => setCantidadTatuajes(op)}
+                          className={`p-3 text-sm border rounded-[4px] transition-colors font-medium ${
+                            activo
+                              ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
+                              : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
+                          }`}
+                        >
+                          {op}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
+
+              <fieldset className="space-y-2.5">
+                <legend className="text-sm font-medium text-[#181818]">
+                  {yaTatuado === 'Sí' ? '3.' : '2.'} ¿Tienes alguna modificación corporal?
+                </legend>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {MODIFICACIONES_OPCIONES.map((op) => {
+                    const activo = modificaciones === op;
+                    return (
+                      <button
+                        key={op}
+                        type="button"
+                        onClick={() => setModificaciones(op)}
+                        className={`p-3 text-sm border rounded-[4px] transition-colors font-medium ${
+                          activo
+                            ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
+                            : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
+                        }`}
+                      >
+                        {op}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <fieldset className="space-y-2.5">
+                <legend className="text-sm font-medium text-[#181818]">
+                  {yaTatuado === 'Sí' ? '4.' : '3.'} ¿Qué te interesa más para tu próximo tatuaje?
+                </legend>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {ESTILO_INTERES_OPCIONES.map((op) => {
+                    const activo = estiloInteres === op;
+                    return (
+                      <button
+                        key={op}
+                        type="button"
+                        onClick={() => setEstiloInteres(op)}
+                        className={`p-3 text-sm border rounded-[4px] transition-colors font-medium ${
+                          activo
+                            ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
+                            : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
+                        }`}
+                      >
+                        {op}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </div>
+
+            <div className="pt-5 border-t border-[#181818]/15 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+              <DinkyMotionButton
+                type="button"
+                disabled={guardandoFiltro}
+                onClick={() => void handleGuardarFiltroDemografico(true)}
+                className="px-5 py-2.5 border border-[#181818]/25 bg-[#F4F1EA] hover:bg-white text-xs sm:text-sm font-medium text-[#181818] rounded-[4px] transition-colors whitespace-nowrap disabled:opacity-50"
+              >
+                Prefiero no responder
+              </DinkyMotionButton>
+
+              <DinkyMotionButton
+                type="button"
+                disabled={guardandoFiltro}
+                onClick={() => void handleGuardarFiltroDemografico(false)}
+                className="px-6 py-2.5 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50"
+              >
+                {guardandoFiltro ? 'Guardando...' : 'Ver mi Cédula de Autor'}
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </DinkyMotionButton>
+            </div>
+          </motion.section>
+        ) : modo === 'descubrimiento_cedula' && resultadoDescubrimiento ? (
+          <motion.section
+            key="cedula-autor-publica"
+            {...screenMotionProps}
+            className="space-y-6"
+          >
+            {(() => {
+              const correoLimpioCedula = correo.trim().toLowerCase();
+              const sintesis = calcularSintesisPublica({ intento1, intento2 });
+              const notasPreview = [
+                sintesis ? `Síntesis figura: ${sintesis}` : '',
+                intento1.trim() ? `Intento 1: ${intento1.trim()}` : '',
+                intento2.trim() ? `Intento 2: ${intento2.trim()}` : '',
+                categoriaVerbalizacion ? `Categoría: ${categoriaVerbalizacion}` : '',
+              ]
+                .filter(Boolean)
+                .join('\n');
+              const sesionCedulaPreview: Sesion = {
+                ID_sesion: ritualGuardado?.sesionId || 'RITUAL',
+                Cliente_ID: ritualGuardado?.clienteId || 'CLI-RITUAL',
+                Correo_cliente: correoLimpioCedula,
+                Fecha_sesión: fechaTentativa || new Date().toISOString().slice(0, 10),
+                Bloque_I: bloqueI,
+                Bloque_II: bloqueII,
+                Bloque_III: bloqueIII,
+                Bloque_IV: bloqueIV,
+                Matiz_III: matizIII,
+                Detalle_V: '',
+                Origen_V: '',
+                Transformación_V: '',
+                Nombre_V: sintesis,
+                Notas_sesión: notasPreview,
+                Estilo: resultadoDescubrimiento.Estilo_recomendado,
+                Tamaño: resultadoDescubrimiento.Tamaño_recomendado,
+                Zona: piezasCita[0]?.Zona || zonaCuerpo || 'Por definir',
+                Sesiones_estimadas: resultadoDescubrimiento.Sesiones_recomendadas,
+                Nivel_detalle: '',
+                Cover_up: '',
+                Monto_acordado: '',
+                Tipo_monto: '',
+                Notas_pago: '',
+                Presupuesto_cliente: rangoPresupuesto,
+                Analisis_presupuesto: '',
+                Estado: 'Pendiente',
+                Arquetipo: resultadoDescubrimiento.Arquetipo,
+                Consistencia: resultadoDescubrimiento.Consistencia,
+                Estilo_recomendado: resultadoDescubrimiento.Estilo_recomendado,
+                Tamaño_recomendado: resultadoDescubrimiento.Tamaño_recomendado,
+                Sesiones_recomendadas: resultadoDescubrimiento.Sesiones_recomendadas,
+                Presupuesto_estimado: resultadoDescubrimiento.Presupuesto_estimado,
+                Frase_autor: resultadoDescubrimiento.Frase_autor,
+                Codigo_cita: ritualGuardado?.codigoCita,
+              };
+              const clienteCedulaPreview: Cliente = {
+                ID_cliente: ritualGuardado?.clienteId || 'CLI-RITUAL',
+                Nombre: nombre.trim() || correoLimpioCedula,
+                Correo: correoLimpioCedula,
+                Teléfono: telefono.trim(),
+                Nro_cedula: '',
+                Edad: edadValida,
+                Género: '',
+                Canal_captacion: '',
+                Alergias: '',
+                Consentimiento: true,
+                Timestamp_consentimiento: new Date().toISOString(),
+                Tipo_cliente: 'Nuevo',
+                Notas: '',
+                Estilo_deseado: resultadoDescubrimiento.Estilo_recomendado,
+                Color_deseado: '',
+                Nivel_detalle_deseado: '',
+                Imagen_referencia_url: '',
+                Fecha_registro: new Date().toISOString(),
+                Ya_tatuado: yaTatuado || undefined,
+                Cantidad_tatuajes: yaTatuado === 'Sí' ? cantidadTatuajes || undefined : undefined,
+                Modificaciones: modificaciones || undefined,
+                Estilo_interes: estiloInteres || undefined,
+              };
+              return (
+                <CedulaAutorCard
+                  sesion={sesionCedulaPreview}
+                  cliente={clienteCedulaPreview}
+                />
+              );
+            })()}
+
+            <div className="bg-[#232629]/95 text-[#F5F5F3] border border-[#6E7378] rounded-[4px] p-5 sm:p-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <DinkyMotionButton
                 type="button"
                 disabled={enviandoCorreoArquetipo}
                 onClick={() => void handleSoloQueriaDescubrir()}
                 className="px-5 py-3 border border-white/25 text-xs sm:text-sm font-medium text-[#F5F5F3] hover:bg-white/10 rounded-[4px] transition-colors whitespace-nowrap disabled:opacity-60"
               >
-                {enviandoCorreoArquetipo
-                  ? 'Guardando perfil...'
-                  : 'Solo quería descubrir mi arquetipo'}
+                Solo quería descubrir
               </DinkyMotionButton>
 
               <DinkyMotionButton
@@ -4095,7 +4372,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                 onClick={handleAgendarConArquetipo}
                 className="px-6 py-3 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
               >
-                Quiero agendar mi cita con este arquetipo
+                Quiero agendar
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </DinkyMotionButton>
             </div>
@@ -4432,10 +4709,11 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                     Sección 2: Pre-cita
                   </h2>
 
-                  {resumenRecurrente && (
+                  {(resumenRecurrente || tieneDescubrimientoPreseleccionado) && (
                     <div className="p-3.5 dinky-paper-inset rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="text-[#181818]">
-                        Contacto prellenado: <strong>{nombre}</strong> · {correo}
+                        Contacto listo: <strong>{nombre}</strong> · {correo}
+                        {telefono.trim() ? ` · ${formatearTelefono(telefono)}` : ''}
                       </span>
                       <button
                         type="button"
@@ -4588,12 +4866,12 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                     type="button"
                     onClick={() => {
                       setError(null);
-                      setModo('descubrimiento_revelacion');
+                      setModo('descubrimiento_cedula');
                     }}
                     className="px-4 py-2.5 border border-[#181818]/25 bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] hover:bg-white transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                    Volver a mi arquetipo
+                    Volver a mi Cédula
                   </DinkyMotionButton>
                 ) : (
                   <div />

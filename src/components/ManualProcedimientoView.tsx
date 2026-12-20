@@ -414,6 +414,8 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
   const [guardandoProgreso, setGuardandoProgreso] = useState(false);
   const [generandoPdf, setGenerandoPdf] = useState(false);
   const [avisoPdf, setAvisoPdf] = useState<string | null>(null);
+  const [editorialAbierto, setEditorialAbierto] = useState(false);
+  const editorialIframeRef = React.useRef<HTMLIFrameElement | null>(null);
 
   React.useEffect(() => {
     const onOnline = () => setSinConexion(false);
@@ -750,6 +752,14 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <DinkyMotionButton
             type="button"
+            onClick={() => setEditorialAbierto(true)}
+            className="px-3.5 py-2 border border-[#D4A373]/70 bg-[#1B1D21] hover:border-[#E2B48A] text-[#F4F1EA] text-xs font-medium rounded-[4px] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
+            Manual Editorial (21 cartas)
+          </DinkyMotionButton>
+          <DinkyMotionButton
+            type="button"
             onClick={() => window.print()}
             className="px-3.5 py-2 border border-[#6E7378]/60 bg-[#232629] hover:border-[#D4A373]/70 text-[#F5F5F3] text-xs font-medium rounded-[4px] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
           >
@@ -767,6 +777,59 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
           </DinkyMotionButton>
         </div>
       </div>
+
+      {editorialAbierto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Manual de Operación del Método DINKY — Edición de Autor"
+          className="no-print fixed inset-0 z-50 bg-[#141517]/92 backdrop-blur-sm flex flex-col p-3 sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#1D2024] border border-[#C87D55]/50 border-b-0 rounded-t-[4px] px-4 py-3">
+            <div className="min-w-0">
+              <div className="text-xs font-heading uppercase tracking-widest text-[#D4A373]">
+                Edición de Autor · 14 capítulos · 21 cartas
+              </div>
+              <div className="text-sm font-semibold text-[#F5F5F3] truncate">
+                Manual de Operación del Método DINKY
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => editorialIframeRef.current?.contentWindow?.print()}
+                className="px-3 py-1.5 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                Imprimir / Guardar PDF
+              </button>
+              <a
+                href="/manual-dinky-edicion-autor.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 border border-[#6E7378]/60 hover:border-[#D4A373] text-[#F4F1EA] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                Abrir pestaña
+              </a>
+              <button
+                type="button"
+                onClick={() => setEditorialAbierto(false)}
+                aria-label="Cerrar manual editorial"
+                className="p-1.5 border border-[#6E7378]/60 hover:border-[#F5F5F3] text-[#B8BCC2] hover:text-[#F5F5F3] rounded-[4px] transition-colors"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          <iframe
+            ref={editorialIframeRef}
+            src="/manual-dinky-edicion-autor.html"
+            title="Manual de Operación del Método DINKY — Edición de Autor"
+            className="flex-1 w-full bg-[#141517] border border-[#C87D55]/50 rounded-b-[4px]"
+          />
+        </div>
+      )}
 
       {avisoPdf && (
         <div

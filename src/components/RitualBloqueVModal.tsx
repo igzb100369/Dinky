@@ -156,7 +156,7 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
       avanceTimerRef.current = null;
       setDireccion('next');
       setPaso(siguientePaso);
-    }, 180);
+    }, 380);
   };
 
   const handleAtras = () => {
@@ -234,19 +234,73 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
         {/* Cabecera y barra de progreso */}
         <header className="space-y-4 border-b border-[#6E7378]/40 pb-5">
           <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <div className="text-xs text-[#D4A373] flex flex-wrap items-center gap-2 tabular-nums">
-                <span className="font-semibold text-[#E2B48A]">
-                  Pregunta {paso} de 4
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="text-[#B8BCC2]">{nombreCliente}</span>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono text-[#B8BCC2]">{sesionId}</span>
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="carta0-scene w-14 sm:w-16 aspect-[385/600] shrink-0">
+                <motion.div
+                  key={`bv-card-${paso}`}
+                  initial={reducedMotion ? { rotateY: 180 } : { rotateY: 0 }}
+                  animate={{ rotateY: 180 }}
+                  transition={{
+                    duration: reducedMotion ? 0.01 : 1.4,
+                    delay: reducedMotion ? 0 : 0.3,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  style={{ transformStyle: 'preserve-3d' }}
+                  className="relative w-full h-full"
+                >
+                  <div className="carta0-face absolute inset-0 rounded-[4px] overflow-hidden border border-[#C87D55]/60">
+                    <img
+                      src="/cartas/reverso.jpg"
+                      alt="Reverso oficial DINKY"
+                      className="w-full h-full object-fill block"
+                    />
+                  </div>
+                  <div className="carta0-face carta0-face-front absolute inset-0 rounded-[4px] overflow-hidden border border-[#C87D55]/75">
+                    <img
+                      src={
+                        paso === 1
+                          ? '/cartas/V.A-el-detalle.jpg'
+                          : paso === 2
+                            ? '/cartas/V.B-el-origen.jpg'
+                            : paso === 3
+                              ? '/cartas/V.C-la-transformacion.jpg'
+                              : '/cartas/V.D-el-nombre.jpg'
+                      }
+                      alt={
+                        paso === 1
+                          ? 'XVII El Detalle'
+                          : paso === 2
+                            ? 'XVIII El Origen'
+                            : paso === 3
+                              ? 'XIX La Transformación'
+                              : 'XX El Nombre'
+                      }
+                      className="w-full h-full object-cover block"
+                    />
+                  </div>
+                </motion.div>
               </div>
-              <p className="text-xs font-heading uppercase tracking-wider text-[#B8BCC2]">
-                Ritual de cierre · Bloque V
-              </p>
+              <div className="space-y-1 min-w-0">
+                <div className="text-xs text-[#D4A373] flex flex-wrap items-center gap-2 tabular-nums">
+                  <span className="font-semibold text-[#E2B48A]">
+                    Pregunta {paso} de 4
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-[#B8BCC2]">{nombreCliente}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono text-[#B8BCC2]">{sesionId}</span>
+                </div>
+                <p className="text-xs font-heading uppercase tracking-wider text-[#B8BCC2]">
+                  Ritual de cierre · Bloque V ·{' '}
+                  {paso === 1
+                    ? 'XVII El Detalle'
+                    : paso === 2
+                      ? 'XVIII El Origen'
+                      : paso === 3
+                        ? 'XIX La Transformación'
+                        : 'XX El Nombre'}
+                </p>
+              </div>
             </div>
 
             <DinkyMotionButton
@@ -287,8 +341,8 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                 : { opacity: 0, y: direccion === 'next' ? -14 : 14 }
             }
             transition={{
-              duration: reducedMotion ? 0.2 : 0.4,
-              ease: [0.16, 1, 0.3, 1],
+              duration: reducedMotion ? 0.25 : 0.75,
+              ease: [0.22, 1, 0.36, 1],
             }}
             className="space-y-6"
           >

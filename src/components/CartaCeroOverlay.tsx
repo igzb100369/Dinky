@@ -38,8 +38,8 @@ export const CartaCeroOverlay: React.FC<CartaCeroOverlayProps> = ({
       exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -16 }}
       transition={
         reducedMotion
-          ? { duration: 0.2 }
-          : { duration: 0.5, ease: [0.16, 1, 0.3, 1] }
+          ? { duration: 0.25 }
+          : { duration: 0.85, ease: [0.22, 1, 0.36, 1] }
       }
       className="fixed inset-0 z-50 bg-[#141517] text-[#F5F5F3] flex flex-col justify-between overflow-y-auto"
     >
@@ -67,8 +67,8 @@ export const CartaCeroOverlay: React.FC<CartaCeroOverlayProps> = ({
             }
             transition={
               reducedMotion
-                ? { duration: 0.2 }
-                : { duration: 0.55, delay: idx * 0.15, ease: [0.16, 1, 0.3, 1] }
+                ? { duration: 0.25 }
+                : { duration: 0.85, delay: idx * 0.22, ease: [0.22, 1, 0.36, 1] }
             }
             className={`absolute ${vela.size} flex items-center justify-center`}
           >
@@ -94,7 +94,7 @@ export const CartaCeroOverlay: React.FC<CartaCeroOverlayProps> = ({
       </div>
 
       <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 sm:px-10 py-8">
-        <div className="carta0-scene w-full max-w-md">
+        <div className="carta0-scene w-full max-w-[290px] sm:max-w-[330px]">
           <motion.div
             initial={
               reducedMotion
@@ -108,68 +108,31 @@ export const CartaCeroOverlay: React.FC<CartaCeroOverlayProps> = ({
             }
             transition={
               reducedMotion
-                ? { duration: 0.2 }
-                : { duration: 1.75, delay: 0.25, ease: [0.22, 1, 0.36, 1] }
+                ? { duration: 0.25 }
+                : { duration: 2.1, delay: 0.55, ease: [0.22, 1, 0.36, 1] }
             }
             style={{ transformStyle: 'preserve-3d' }}
-            className="relative w-full min-h-[340px] sm:min-h-[380px]"
+            className="relative w-full aspect-[385/600]"
           >
-            {/* Reverso inicial de la carta antes del giro */}
-            <div className="carta0-face absolute inset-0 rounded-[4px] bg-[#1D2024] border border-[#C87D55]/55 p-6 flex flex-col items-center justify-center shadow-[0_18px_38px_rgba(0,0,0,0.65)]">
-              <div className="w-full h-full rounded-[2px] border border-[#D4A373]/25 flex flex-col items-center justify-center gap-4 p-6 text-center">
-                <svg
-                  viewBox="0 0 80 80"
-                  className="w-16 h-16"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <rect
-                    x="14"
-                    y="14"
-                    width="52"
-                    height="52"
-                    rx="2"
-                    transform="rotate(45 40 40)"
-                    stroke="#C87D55"
-                    strokeWidth="1.25"
-                    strokeOpacity="0.85"
-                  />
-                  <circle
-                    cx="40"
-                    cy="40"
-                    r="10"
-                    stroke="#D4A373"
-                    strokeWidth="1.25"
-                  />
-                  <circle cx="40" cy="40" r="2.5" fill="#E2B48A" />
-                </svg>
-                <span className="font-display text-xs tracking-[0.22em] uppercase text-[#B8BCC2]">
-                  El Tratado del Trazo
-                </span>
-              </div>
+            {/* Reverso oficial original antes del giro */}
+            <div className="carta0-face absolute inset-0 rounded-[8px] overflow-hidden border border-[#C87D55]/65 shadow-[0_18px_38px_rgba(0,0,0,0.65)]">
+              <img
+                src="/cartas/reverso.jpg"
+                alt="Reverso oficial del mazo DINKY"
+                className="w-full h-full object-fill block"
+              />
             </div>
 
             {/* Anverso revelado tras el giro 3D */}
-            <div className="carta0-face carta0-face-front absolute inset-0 rounded-[4px] bg-[#232629] border border-[#C87D55]/70 p-5 sm:p-6 flex flex-col shadow-[0_18px_38px_rgba(0,0,0,0.65)]">
-              <div className="flex-1 rounded-[2px] border border-[#D4A373]/30 p-6 sm:p-8 flex flex-col justify-between text-center">
-                <div className="space-y-2">
-                  <div
-                    id="carta-cero-titulo"
-                    className="font-heading text-xs uppercase tracking-[0.22em] text-[#D4A373] font-medium"
-                  >
-                    {CARTA_0_NARRATIVA.etiqueta}
-                  </div>
-                  <div className="w-12 h-px bg-[#C87D55]/45 mx-auto" />
-                </div>
-
-                <blockquote className="font-serif italic text-lg sm:text-xl text-[#F5F5F3] leading-relaxed my-6">
-                  &ldquo;{CARTA_0_NARRATIVA.texto}&rdquo;
-                </blockquote>
-
-                <div className="text-[11px] text-[#B8BCC2] tracking-wide">
-                  Umbral de apertura · Sin registro previo
-                </div>
-              </div>
+            <div className="carta0-face carta0-face-front absolute inset-0 rounded-[8px] overflow-hidden border border-[#C87D55]/75 shadow-[0_18px_38px_rgba(0,0,0,0.65)]">
+              <img
+                src="/cartas/0-el-tratado.jpg"
+                alt={`${CARTA_0_NARRATIVA.etiqueta}: ${CARTA_0_NARRATIVA.texto}`}
+                className="w-full h-full object-cover block"
+              />
+              <span id="carta-cero-titulo" className="sr-only">
+                {CARTA_0_NARRATIVA.etiqueta}
+              </span>
             </div>
           </motion.div>
         </div>
@@ -179,8 +142,8 @@ export const CartaCeroOverlay: React.FC<CartaCeroOverlayProps> = ({
           animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
           transition={
             reducedMotion
-              ? { duration: 0.2 }
-              : { duration: 0.45, delay: 1.45, ease: [0.16, 1, 0.3, 1] }
+              ? { duration: 0.25 }
+              : { duration: 0.85, delay: 2.35, ease: [0.22, 1, 0.36, 1] }
           }
           className="mt-8"
         >

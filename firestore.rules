@@ -138,7 +138,8 @@ service cloud.firestore {
         'Timestamp_consentimiento', 'Tipo_cliente', 'Notas',
         'Estilo_deseado', 'Color_deseado', 'Nivel_detalle_deseado', 'Imagen_referencia_url',
         'Fecha_registro', 'Veces_ritual', 'Artistas_autorizados',
-        'Foto_cedula_frontal', 'Foto_cedula_trasera'
+        'Foto_cedula_frontal', 'Foto_cedula_trasera',
+        'Ya_tatuado', 'Cantidad_tatuajes', 'Modificaciones', 'Estilo_interes'
       ]) &&
       isValidId(data.ID_cliente) &&
       data.Nombre is string && data.Nombre.size() >= 1 && data.Nombre.size() <= 160 &&
@@ -161,7 +162,11 @@ service cloud.firestore {
       (!('Veces_ritual' in data) || (data.Veces_ritual is int && data.Veces_ritual >= 0 && data.Veces_ritual <= 10000)) &&
       (!('Artistas_autorizados' in data) || isValidArtistasAutorizadosList(data.Artistas_autorizados)) &&
       (!('Foto_cedula_frontal' in data) || isValidDataImageOrUrl(data.Foto_cedula_frontal, 350000)) &&
-      (!('Foto_cedula_trasera' in data) || isValidDataImageOrUrl(data.Foto_cedula_trasera, 350000));
+      (!('Foto_cedula_trasera' in data) || isValidDataImageOrUrl(data.Foto_cedula_trasera, 350000)) &&
+      (!('Ya_tatuado' in data) || data.Ya_tatuado in ['', 'Sí', 'No']) &&
+      (!('Cantidad_tatuajes' in data) || data.Cantidad_tatuajes in ['', '1-3', '4-10', 'Más de 10']) &&
+      (!('Modificaciones' in data) || data.Modificaciones in ['', 'Piercings', 'Expansiones', 'Ninguna']) &&
+      (!('Estilo_interes' in data) || data.Estilo_interes in ['', 'Línea fina', 'Blackwork', 'Color', 'Realismo', 'No lo sé']);
     }
 
     function isValidArtistasAutorizadosList(lista) {
@@ -478,7 +483,8 @@ service cloud.firestore {
         !('Artistas_autorizados' in data) &&
         !('Foto_cedula_frontal' in data) &&
         !('Foto_cedula_trasera' in data) &&
-        existsAfter(/databases/$(database)/documents/correos_unicos/$(data.Correo));
+        existsAfter(/databases/$(database)/documents/correos_unicos/$(data.Correo)) &&
+        getAfter(/databases/$(database)/documents/correos_unicos/$(data.Correo)).data.clienteId == clienteId;
     }
 
     function isValidBloqueI(val) {
@@ -671,6 +677,7 @@ service cloud.firestore {
           isValidPublicIntakeEscenarioSinDescubrimiento(data) ||
           isValidPublicIntakeEscenarioConDescubrimiento(data)
         ) &&
+        existsAfter(/databases/$(database)/documents/clientes/$(data.Cliente_ID)) &&
         isValidPublicIntakeClienteRef(
           data,
           getAfter(/databases/$(database)/documents/clientes/$(data.Cliente_ID)).data
@@ -783,7 +790,8 @@ service cloud.firestore {
               'Canal_captacion', 'Alergias', 'Consentimiento', 'Timestamp_consentimiento',
               'Tipo_cliente', 'Notas',
               'Estilo_deseado', 'Color_deseado', 'Nivel_detalle_deseado', 'Imagen_referencia_url',
-              'Veces_ritual', 'Artistas_autorizados', 'Foto_cedula_frontal', 'Foto_cedula_trasera'
+              'Veces_ritual', 'Artistas_autorizados', 'Foto_cedula_frontal', 'Foto_cedula_trasera',
+              'Ya_tatuado', 'Cantidad_tatuajes', 'Modificaciones', 'Estilo_interes'
             ])) ||
           (isActiveArtista() &&
             isArtistAuthorizedOnClienteData(existing()) &&
@@ -792,7 +800,8 @@ service cloud.firestore {
               'Canal_captacion', 'Alergias', 'Consentimiento', 'Timestamp_consentimiento',
               'Tipo_cliente', 'Notas',
               'Estilo_deseado', 'Color_deseado', 'Nivel_detalle_deseado', 'Imagen_referencia_url',
-              'Veces_ritual', 'Foto_cedula_frontal', 'Foto_cedula_trasera'
+              'Veces_ritual', 'Foto_cedula_frontal', 'Foto_cedula_trasera',
+              'Ya_tatuado', 'Cantidad_tatuajes', 'Modificaciones', 'Estilo_interes'
             ]))
         );
       allow delete: if isStudioOwner() && isValidId(clienteId);
@@ -854,8 +863,7 @@ service cloud.firestore {
         (isStudioOwner() &&
          incoming().ID_sesion == sesionId &&
          isValidOwnerHistorialEstadosCreate(incoming()) &&
-         (exists(/databases/$(database)/documents/clientes/$(incoming().Cliente_ID)) ||
-          existsAfter(/databases/$(database)/documents/clientes/$(incoming().Cliente_ID)))) ||
+         existsAfter(/databases/$(database)/documents/clientes/$(incoming().Cliente_ID))) ||
         (isActiveArtista() &&
          incoming().ID_sesion == sesionId &&
          'Artista_ID' in incoming() &&

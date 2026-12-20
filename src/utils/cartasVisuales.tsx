@@ -296,12 +296,56 @@ export function obtenerCartaRitualVisual(
   );
 }
 
+export interface CartaEdicionAutor {
+  numero: string;
+  titulo: string;
+  bloque: string;
+  imagenUrl: string;
+  codigoSistema: string;
+  nota?: string;
+}
+
+export const REVERSO_CARTA_URL = '/cartas/reverso.jpg';
+
+export const CARTAS_EDICION_AUTOR: readonly CartaEdicionAutor[] = [
+  { numero: '0', titulo: 'El Tratado', bloque: 'Apertura', imagenUrl: '/cartas/0-el-tratado.jpg', codigoSistema: 'Carta 0' },
+  { numero: 'I', titulo: 'La Línea Recta', bloque: 'Bloque I', imagenUrl: '/cartas/I.A-linea-recta.jpg', codigoSistema: 'I.A' },
+  { numero: 'II', titulo: 'La Mancha', bloque: 'Bloque I', imagenUrl: '/cartas/I.B-mancha.jpg', codigoSistema: 'I.B' },
+  { numero: 'III', titulo: 'El Núcleo Orgánico', bloque: 'Bloque I', imagenUrl: '/cartas/I.C-nucleo-organico.jpg', codigoSistema: 'I.C' },
+  { numero: 'IV', titulo: 'El Vacío', bloque: 'Bloque I', imagenUrl: '/cartas/I.D-vacio.jpg', codigoSistema: 'I.D' },
+  { numero: 'V', titulo: 'El Umbral', bloque: 'Bloque II', imagenUrl: '/cartas/II.A-umbral.jpg', codigoSistema: 'II.A' },
+  { numero: 'VI', titulo: 'El Escudo', bloque: 'Bloque II', imagenUrl: '/cartas/II.B-escudo.jpg', codigoSistema: 'II.B' },
+  { numero: 'VII', titulo: 'El Espejo', bloque: 'Bloque II', imagenUrl: '/cartas/II.C-espejo.jpg', codigoSistema: 'II.C' },
+  { numero: 'VIII', titulo: 'El Eje', bloque: 'Bloque II', imagenUrl: '/cartas/II.D-eje.jpg', codigoSistema: 'II.D' },
+  { numero: 'IX', titulo: 'La Escala', bloque: 'Bloque III', imagenUrl: '/cartas/III.A-escala-grande.jpg', codigoSistema: 'III.A' },
+  { numero: 'X', titulo: 'El Camino', bloque: 'Bloque III', imagenUrl: '/cartas/III.C-camino.jpg', codigoSistema: 'III.C' },
+  { numero: 'XI', titulo: 'Fragmentado', bloque: 'Bloque III', imagenUrl: '/cartas/III.D-fragmentado.jpg', codigoSistema: 'III.D' },
+  { numero: 'XII', titulo: 'El Tiempo', bloque: 'Bloque III', imagenUrl: '/cartas/III.B-escala-pequeno.jpg', codigoSistema: 'III.B', nota: 'Carta oficial asignada al espacio III.B La Contracción del motor de arquetipos.' },
+  { numero: 'XIII', titulo: 'El Peso', bloque: 'Bloque IV', imagenUrl: '/cartas/IV.A-peso.jpg', codigoSistema: 'IV.A' },
+  { numero: 'XIV', titulo: 'El Ritmo', bloque: 'Bloque IV', imagenUrl: '/cartas/IV.B-ritmo.jpg', codigoSistema: 'IV.B' },
+  { numero: 'XV', titulo: 'La Ausencia', bloque: 'Bloque IV', imagenUrl: '/cartas/IV.C-ausencia.jpg', codigoSistema: 'IV.C' },
+  { numero: 'XVI', titulo: 'El Espacio', bloque: 'Bloque IV', imagenUrl: '/cartas/IV.D-espacio.jpg', codigoSistema: 'IV.D' },
+  { numero: 'XVII', titulo: 'El Detalle', bloque: 'Bloque V', imagenUrl: '/cartas/V.A-el-detalle.jpg', codigoSistema: 'Detalle_V' },
+  { numero: 'XVIII', titulo: 'El Origen', bloque: 'Bloque V', imagenUrl: '/cartas/V.B-el-origen.jpg', codigoSistema: 'Origen_V' },
+  { numero: 'XIX', titulo: 'La Transformación', bloque: 'Bloque V', imagenUrl: '/cartas/V.C-la-transformacion.jpg', codigoSistema: 'Transformación_V' },
+  { numero: 'XX', titulo: 'El Nombre', bloque: 'Bloque V', imagenUrl: '/cartas/V.D-el-nombre.jpg', codigoSistema: 'Nombre_V' },
+] as const;
+
 export const CartaRitualVisual: React.FC<{
   opcion: string;
   seleccionado?: boolean;
   compacto?: boolean;
   className?: string;
-}> = ({ opcion, seleccionado = false, compacto = false, className }) => {
+  revelada?: boolean;
+  delayVolteoMs?: number;
+}> = ({
+  opcion,
+  seleccionado = false,
+  compacto = false,
+  className,
+  revelada = true,
+  delayVolteoMs = 0,
+}) => {
   const cfg = obtenerCartaRitualVisual(opcion);
   const [imgError, setImgError] = useState(false);
 
@@ -311,36 +355,77 @@ export const CartaRitualVisual: React.FC<{
 
   if (!cfg) return null;
 
-  return (
-    <div
-      className={`relative w-full overflow-hidden rounded-[3px] border transition-colors ${
-        className ?? (compacto ? 'h-24' : 'h-24 sm:h-36')
-      } ${
-        seleccionado
-          ? 'border-[#C87D55] bg-[#16171A]'
-          : 'border-[#6E7378]/50 bg-[#181A1D]'
-      }`}
-    >
-      {cfg.imagenUrl && !imgError ? (
-        <img
-          src={cfg.imagenUrl}
-          alt={cfg.opcion}
-          onError={() => setImgError(true)}
-          className="w-full h-full object-cover"
-        />
-      ) : (
+  const mostrarFotoReal = Boolean(cfg.imagenUrl) && !imgError;
+
+  const contenedorClase =
+    className ??
+    (mostrarFotoReal
+      ? compacto
+        ? 'w-full max-w-[144px] mx-auto aspect-[385/600]'
+        : 'w-full aspect-[385/600]'
+      : compacto
+        ? 'w-full h-24'
+        : 'w-full h-24 sm:h-36');
+
+  if (!mostrarFotoReal) {
+    return (
+      <div
+        className={`relative overflow-hidden rounded-[6px] border transition-colors ${contenedorClase} ${
+          seleccionado
+            ? 'border-[#C87D55] bg-[#16171A]'
+            : 'border-[#6E7378]/50 bg-[#141517]'
+        }`}
+      >
         <div className="w-full h-full flex items-center justify-center p-2">
           {cfg.svg}
         </div>
-      )}
+        <span className="absolute top-2 left-2.5 px-1.5 py-0.5 rounded-[2px] bg-[#141517]/85 border border-[#6E7378]/55 font-mono text-[10px] tracking-widest text-[#D4A373] uppercase">
+          {cfg.codigo}
+        </span>
+        <span className="absolute bottom-2 right-2.5 px-1.5 py-0.5 rounded-[2px] bg-[#141517]/75 text-[10px] font-medium tracking-wider uppercase text-[#B8BCC2]/95">
+          {cfg.subtitulo}
+        </span>
+      </div>
+    );
+  }
 
-      <span className="absolute top-2 left-2.5 px-1.5 py-0.5 rounded-[2px] bg-[#141517]/85 border border-[#6E7378]/55 font-mono text-[10px] tracking-widest text-[#D4A373] uppercase">
-        {cfg.codigo}
-      </span>
+  return (
+    <div className={`carta0-scene relative ${contenedorClase}`}>
+      <div
+        style={{
+          transformStyle: 'preserve-3d',
+          transform: revelada ? 'rotateY(180deg)' : 'rotateY(0deg)',
+          transition: `transform 1.35s cubic-bezier(0.22, 1, 0.36, 1) ${delayVolteoMs}ms`,
+        }}
+        className="relative w-full h-full"
+      >
+        {/* Reverso oficial DINKY (escalado exactamente a la relación 385:600 sin alterar ni recortar el arte) */}
+        <div
+          className={`carta0-face absolute inset-0 overflow-hidden rounded-[6px] border transition-colors shadow-[0_6px_16px_rgba(24,24,24,0.2)] ${
+            seleccionado ? 'border-[#9E2A2B]' : 'border-[#8C6D46]/50'
+          }`}
+        >
+          <img
+            src={REVERSO_CARTA_URL}
+            alt="Reverso de carta DINKY"
+            className="w-full h-full object-fill block"
+          />
+        </div>
 
-      <span className="absolute bottom-2 right-2.5 px-1.5 py-0.5 rounded-[2px] bg-[#141517]/75 text-[10px] font-medium tracking-wider uppercase text-[#B8BCC2]/95">
-        {cfg.subtitulo}
-      </span>
+        {/* Anverso ilustrado sin marcos negros */}
+        <div
+          className={`carta0-face carta0-face-front absolute inset-0 overflow-hidden rounded-[6px] border transition-colors shadow-[0_6px_16px_rgba(24,24,24,0.22)] ${
+            seleccionado ? 'border-[#9E2A2B]' : 'border-[#8C6D46]/45'
+          }`}
+        >
+          <img
+            src={cfg.imagenUrl}
+            alt={cfg.opcion}
+            onError={() => setImgError(true)}
+            className="w-full h-full object-cover block"
+          />
+        </div>
+      </div>
     </div>
   );
 };
@@ -351,6 +436,8 @@ export const CartaRitualOpcion: React.FC<{
   seleccionado?: boolean;
   indicadorSuperior?: string;
   pieContenido?: React.ReactNode;
+  revelada?: boolean;
+  delayVolteoMs?: number;
   children?: React.ReactNode;
 }> = ({
   opcion,
@@ -358,11 +445,13 @@ export const CartaRitualOpcion: React.FC<{
   seleccionado = false,
   indicadorSuperior,
   pieContenido,
+  revelada = true,
+  delayVolteoMs = 0,
   children,
 }) => {
   return (
     <div
-      className={`w-full h-full flex flex-col justify-between text-left border rounded-[4px] p-3 sm:p-4 gap-2.5 sm:gap-3 transition-shadow select-none ${
+      className={`w-full h-full flex flex-col justify-between text-left border rounded-[6px] p-2.5 sm:p-3.5 gap-2.5 sm:gap-3 transition-shadow select-none ${
         seleccionado
           ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_14px_28px_rgba(158,42,43,0.22),0_0_20px_rgba(212,163,115,0.36)]'
           : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818] hover:shadow-[0_10px_24px_rgba(200,125,85,0.28)]'
@@ -377,8 +466,19 @@ export const CartaRitualOpcion: React.FC<{
             )}
           </div>
         )}
-        <CartaRitualVisual opcion={opcion} seleccionado={seleccionado} />
-        <div className="space-y-1">
+        <CartaRitualVisual
+          opcion={opcion}
+          seleccionado={seleccionado}
+          revelada={revelada}
+          delayVolteoMs={delayVolteoMs}
+        />
+        <div
+          style={{
+            opacity: revelada ? 1 : 0.14,
+            transition: `opacity 0.85s ease ${delayVolteoMs + 520}ms`,
+          }}
+          className="space-y-1"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="font-display font-bold uppercase tracking-wide text-xs sm:text-sm text-[#181818] leading-snug">
               {opcion}
@@ -397,7 +497,13 @@ export const CartaRitualOpcion: React.FC<{
         </div>
       </div>
       {(pieContenido || children) && (
-        <div className="pt-2 border-t border-[#181818]/10 text-[11px] text-[#55534D]">
+        <div
+          style={{
+            opacity: revelada ? 1 : 0.14,
+            transition: `opacity 0.85s ease ${delayVolteoMs + 600}ms`,
+          }}
+          className="pt-2 border-t border-[#181818]/10 text-[11px] text-[#55534D]"
+        >
           {pieContenido}
           {children}
         </div>

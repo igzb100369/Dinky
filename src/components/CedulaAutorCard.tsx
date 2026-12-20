@@ -583,18 +583,16 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
       ctx.drawImage(logoImg, 352 + (box - dw) / 2, 102 + (box - dh) / 2, dw, dh);
     }
 
-    // Carta del Bloque II opcional en la zona derecha superior de la tarjeta
+    // Carta del Bloque II opcional en la zona derecha superior de la tarjeta (sin marcos negros)
     const cartaBloqueII = obtenerCartaRitualVisual(sesion.Bloque_II || '');
     if (cartaBloqueII?.imagenUrl) {
       const cartaImg = await cargarImagenOpcional(cartaBloqueII.imagenUrl);
       if (cartaImg) {
-        const boxW = 148;
-        const boxH = 98;
-        const x = 956;
-        const y = 212;
+        const boxH = 144;
+        const boxW = Math.round(boxH * (385 / 600));
+        const x = 1104 - boxW;
+        const y = 178;
         ctx.save();
-        ctx.fillStyle = '#181A1D';
-        ctx.fillRect(x, y, boxW, boxH);
         const scale = Math.max(
           boxW / Math.max(cartaImg.width, 1),
           boxH / Math.max(cartaImg.height, 1),
@@ -604,8 +602,8 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
         const sx = (cartaImg.width - sw) / 2;
         const sy = (cartaImg.height - sh) / 2;
         ctx.drawImage(cartaImg, sx, sy, sw, sh, x, y, boxW, boxH);
-        ctx.strokeStyle = 'rgba(200, 125, 85, 0.85)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(200, 125, 85, 0.8)';
+        ctx.lineWidth = 1.5;
         ctx.strokeRect(x, y, boxW, boxH);
         ctx.restore();
       }
