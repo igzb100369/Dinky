@@ -7,12 +7,14 @@ interface ClientTopBarProps {
   variant?: 'light' | 'dark';
   onIrInicio: () => void;
   onIrAAccesoTatuador: () => void;
+  ocultarAccesoTatuador?: boolean;
 }
 
 export const ClientTopBar: React.FC<ClientTopBarProps> = ({
   variant = 'dark',
   onIrInicio,
   onIrAAccesoTatuador,
+  ocultarAccesoTatuador = false,
 }) => {
   const isTransparent = variant === 'dark';
 
@@ -59,14 +61,16 @@ export const ClientTopBar: React.FC<ClientTopBarProps> = ({
           </div>
         </div>
 
-        <DinkyMotionButton
-          type="button"
-          onClick={onIrAAccesoTatuador}
-          className="px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#6E7378]/50 bg-[#232629]/80 text-[#B8BCC2] hover:text-[#F5F5F3] hover:border-[#D4A373]/70 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A373]"
-        >
-          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Acceso Tatuador</span>
-        </DinkyMotionButton>
+        {!ocultarAccesoTatuador && (
+          <DinkyMotionButton
+            type="button"
+            onClick={onIrAAccesoTatuador}
+            className="px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#6E7378]/50 bg-[#232629]/80 text-[#B8BCC2] hover:text-[#F5F5F3] hover:border-[#D4A373]/70 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A373]"
+          >
+            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Acceso Tatuador</span>
+          </DinkyMotionButton>
+        )}
       </div>
     </header>
   );

@@ -11,6 +11,7 @@ import {
   guardarPerfilEstudio,
 } from '../services/dinkyDb';
 import {
+  DIAS_SEMANA_CORTOS,
   type ModoSistema,
   PARAMETROS_ESTUDIO_INICIAL,
   type ParametrosEstudio,
@@ -26,6 +27,11 @@ import {
   validarTelefonoOpcional,
 } from '../utils/telefono';
 import { BinderClip, DinkyMotionButton } from './DinkyMotifs';
+import {
+  formatearHorarioDesdeSeleccion,
+  parsearHorarioTexto,
+} from './HorarioSelectorGrid';
+import { RelojVisualCompacto } from './RelojVisualCompacto';
 import { TelefonoInput } from './TelefonoInput';
 
 interface OnboardingWizardModalProps {
@@ -414,20 +420,6 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[#55534D] mb-1">
-                Horarios
-              </label>
-              <input
-                type="text"
-                maxLength={240}
-                value={horarios}
-                onChange={(e) => setHorarios(e.target.value)}
-                placeholder="Lun-Sáb 10:00 a 18:00"
-                className="dinky-input-paper w-full px-3 py-2 text-sm"
-              />
-            </div>
-
             <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-[#55534D] mb-1">
                 Dirección
@@ -440,6 +432,84 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                 placeholder="Dirección del estudio o espacio privado"
                 className="dinky-input-paper w-full px-3 py-2 text-sm"
               />
+            </div>
+
+            <div className="sm:col-span-2 dinky-paper-inset p-3.5 rounded-[4px] border border-[#181818]/15 space-y-3">
+              {(() => {
+                const parsed = parsearHorarioTexto(horarios);
+                const actualizar = (dias: number[], hi: string, hf: string) => {
+                  setHorarios(
+                    formatearHorarioDesdeSeleccion({
+                      dias,
+                      horaInicio: hi,
+                      horaFin: hf,
+                    }),
+                  );
+                };
+                return (
+                  <>
+                    <RelojVisualCompacto
+                      diasActivos={parsed.dias}
+                      horaInicio={parsed.horaInicio}
+                      horaFin={parsed.horaFin}
+                      estadoLaboral="activo"
+                      tema="papel"
+                      size={74}
+                    />
+                    <div className="grid grid-cols-7 gap-1">
+                      {DIAS_SEMANA_CORTOS.map((dia, idx) => {
+                        const on = parsed.dias.includes(idx);
+                        return (
+                          <button
+                            key={dia}
+                            type="button"
+                            onClick={() => {
+                              const nextDias = on
+                                ? parsed.dias.filter((d) => d !== idx)
+                                : [...parsed.dias, idx].sort((a, b) => a - b);
+                              actualizar(nextDias, parsed.horaInicio, parsed.horaFin);
+                            }}
+                            className={`h-7 rounded-[3px] text-[11px] font-semibold border transition-colors ${
+                              on
+                                ? 'bg-[#181818] text-[#F4F1EA] border-[#181818]'
+                                : 'bg-white text-[#55534D] border-[#181818]/15'
+                            }`}
+                          >
+                            {dia}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block space-y-1 text-[11px] text-[#55534D]">
+                        <span>Desde</span>
+                        <input
+                          type="time"
+                          value={parsed.horaInicio}
+                          onChange={(e) =>
+                            actualizar(parsed.dias, e.target.value, parsed.horaFin)
+                          }
+                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#181818]/20 rounded-[4px] text-[#181818]"
+                        />
+                      </label>
+                      <label className="block space-y-1 text-[11px] text-[#55534D]">
+                        <span>Hasta</span>
+                        <input
+                          type="time"
+                          value={parsed.horaFin}
+                          onChange={(e) =>
+                            actualizar(parsed.dias, parsed.horaInicio, e.target.value)
+                          }
+                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#181818]/20 rounded-[4px] text-[#181818]"
+                        />
+                      </label>
+                    </div>
+                    <p className="text-[10px] text-[#55534D]">
+                      Este reloj único se sincroniza después con tu enlace de invitación y estado laboral desde la vista Hoy.
+                    </p>
+                  </>
+                );
+              })()}
             </div>
           </div>
           </div>
@@ -499,6 +569,9 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                 <dd className="text-[#181818]">{direccion || 'Sin registrar'}</dd>
               </div>
             </dl>
+            <p className="pt-2 border-t border-[#181818]/10 text-[11px] text-[#55534D] leading-relaxed">
+              Tu correo verificado queda asociado como cuenta principal del <strong className="text-[#181818]">Estudio (Dueño)</strong>. Cuando quieras, puedes activar una clave extra de 2º paso en <strong className="text-[#181818]">Perfil del estudio → Seguridad</strong> y pre-autorizar correos de tatuadores en <strong className="text-[#181818]">Artistas y roles</strong>.
+            </p>
           </div>
         )}
 

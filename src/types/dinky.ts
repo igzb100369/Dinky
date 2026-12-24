@@ -27,6 +27,10 @@ export interface Cliente {
   Cantidad_tatuajes?: string;
   Modificaciones?: string;
   Estilo_interes?: string;
+  Estilo_interes_otro?: string;
+  Tamano_ideal?: string;
+  // INVIT.1 — Código de invitación pública usado en el registro
+  Invitacion_codigo?: string;
 }
 
 export const YA_TATUADO_OPCIONES = ['Sí', 'No'] as const;
@@ -35,9 +39,26 @@ export const MODIFICACIONES_OPCIONES = ['Piercings', 'Expansiones', 'Ninguna'] a
 export const ESTILO_INTERES_OPCIONES = [
   'Línea fina',
   'Blackwork',
-  'Color',
+  'Geométrico',
   'Realismo',
-  'No lo sé',
+  'Microrealismo',
+  'Neo-tradicional',
+  'Tradicional',
+  'Puntillismo / Dotwork',
+  'Color',
+  'Acuarela',
+  'Ornamental',
+  'Lettering',
+  'Sketch / Boceto',
+  'Otro',
+] as const;
+
+export const TAMANO_IDEAL_OPCIONES = [
+  'Micro (hasta 4 cm)',
+  'Pequeño (5-9 cm)',
+  'Mediano (10-15 cm)',
+  'Grande (16-25 cm)',
+  'Pieza mayor / Manga (+25 cm)',
 ] as const;
 
 export interface PiezaSesion {
@@ -138,6 +159,8 @@ export interface Sesion {
   Firma_cliente?: string;
   Firma_tutor?: string;
   Firma_tatuador?: string;
+  // INVIT.1 — Código de invitación pública usado al agendar/descubrir
+  Invitacion_codigo?: string;
 }
 
 export interface MaterialUsadoItem {
@@ -204,6 +227,17 @@ export interface ArtistaSesionActual {
   rol: RolArtista;
   estado: EstadoArtista;
   esDueno: boolean;
+}
+
+export interface AccesoAutorizado {
+  Correo: string;
+  Nombre: string;
+  Teléfono?: string;
+  Rol: RolArtista;
+  Estado: EstadoArtista;
+  UID_vinculado?: string;
+  Creado_en?: string;
+  Actualizado_en?: string;
 }
 
 // INV.1 + INV.9 — Inventario y recetario (categorías/unidades estándar + legacy)
@@ -402,6 +436,173 @@ export interface PerfilEstudio {
   direccion: string;
   horarios: string;
   actualizadoEn?: string;
+}
+
+export const ARQUETIPOS_PORTAFOLIO_OPCIONES = [
+  'General',
+  'Estructuralista',
+  'Alquimista',
+  'Centinela',
+  'Nómada',
+  'Ancla',
+  'Observador',
+] as const;
+
+export type ArquetipoPortafolio = (typeof ARQUETIPOS_PORTAFOLIO_OPCIONES)[number];
+
+export const ESTILOS_CHECKLIST_ARTISTA = [
+  'Línea fina / Geométrico',
+  'Orgánico / Fluido',
+  'Alto contraste / Blackwork',
+  'Realismo / Retrato',
+  'Color / Neotradicional',
+  'Puntillismo',
+  'Tradicional / Old School',
+  'Japonés / Irezumi',
+  'Minimalista',
+  'Lettering',
+  'Cover-up',
+  'Catálogo / Flash',
+] as const;
+
+export const MODALIDADES_SERVICIO_OPCIONES = [
+  'Sistema de abono / seña',
+  'Pago al finalizar la sesión',
+  'Sistema de referidos',
+  'Paquetes / múltiples sesiones',
+  'Diseño personalizado incluido',
+  'Retoque incluido (30 días)',
+  'Citas privadas 1 a 1',
+  'Sesiones flash el mismo día',
+  'Asesoría previa sin costo',
+  'Atención bajo presupuesto',
+] as const;
+
+export interface PerfilInvitacion {
+  Codigo: string;
+  Artista_ID: string;
+  Nombre_publico: string;
+  Nombre_estudio: string;
+  WhatsApp_publico: string;
+  Correo_publico?: string;
+  Instagram: string;
+  Portafolio_url?: string;
+  Especialidad_publica?: string;
+  Bio_publica?: string;
+  Ubicacion_publica?: string;
+  Estilos_trabaja?: string[];
+  Estilos_no_trabaja?: string[];
+  Modalidades_servicio?: string[];
+  Condiciones_publicas?: string;
+  Fotos_portafolio?: string[];
+  Etiquetas_portafolio?: string[];
+  Estado_laboral?: EstadoLaboralArtista;
+  Dias_activos?: number[];
+  Hora_inicio?: string;
+  Hora_fin?: string;
+  Activo: boolean;
+  Actualizado_en?: string;
+}
+
+export type EstadoCapturaInvitado =
+  | 'entrada'
+  | 'en_progreso'
+  | 'arquetipo_listo'
+  | 'cita_solicitada'
+  | 'importada';
+
+export interface CapturaInvitado {
+  ID_envio: string;
+  Invitacion_codigo: string;
+  Artista_ID: string;
+  Artista_nombre: string;
+  Estado: EstadoCapturaInvitado;
+  Nombre: string;
+  Correo: string;
+  Telefono: string;
+  Edad: string;
+  Mayor_de_edad: string;
+  Ya_tatuado: string;
+  Cantidad_tatuajes: string;
+  Modificaciones: string;
+  Estilo_interes: string;
+  Estilo_interes_otro: string;
+  Tamano_ideal: string;
+  Bloque_I: string;
+  Bloque_II: string;
+  Bloque_III: string;
+  Bloque_IV: string;
+  Matiz_III: string;
+  Intento_1: string;
+  Intento_2: string;
+  Categoria_verbalizacion: string;
+  Arquetipo: string;
+  Estilo_recomendado: string;
+  Fecha_tentativa: string;
+  Zona: string;
+  Idea: string;
+  Presupuesto: string;
+  WhatsApp_abierto: boolean;
+  Actualizaciones: number;
+  Creado_at?: string;
+  Actualizado_at?: string;
+  Cliente_ID?: string;
+  Sesion_ID?: string;
+}
+
+export const DIAS_SEMANA_CORTOS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const;
+export const DIAS_SEMANA_NOMBRES = [
+  'Lunes',
+  'Martes',
+  'Miércoles',
+  'Jueves',
+  'Viernes',
+  'Sábado',
+  'Domingo',
+] as const;
+
+export type EstadoLaboralArtista =
+  | 'activo'
+  | 'en_sesion'
+  | 'en_diseno'
+  | 'en_espera'
+  | 'inactivo';
+
+export const ESTADOS_LABORALES_ARTISTA: readonly {
+  id: EstadoLaboralArtista;
+  etiqueta: string;
+  detalle: string;
+  enLaburo: boolean;
+}[] = [
+  { id: 'activo', etiqueta: 'Activo', detalle: 'Disponible para recibir consultas', enLaburo: true },
+  { id: 'en_sesion', etiqueta: 'En sesión', detalle: 'Tatuando en este momento', enLaburo: true },
+  { id: 'en_diseno', etiqueta: 'En diseño', detalle: 'Preparando bocetos y propuestas', enLaburo: true },
+  { id: 'en_espera', etiqueta: 'En espera', detalle: 'Entre turnos o en pausa breve', enLaburo: true },
+  { id: 'inactivo', etiqueta: 'Inactivo', detalle: 'Fuera de turno', enLaburo: false },
+] as const;
+
+export interface HorarioArtista {
+  Artista_ID: string;
+  Dias_activos: number[];
+  Hora_inicio: string;
+  Hora_fin: string;
+  Sincronizar_invitacion: boolean;
+  Estado_laboral?: EstadoLaboralArtista;
+  Actualizado_en?: string;
+}
+
+export type EstadoTurnoTrabajo = 'activo' | 'finalizado';
+
+export interface TurnoTrabajo {
+  ID_turno: string;
+  Artista_ID: string;
+  Fecha: string;
+  Inicio_at: string;
+  Fin_at?: string;
+  Duracion_min: number;
+  Estado: EstadoTurnoTrabajo;
+  Entradas_snapshot: number;
+  Arquetipos_snapshot: number;
 }
 
 export interface ErrorLogEntry {
@@ -867,6 +1068,9 @@ export const BLUEPRINT_LIMITS = {
     Cantidad_tatuajes: 20,
     Modificaciones: 30,
     Estilo_interes: 40,
+    Estilo_interes_otro: 80,
+    Tamano_ideal: 40,
+    Invitacion_codigo: 48,
   },
   sesion: {
     ID_sesion: 128,
@@ -932,6 +1136,7 @@ export const BLUEPRINT_LIMITS = {
     Firma_cliente: 150000,
     Firma_tutor: 150000,
     Firma_tatuador: 150000,
+    Invitacion_codigo: 48,
   },
   bloqueo: {
     ID_bloqueo: 128,
@@ -948,6 +1153,12 @@ export const BLUEPRINT_LIMITS = {
     Nombre: 120,
     Correo: 180,
     Teléfono: 40,
+  },
+  accesoAutorizado: {
+    Correo: 180,
+    Nombre: 120,
+    Teléfono: 40,
+    UID_vinculado: 128,
   },
   inventarioItem: {
     ID_item: 128,

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Download, QrCode } from 'lucide-react';
+import { Check, Copy, Download, MessageCircle, QrCode } from 'lucide-react';
 import QRCode from 'qrcode';
 import { DinkyMotionButton } from './DinkyMotifs';
 
@@ -7,6 +7,10 @@ interface CitaQrCardProps {
   sesionId: string;
   codigoCita: string;
   compact?: boolean;
+  telefonoCliente?: string;
+  nombreCliente?: string;
+  arquetipo?: string;
+  nombreTatuador?: string;
 }
 
 export function construirUrlMiCita(sesionId: string, codigoCita: string): string {
@@ -28,6 +32,10 @@ export const CitaQrCard: React.FC<CitaQrCardProps> = ({
   sesionId,
   codigoCita,
   compact = false,
+  telefonoCliente = '',
+  nombreCliente = '',
+  arquetipo = '',
+  nombreTatuador = '',
 }) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [errorQr, setErrorQr] = useState(false);
@@ -36,6 +44,24 @@ export const CitaQrCard: React.FC<CitaQrCardProps> = ({
   const sesionLimpia = sesionId.trim().toUpperCase();
   const codigoLimpio = codigoCita.trim().toUpperCase();
   const urlMiCita = construirUrlMiCita(sesionLimpia, codigoLimpio);
+
+  const digitosTelefono = telefonoCliente.replace(/[^\d]/g, '');
+  const lineasWhatsapp = [
+    nombreCliente.trim() ? `Hola ${nombreCliente.trim()},` : 'Hola,',
+    `aquí tienes el acceso directo y código de tu cita en DINKY${nombreTatuador.trim() ? ` con ${nombreTatuador.trim()}` : ''}:`,
+    '',
+    `Sesión: ${sesionLimpia}`,
+    `Código: ${codigoLimpio}`,
+    arquetipo.trim() && arquetipo.trim() !== 'No definido'
+      ? `Arquetipo: ${arquetipo.trim()}`
+      : '',
+    '',
+    'Consulta o gestiona tu cita aquí:',
+    urlMiCita,
+  ].filter((linea, idx, arr) => linea !== '' || (idx > 0 && arr[idx - 1] !== ''));
+  const waHref = digitosTelefono
+    ? `https://wa.me/${digitosTelefono}?text=${encodeURIComponent(lineasWhatsapp.join('\n'))}`
+    : `https://wa.me/?text=${encodeURIComponent(lineasWhatsapp.join('\n'))}`;
 
   useEffect(() => {
     let cancelado = false;
@@ -107,12 +133,25 @@ export const CitaQrCard: React.FC<CitaQrCardProps> = ({
             compact ? '' : 'justify-center'
           }`}
         >
+          <a
+            href={waHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-1.5 border border-[#166534]/35 bg-[#F0FDF4] hover:bg-[#DCFCE7] text-xs font-semibold text-[#166534] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+            Enviar QR por WhatsApp
+          </a>
+
           <DinkyMotionButton
             type="button"
             onClick={() => {
               void navigator.clipboard
                 ?.writeText(urlMiCita)
-                .then(() => setEnlaceCopiado(true))
+                .then(() => {
+                  setEnlaceCopiado(true);
+                  setTimeout(() => setEnlaceCopiado(false), 2500);
+                })
                 .catch(() => {});
             }}
             className="px-3 py-1.5 border border-[#181818]/20 bg-white/80 hover:bg-white text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"

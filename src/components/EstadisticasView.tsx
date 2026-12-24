@@ -11,19 +11,27 @@ import {
 } from 'lucide-react';
 import { normalizarCorreo } from '../engine/archetypeEngine';
 import {
+  obtenerCapturasInvitadosUnaVez,
   obtenerDatosParaEstadisticas,
   obtenerItemsInventarioUnaVez,
   obtenerMovimientosInventarioUnaVez,
   obtenerRecetasInventarioUnaVez,
+  obtenerTurnosTrabajo,
 } from '../services/dinkyDb';
 import {
+  type CapturaInvitado,
   Cliente,
   type InventarioItem,
   type MovimientoInventario,
   RANGOS_PRESUPUESTO_OPCIONES,
   type RecetaInventario,
   Sesion,
+  type TurnoTrabajo,
 } from '../types/dinky';
+import {
+  calcularMonitoreoOrigen,
+  calcularPromediosTrabajo,
+} from '../utils/monitoreoOrigen';
 import {
   calcularCierresMensuales,
   formatearPorcentajeMargen,
@@ -145,6 +153,8 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
   const [itemsInv, setItemsInv] = useState<InventarioItem[]>([]);
   const [recetasInv, setRecetasInv] = useState<RecetaInventario[]>([]);
   const [movimientosInv, setMovimientosInv] = useState<MovimientoInventario[]>([]);
+  const [capturasInv, setCapturasInv] = useState<CapturaInvitado[]>([]);
+  const [turnosTrabajo, setTurnosTrabajo] = useState<TurnoTrabajo[]>([]);
   const [errorInventarioCierres, setErrorInventarioCierres] = useState<
     string | null
   >(null);
@@ -163,13 +173,15 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
     setErrorInventarioCierres(null);
     setEstadoCsv(null);
     try {
-      const [resBase, resInv] = await Promise.allSettled([
+      const [resBase, resInv, resCapturas, resTurnos] = await Promise.allSettled([
         obtenerDatosParaEstadisticas(),
         Promise.all([
           obtenerItemsInventarioUnaVez(),
           obtenerRecetasInventarioUnaVez(),
           obtenerMovimientosInventarioUnaVez(LIMITE_MOVIMIENTOS_CIERRES),
         ]),
+        obtenerCapturasInvitadosUnaVez({ esDueno: true, artistaUid: '' }),
+        obtenerTurnosTrabajo({ esDueno: true, artistaUid: '' }),
       ]);
       if (reqId !== cargaReqIdRef.current) return;
 
@@ -179,6 +191,8 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
 
       setClientes(resBase.value.clientes);
       setSesiones(resBase.value.sesiones);
+      setCapturasInv(resCapturas.status === 'fulfilled' ? resCapturas.value : []);
+      setTurnosTrabajo(resTurnos.status === 'fulfilled' ? resTurnos.value : []);
 
       if (resInv.status === 'fulfilled') {
         const [items, recetas, movimientos] = resInv.value;
@@ -552,6 +566,21 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         fechaReferencia: calculadoEn ?? new Date(),
       }),
     [sesiones, itemsInv, recetasInv, movimientosInv, calculadoEn],
+  );
+
+  // Monitoreo separado: Enlace de invitación vs. Presencial + promedios por tiempo trabajado
+  const monitoreoOrigen = useMemo(
+    () => calcularMonitoreoOrigen({ sesiones, capturas: capturasInv }),
+    [sesiones, capturasInv],
+  );
+
+  const promediosTrabajo = useMemo(
+    () =>
+      calcularPromediosTrabajo({
+        turnos: turnosTrabajo,
+        monitoreo: monitoreoOrigen,
+      }),
+    [turnosTrabajo, monitoreoOrigen],
   );
 
   const handleExportarReportesCsv = useCallback(() => {
@@ -2280,6 +2309,166 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
 
       {/* 8. REP.2 — Cierres (últimos 6 meses) */}
       {bloqueCierres}
+
+      {/* 9. Origen: Enlace de invitación vs. Presencial + tiempo trabajado */}
+      <section className="dinky-paper-sheet">
+        <BinderClip />
+        <div className="px-6 py-4 border-b border-[#181818]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
+          <div>
+            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+              Origen: Enlace de invitación vs. Presencial
+            </h2>
+            <p className="text-xs text-[#55534D] mt-0.5">
+              Separa cuántas personas hicieron el test de arquetipo y cuántas agendaron por el enlace frente a atención presencial, sin depender de WhatsApp ni correo.
+            </p>
+          </div>
+          <span className="text-xs font-mono text-[#55534D] tabular-nums">
+            Entradas por enlace: {monitoreoOrigen.entraronEnlace}
+          </span>
+        </div>
+
+        <div className="p-6 space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="dinky-paper-inset p-4 space-y-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                  Test del arquetipo
+                </h3>
+                <span className="text-xs font-mono text-[#55534D] tabular-nums">
+                  Total: {monitoreoOrigen.totalArquetipos}
+                </span>
+              </div>
+              <div className="h-3 w-full rounded-full bg-[#181818]/10 overflow-hidden flex">
+                <div
+                  className="bg-[#9E2A2B] h-full"
+                  style={{
+                    width: `${
+                      monitoreoOrigen.totalArquetipos > 0
+                        ? monitoreoOrigen.participacionArquetipoEnlacePct
+                        : 0
+                    }%`,
+                  }}
+                />
+                <div
+                  className="bg-[#181818] h-full"
+                  style={{
+                    width: `${
+                      monitoreoOrigen.totalArquetipos > 0
+                        ? 100 - monitoreoOrigen.participacionArquetipoEnlacePct
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <div className="text-xs text-[#55534D]">Por enlace</div>
+                  <div className="font-mono font-bold text-[#9E2A2B] tabular-nums">
+                    {monitoreoOrigen.arquetipoPorEnlace} ({monitoreoOrigen.participacionArquetipoEnlacePct}%)
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-[#55534D]">Presencial</div>
+                  <div className="font-mono font-bold text-[#181818] tabular-nums">
+                    {monitoreoOrigen.arquetipoPresencial} ({monitoreoOrigen.totalArquetipos > 0 ? 100 - monitoreoOrigen.participacionArquetipoEnlacePct : 0}%)
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="dinky-paper-inset p-4 space-y-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                  Citas y agendamientos
+                </h3>
+                <span className="text-xs font-mono text-[#55534D] tabular-nums">
+                  Total: {monitoreoOrigen.totalAgendados}
+                </span>
+              </div>
+              <div className="h-3 w-full rounded-full bg-[#181818]/10 overflow-hidden flex">
+                <div
+                  className="bg-[#9E2A2B] h-full"
+                  style={{
+                    width: `${
+                      monitoreoOrigen.totalAgendados > 0
+                        ? monitoreoOrigen.participacionCitaEnlacePct
+                        : 0
+                    }%`,
+                  }}
+                />
+                <div
+                  className="bg-[#181818] h-full"
+                  style={{
+                    width: `${
+                      monitoreoOrigen.totalAgendados > 0
+                        ? 100 - monitoreoOrigen.participacionCitaEnlacePct
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <div className="text-xs text-[#55534D]">Por enlace</div>
+                  <div className="font-mono font-bold text-[#9E2A2B] tabular-nums">
+                    {monitoreoOrigen.agendadoPorEnlace} ({monitoreoOrigen.participacionCitaEnlacePct}%)
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-[#55534D]">Presencial</div>
+                  <div className="font-mono font-bold text-[#181818] tabular-nums">
+                    {monitoreoOrigen.agendadoPresencial} ({monitoreoOrigen.totalAgendados > 0 ? 100 - monitoreoOrigen.participacionCitaEnlacePct : 0}%)
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="dinky-paper-inset px-3 py-2.5">
+              <div className="text-[10px] text-[#55534D]">Conversión a arquetipo</div>
+              <div className="font-mono text-base font-bold text-[#181818] tabular-nums">
+                {monitoreoOrigen.tasaArquetipoEnlacePct}%
+              </div>
+            </div>
+            <div className="dinky-paper-inset px-3 py-2.5">
+              <div className="text-[10px] text-[#55534D]">Conversión a cita</div>
+              <div className="font-mono text-base font-bold text-[#166534] tabular-nums">
+                {monitoreoOrigen.tasaCitaEnlacePct}%
+              </div>
+            </div>
+            <div className="dinky-paper-inset px-3 py-2.5">
+              <div className="text-[10px] text-[#55534D]">Turnos cerrados</div>
+              <div className="font-mono text-base font-bold text-[#181818] tabular-nums">
+                {promediosTrabajo.cantidadTurnos}
+              </div>
+            </div>
+            <div className="dinky-paper-inset px-3 py-2.5">
+              <div className="text-[10px] text-[#55534D]">Horas trabajadas</div>
+              <div className="font-mono text-base font-bold text-[#181818] tabular-nums">
+                {promediosTrabajo.totalHoras} h
+              </div>
+            </div>
+            <div className="dinky-paper-inset px-3 py-2.5">
+              <div className="text-[10px] text-[#55534D]">Entradas / hora</div>
+              <div className="font-mono text-base font-bold text-[#9E2A2B] tabular-nums">
+                {promediosTrabajo.visitantesPorHora !== null ? promediosTrabajo.visitantesPorHora : '—'}
+              </div>
+            </div>
+            <div className="dinky-paper-inset px-3 py-2.5">
+              <div className="text-[10px] text-[#55534D]">Citas / turno</div>
+              <div className="font-mono text-base font-bold text-[#181818] tabular-nums">
+                {promediosTrabajo.citasPorTurno !== null ? promediosTrabajo.citasPorTurno : '—'}
+              </div>
+            </div>
+          </div>
+          {monitoreoOrigen.canceladasPresencial > 0 && (
+            <p className="text-[11px] text-[#55534D]">
+              Nota: {monitoreoOrigen.canceladasPresencial} sesión{monitoreoOrigen.canceladasPresencial === 1 ? '' : 'es'} presencial{monitoreoOrigen.canceladasPresencial === 1 ? '' : 'es'} cancelada{monitoreoOrigen.canceladasPresencial === 1 ? '' : 's'} excluida{monitoreoOrigen.canceladasPresencial === 1 ? '' : 's'} del total de agendamientos.
+            </p>
+          )}
+        </div>
+      </section>
     </div>
   );
 };

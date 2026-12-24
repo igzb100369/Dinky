@@ -6,6 +6,7 @@ import {
   CalendarPlus,
   CheckCircle2,
   ExternalLink,
+  FileDown,
   Info,
   Search,
   Sparkles,
@@ -23,6 +24,7 @@ import {
 } from '../services/dinkyDb';
 import {
   ARQUETIPOS_OPCIONES,
+  type Artista,
   Cliente,
   ESTADOS_SESION,
   type MarcaCalidadRitual,
@@ -30,7 +32,9 @@ import {
   Sesion,
   sesionTieneArquetipoPendienteDeAnalizar,
 } from '../types/dinky';
+import { CapturasInvitadosPanel } from './CapturasInvitadosPanel';
 import { CedulaAutorCard } from './CedulaAutorCard';
+import { ImportarInvitacionModal } from './ImportarInvitacionModal';
 import {
   CODIGO_PAIS_POR_DEFECTO,
   validarTelefonoOpcional,
@@ -131,6 +135,9 @@ function obtenerSemaforoValidezSesion(
 interface SesionesViewProps {
   clientes: Cliente[];
   sesiones: Sesion[];
+  artistas?: Artista[];
+  artistaActualUid?: string;
+  esDueno?: boolean;
   sesionCodigos?: Record<string, string>;
   perfilEstudio?: PerfilEstudio | null;
   cargando: boolean;
@@ -155,6 +162,9 @@ interface SesionesViewProps {
 export const SesionesView: React.FC<SesionesViewProps> = ({
   clientes,
   sesiones,
+  artistas = [],
+  artistaActualUid = '',
+  esDueno = false,
   sesionCodigos = {},
   perfilEstudio,
   cargando,
@@ -170,6 +180,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
   onSolicitarSyncGoogleCalendar,
   onIrAIntegraciones,
 }) => {
+  const [modalImportarAbierto, setModalImportarAbierto] = useState(false);
   const [pasoNueva, setPasoNueva] = useState<1 | 2 | 3>(1);
   const [modoRitualNueva, setModoRitualNueva] = useState<
     'si_hecho' | 'hacer_ahora' | 'sin_ritual' | null
@@ -708,6 +719,20 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
 
   return (
     <div className="space-y-8">
+      <ImportarInvitacionModal
+        abierto={modalImportarAbierto}
+        onCerrar={() => setModalImportarAbierto(false)}
+        clientes={clientes}
+        sesiones={sesiones}
+        artistas={artistas}
+        artistaActualUid={artistaActualUid}
+        esDueno={esDueno}
+        onImportado={(sesionCreada) => {
+          setUltimaSesionGuardada(sesionCreada);
+          setAvisoCorreo(null);
+          setAvisoCalendar(null);
+        }}
+      />
       {mensajeNotificacion && (
         <div className="no-print dinky-paper-sheet px-4 py-3 text-sm text-[#181818] flex items-center justify-between gap-3">
           <span>{mensajeNotificacion}</span>
@@ -831,6 +856,20 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
         </section>
       )}
 
+      {/* Capturas automáticas de visitantes del enlace de invitación */}
+      <CapturasInvitadosPanel
+        clientes={clientes}
+        sesiones={sesiones}
+        artistaActualUid={artistaActualUid}
+        esDueno={esDueno}
+        onImportado={(sesionCreada) => {
+          setUltimaSesionGuardada(sesionCreada);
+          setAvisoCorreo(null);
+          setAvisoCalendar(null);
+        }}
+        onVerDetalleSesion={(sesionId) => onVerDetalleSesion(sesionId)}
+      />
+
       {/* NUEVA.1 — Asistente paso a paso de nueva sesión con ramas */}
       <section className="no-print dinky-paper-sheet p-5 sm:p-6">
         <BinderClip />
@@ -857,7 +896,17 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
               Responde si el cliente ya realizó el ritual para mostrar solo los pasos que aplican.
             </p>
           </div>
-          <CalendarPlus className="w-5 h-5 text-[#55534D] shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-2.5 shrink-0">
+            <DinkyMotionButton
+              type="button"
+              onClick={() => setModalImportarAbierto(true)}
+              className="px-3.5 py-2 border border-[#181818]/25 bg-white hover:bg-[#F4F1EA] text-xs font-semibold text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
+              Importar de WhatsApp / Correo
+            </DinkyMotionButton>
+            <CalendarPlus className="w-5 h-5 text-[#55534D] shrink-0 hidden sm:block" aria-hidden="true" />
+          </div>
         </div>
 
         {/* Barra de progreso del asistente */}

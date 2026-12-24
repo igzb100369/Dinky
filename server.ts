@@ -3,9 +3,18 @@ import express from 'express';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
-import { createHash } from 'node:crypto';
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  scrypt as scryptCb,
+  timingSafeEqual,
+} from 'node:crypto';
+import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
+
+const scryptAsync = promisify(scryptCb);
 import {
   getApps as getClientApps,
   initializeApp as initializeClientApp,
@@ -1220,6 +1229,397 @@ async function startServer() {
     } catch (err) {
       console.error('Error guardando perfil del estudio:', err);
       res.status(401).json({ error: 'Sesión inválida o expirada.' });
+    }
+  });
+
+  // --- Verificación de 2º paso para la cuenta del estudio (Dueño) ---
+  const SEGURIDAD_SESSION_SECRET =
+    (process.env.STUDIO_SECURITY_SECRET || '').trim() ||
+    randomBytes(32).toString('hex');
+  const SEGURIDAD_MAX_INTENTOS = 5;
+  const SEGURIDAD_VENTANA_MS = 5 * 60_000;
+  const intentosPinPorUid = new Map<string, number[]>();
+
+  interface SeguridadEstudioDoc {
+    saltHex: string;
+    hashHex: string;
+    pinRequeridoEnAcceso: boolean;
+    actualizadoPor: string;
+    actualizadoEn: string;
+  }
+
+  let seguridadMemoriaFallback: SeguridadEstudioDoc | null = null;
+
+  const hashearPin = async (
+    pin: string,
+    saltHexExistente?: string,
+  ): Promise<{ saltHex: string; hashHex: string }> => {
+    const saltHex = saltHexExistente || randomBytes(16).toString('hex');
+    const derived = (await scryptAsync(pin, Buffer.from(saltHex, 'hex'), 32)) as Buffer;
+    return { saltHex, hashHex: derived.toString('hex') };
+  };
+
+  const verificarPinContraHash = async (
+    pin: string,
+    saltHex: string,
+    hashHexEsperado: string,
+  ): Promise<boolean> => {
+    try {
+      const { hashHex } = await hashearPin(pin, saltHex);
+      const a = Buffer.from(hashHex, 'hex');
+      const b = Buffer.from(hashHexEsperado, 'hex');
+      if (a.length !== b.length) return false;
+      return timingSafeEqual(a, b);
+    } catch {
+      return false;
+    }
+  };
+
+  const verificarPinContraEnv = (pin: string, pinEnv: string): boolean => {
+    const a = createHash('sha256').update(pin, 'utf8').digest();
+    const b = createHash('sha256').update(pinEnv, 'utf8').digest();
+    return timingSafeEqual(a, b);
+  };
+
+  const leerSeguridadEstudio = async (): Promise<SeguridadEstudioDoc | null> => {
+    try {
+      const snap = await adminDb
+        .collection('seguridad_estudio')
+        .doc('principal')
+        .get();
+      if (snap.exists) {
+        const d = snap.data() as Partial<SeguridadEstudioDoc> | undefined;
+        if (d?.saltHex && d?.hashHex) {
+          return {
+            saltHex: String(d.saltHex),
+            hashHex: String(d.hashHex),
+            pinRequeridoEnAcceso: Boolean(d.pinRequeridoEnAcceso),
+            actualizadoPor: String(d.actualizadoPor || ''),
+            actualizadoEn: String(d.actualizadoEn || ''),
+          };
+        }
+      }
+    } catch {
+      // Fallback en memoria si no hay credenciales Admin SDK en este entorno
+    }
+    return seguridadMemoriaFallback;
+  };
+
+  const emitirTokenSegundoPaso = (uid: string): string => {
+    const exp = Date.now() + 12 * 60 * 60_000;
+    const payload = `${uid}.${exp}`;
+    const sig = createHmac('sha256', SEGURIDAD_SESSION_SECRET)
+      .update(payload)
+      .digest('hex');
+    return `${payload}.${sig}`;
+  };
+
+  const validarTokenSegundoPaso = (uid: string, tokenRaw: unknown): boolean => {
+    if (typeof tokenRaw !== 'string' || !tokenRaw) return false;
+    const parts = tokenRaw.split('.');
+    if (parts.length !== 3) return false;
+    const [tUid, tExpStr, tSig] = parts;
+    if (tUid !== uid) return false;
+    const tExp = Number(tExpStr);
+    if (!Number.isFinite(tExp) || Date.now() > tExp) return false;
+    const esperado = createHmac('sha256', SEGURIDAD_SESSION_SECRET)
+      .update(`${tUid}.${tExpStr}`)
+      .digest('hex');
+    const a = Buffer.from(tSig, 'hex');
+    const b = Buffer.from(esperado, 'hex');
+    if (a.length !== b.length) return false;
+    return timingSafeEqual(a, b);
+  };
+
+  const verificarRateLimitPin = (uid: string): boolean => {
+    const ahora = Date.now();
+    const previos = intentosPinPorUid.get(uid) ?? [];
+    const vigentes = previos.filter((ts) => ahora - ts < SEGURIDAD_VENTANA_MS);
+    if (vigentes.length >= SEGURIDAD_MAX_INTENTOS) {
+      intentosPinPorUid.set(uid, vigentes);
+      return false;
+    }
+    return true;
+  };
+
+  const registrarIntentoFallidoPin = (uid: string): void => {
+    const ahora = Date.now();
+    const previos = intentosPinPorUid.get(uid) ?? [];
+    const vigentes = previos.filter((ts) => ahora - ts < SEGURIDAD_VENTANA_MS);
+    vigentes.push(ahora);
+    intentosPinPorUid.set(uid, vigentes);
+  };
+
+  app.get('/api/seguridad/estado', async (req, res) => {
+    try {
+      const authRes = await verificarUsuarioPanelServer(req);
+      if (!authRes.ok) {
+        res.status(authRes.status).json({ error: authRes.error });
+        return;
+      }
+      if (!authRes.esDueno) {
+        res.json({
+          configurado: false,
+          origen: 'ninguno',
+          pinRequeridoEnAcceso: false,
+          verificadoSesion: true,
+        });
+        return;
+      }
+
+      const pinEnv = (process.env.STUDIO_SECURITY_PIN || '').trim();
+      const docSeg = pinEnv ? null : await leerSeguridadEstudio();
+      const configurado = Boolean(pinEnv || docSeg);
+      const pinRequeridoEnAcceso = pinEnv
+        ? true
+        : Boolean(docSeg?.pinRequeridoEnAcceso);
+      const tokenSegundoPaso = req.headers['x-studio-2fa-token'];
+      const verificadoSesion =
+        !configurado ||
+        !pinRequeridoEnAcceso ||
+        validarTokenSegundoPaso(authRes.uid, tokenSegundoPaso);
+
+      res.json({
+        configurado,
+        origen: pinEnv ? 'env' : docSeg ? 'db' : 'ninguno',
+        pinRequeridoEnAcceso,
+        verificadoSesion,
+        actualizadoEn: docSeg?.actualizadoEn || null,
+      });
+    } catch {
+      res.status(500).json({ error: 'No se pudo consultar el estado de seguridad.' });
+    }
+  });
+
+  app.post('/api/seguridad/configurar', async (req, res) => {
+    try {
+      const authRes = await verificarUsuarioPanelServer(req);
+      if (!authRes.ok) {
+        res.status(authRes.status).json({ error: authRes.error });
+        return;
+      }
+      if (!authRes.esDueno) {
+        res.status(403).json({
+          error: 'Solo la cuenta del estudio (dueño) puede configurar la clave de seguridad.',
+        });
+        return;
+      }
+      const pinEnv = (process.env.STUDIO_SECURITY_PIN || '').trim();
+      if (pinEnv) {
+        res.status(409).json({
+          error:
+            'La clave está definida en los secretos del servidor (STUDIO_SECURITY_PIN). Actualízala desde Configuración -> Secretos.',
+        });
+        return;
+      }
+
+      const body =
+        req.body && typeof req.body === 'object'
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const pinNuevo = typeof body.clave === 'string' ? body.clave.trim() : '';
+      const pinActual =
+        typeof body.claveActual === 'string' ? body.claveActual.trim() : '';
+      const requerir =
+        typeof body.pinRequeridoEnAcceso === 'boolean'
+          ? body.pinRequeridoEnAcceso
+          : true;
+
+      if (pinNuevo.length < 6 || pinNuevo.length > 64) {
+        res.status(400).json({
+          error: 'La clave de seguridad debe tener entre 6 y 64 caracteres.',
+        });
+        return;
+      }
+
+      const docExistente = await leerSeguridadEstudio();
+      if (docExistente) {
+        if (!verificarRateLimitPin(authRes.uid)) {
+          res.status(429).json({
+            error: 'Demasiados intentos. Espera 5 minutos e intenta de nuevo.',
+          });
+          return;
+        }
+        const okActual = await verificarPinContraHash(
+          pinActual,
+          docExistente.saltHex,
+          docExistente.hashHex,
+        );
+        if (!okActual) {
+          registrarIntentoFallidoPin(authRes.uid);
+          res.status(403).json({
+            error: 'La clave actual no coincide.',
+          });
+          return;
+        }
+        intentosPinPorUid.delete(authRes.uid);
+      }
+
+      const { saltHex, hashHex } = await hashearPin(pinNuevo);
+      const registro: SeguridadEstudioDoc = {
+        saltHex,
+        hashHex,
+        pinRequeridoEnAcceso: requerir,
+        actualizadoPor: authRes.email,
+        actualizadoEn: new Date().toISOString(),
+      };
+
+      let persistidoFirestore = false;
+      try {
+        await adminDb
+          .collection('seguridad_estudio')
+          .doc('principal')
+          .set(registro);
+        persistidoFirestore = true;
+      } catch {
+        seguridadMemoriaFallback = registro;
+      }
+
+      const tokenSegundoPaso = emitirTokenSegundoPaso(authRes.uid);
+      res.json({
+        ok: true,
+        configurado: true,
+        origen: 'db',
+        pinRequeridoEnAcceso: requerir,
+        persistidoFirestore,
+        tokenSegundoPaso,
+        actualizadoEn: registro.actualizadoEn,
+      });
+    } catch {
+      res.status(500).json({ error: 'No se pudo guardar la clave de seguridad.' });
+    }
+  });
+
+  app.post('/api/seguridad/verificar', async (req, res) => {
+    try {
+      const authRes = await verificarUsuarioPanelServer(req);
+      if (!authRes.ok) {
+        res.status(authRes.status).json({ error: authRes.error });
+        return;
+      }
+      if (!authRes.esDueno) {
+        res.json({ ok: true, tokenSegundoPaso: emitirTokenSegundoPaso(authRes.uid) });
+        return;
+      }
+
+      if (!verificarRateLimitPin(authRes.uid)) {
+        res.status(429).json({
+          error: 'Demasiados intentos fallidos. Espera 5 minutos e intenta de nuevo.',
+        });
+        return;
+      }
+
+      const body =
+        req.body && typeof req.body === 'object'
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const clave = typeof body.clave === 'string' ? body.clave.trim() : '';
+      if (!clave) {
+        res.status(400).json({ error: 'Ingresa la clave de seguridad del estudio.' });
+        return;
+      }
+
+      const pinEnv = (process.env.STUDIO_SECURITY_PIN || '').trim();
+      let valido = false;
+      if (pinEnv) {
+        valido = verificarPinContraEnv(clave, pinEnv);
+      } else {
+        const docSeg = await leerSeguridadEstudio();
+        if (!docSeg || !docSeg.pinRequeridoEnAcceso) {
+          res.json({ ok: true, tokenSegundoPaso: emitirTokenSegundoPaso(authRes.uid) });
+          return;
+        }
+        valido = await verificarPinContraHash(clave, docSeg.saltHex, docSeg.hashHex);
+      }
+
+      if (!valido) {
+        registrarIntentoFallidoPin(authRes.uid);
+        res.status(403).json({ error: 'Clave de seguridad incorrecta.' });
+        return;
+      }
+
+      intentosPinPorUid.delete(authRes.uid);
+      res.json({
+        ok: true,
+        tokenSegundoPaso: emitirTokenSegundoPaso(authRes.uid),
+      });
+    } catch {
+      res.status(500).json({ error: 'No se pudo verificar la clave de seguridad.' });
+    }
+  });
+
+  app.post('/api/seguridad/desactivar', async (req, res) => {
+    try {
+      const authRes = await verificarUsuarioPanelServer(req);
+      if (!authRes.ok) {
+        res.status(authRes.status).json({ error: authRes.error });
+        return;
+      }
+      if (!authRes.esDueno) {
+        res.status(403).json({ error: 'Solo el dueño puede modificar esta protección.' });
+        return;
+      }
+      const pinEnv = (process.env.STUDIO_SECURITY_PIN || '').trim();
+      if (pinEnv) {
+        res.status(409).json({
+          error:
+            'Esta clave proviene del servidor (STUDIO_SECURITY_PIN). Elimínala en Configuración -> Secretos para desactivarla.',
+        });
+        return;
+      }
+      const body =
+        req.body && typeof req.body === 'object'
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const claveActual =
+        typeof body.claveActual === 'string' ? body.claveActual.trim() : '';
+
+      const docSeg = await leerSeguridadEstudio();
+      if (!docSeg) {
+        res.json({ ok: true, configurado: false, pinRequeridoEnAcceso: false });
+        return;
+      }
+      if (!verificarRateLimitPin(authRes.uid)) {
+        res.status(429).json({
+          error: 'Demasiados intentos. Espera 5 minutos e intenta de nuevo.',
+        });
+        return;
+      }
+      const okActual = await verificarPinContraHash(
+        claveActual,
+        docSeg.saltHex,
+        docSeg.hashHex,
+      );
+      if (!okActual) {
+        registrarIntentoFallidoPin(authRes.uid);
+        res.status(403).json({ error: 'La clave actual no coincide.' });
+        return;
+      }
+      intentosPinPorUid.delete(authRes.uid);
+
+      const actualizado: SeguridadEstudioDoc = {
+        ...docSeg,
+        pinRequeridoEnAcceso: false,
+        actualizadoPor: authRes.email,
+        actualizadoEn: new Date().toISOString(),
+      };
+      try {
+        await adminDb
+          .collection('seguridad_estudio')
+          .doc('principal')
+          .set(actualizado);
+      } catch {
+        seguridadMemoriaFallback = actualizado;
+      }
+
+      res.json({
+        ok: true,
+        configurado: true,
+        pinRequeridoEnAcceso: false,
+        actualizadoEn: actualizado.actualizadoEn,
+      });
+    } catch {
+      res.status(500).json({ error: 'No se pudo desactivar el segundo paso.' });
     }
   });
 

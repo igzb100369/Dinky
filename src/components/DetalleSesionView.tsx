@@ -116,7 +116,7 @@ import {
   obtenerCamposPendientesConsulta,
   sesionTieneCamposPendientesConsulta,
 } from '../utils/imagenConsulta';
-import { CartaRitualVisual } from '../utils/cartasVisuales';
+import { RitualCartasSelector } from './RitualCartasSelector';
 import {
   BinderClip,
   DinkyMotionButton,
@@ -2567,6 +2567,10 @@ export const DetalleSesionView: React.FC<DetalleSesionViewProps> = ({
             sesionId={form.ID_sesion}
             codigoCita={codigoCitaActual}
             compact
+            telefonoCliente={clienteVinculado?.['Teléfono'] ?? ''}
+            nombreCliente={clienteVinculado?.Nombre ?? ''}
+            arquetipo={form.Arquetipo}
+            nombreTatuador={perfilEstudio?.nombreTatuador ?? ''}
           />
         )}
 
@@ -3168,156 +3172,27 @@ export const DetalleSesionView: React.FC<DetalleSesionViewProps> = ({
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-0.5">
-              <label className="block text-xs font-medium text-[#55534D]">
-                Bloque I
-              </label>
-              {origenesRitual.Bloque_I && (
-                <span className={`text-[11px] ${claseTextoOrigen(origenesRitual.Bloque_I)}`}>
-                  {formatearOrigenEtiqueta(origenesRitual.Bloque_I)}
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-[#55534D] mb-1.5">
-              {BLOQUE_INTRODUCCIONES[1]}
-            </p>
-            <select
-              value={form.Bloque_I}
-              onChange={(e) => actualizarPiezaEnIndice(0, { Bloque_I: e.target.value })}
-              className="dinky-input-paper w-full px-3 py-2 text-sm"
-            >
-              <option value="">Sin definir</option>
-              {BLOQUE_I_OPCIONES.map((op) => (
-                <option key={op} value={op}>
-                  {op}
-                </option>
-              ))}
-            </select>
-            {form.Bloque_I && (
-              <div className="mt-2">
-                <CartaRitualVisual opcion={form.Bloque_I} compacto />
-              </div>
-            )}
-            {obtenerPersonalidadCarta(form.Bloque_I) && (
-              <p className="mt-1.5 text-xs text-[#55534D] leading-relaxed">
-                {obtenerPersonalidadCarta(form.Bloque_I)}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-0.5">
-              <label className="block text-xs font-medium text-[#55534D]">
-                Bloque II
-              </label>
-              {origenesRitual.Bloque_II && (
-                <span className={`text-[11px] ${claseTextoOrigen(origenesRitual.Bloque_II)}`}>
-                  {formatearOrigenEtiqueta(origenesRitual.Bloque_II)}
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-[#55534D] mb-1.5">
-              {BLOQUE_INTRODUCCIONES[2]}
-            </p>
-            <select
-              value={form.Bloque_II}
-              onChange={(e) => actualizarPiezaEnIndice(0, { Bloque_II: e.target.value })}
-              className="dinky-input-paper w-full px-3 py-2 text-sm"
-            >
-              <option value="">Sin definir</option>
-              {BLOQUE_II_OPCIONES.map((op) => (
-                <option key={op} value={op}>
-                  {op}
-                </option>
-              ))}
-            </select>
-            {form.Bloque_II && (
-              <div className="mt-2">
-                <CartaRitualVisual opcion={form.Bloque_II} compacto />
-              </div>
-            )}
-            {obtenerPersonalidadCarta(form.Bloque_II) && (
-              <p className="mt-1.5 text-xs text-[#55534D] leading-relaxed">
-                {obtenerPersonalidadCarta(form.Bloque_II)}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-0.5">
-              <label className="block text-xs font-medium text-[#55534D]">
-                Bloque III
-              </label>
-              {origenesRitual.Bloque_III && (
-                <span className={`text-[11px] ${claseTextoOrigen(origenesRitual.Bloque_III)}`}>
-                  {formatearOrigenEtiqueta(origenesRitual.Bloque_III)}
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-[#55534D] mb-1.5">
-              {BLOQUE_INTRODUCCIONES[3]}
-            </p>
-            <select
-              value={form.Bloque_III}
-              onChange={(e) => actualizarPiezaEnIndice(0, { Bloque_III: e.target.value })}
-              className="dinky-input-paper w-full px-3 py-2 text-sm"
-            >
-              <option value="">Sin definir</option>
-              {BLOQUE_III_OPCIONES.map((op) => (
-                <option key={op} value={op}>
-                  {op}
-                </option>
-              ))}
-            </select>
-            {form.Bloque_III && (
-              <div className="mt-2">
-                <CartaRitualVisual opcion={form.Bloque_III} compacto />
-              </div>
-            )}
-            {obtenerPersonalidadCarta(form.Bloque_III) && (
-              <p className="mt-1.5 text-xs text-[#55534D] leading-relaxed">
-                {obtenerPersonalidadCarta(form.Bloque_III)}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-0.5">
-              <label className="block text-xs font-medium text-[#55534D]">
-                Bloque IV
-              </label>
-              {origenesRitual.Bloque_IV && (
-                <span className={`text-[11px] ${claseTextoOrigen(origenesRitual.Bloque_IV)}`}>
-                  {formatearOrigenEtiqueta(origenesRitual.Bloque_IV)}
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-[#55534D] mb-1.5">
-              {BLOQUE_INTRODUCCIONES[4]}
-            </p>
-            <select
-              value={form.Bloque_IV}
-              onChange={(e) => actualizarPiezaEnIndice(0, { Bloque_IV: e.target.value })}
-              className="dinky-input-paper w-full px-3 py-2 text-sm"
-            >
-              <option value="">Sin definir</option>
-              {BLOQUE_IV_OPCIONES.map((op) => (
-                <option key={op} value={op}>
-                  {op}
-                </option>
-              ))}
-            </select>
-            {form.Bloque_IV && (
-              <div className="mt-2">
-                <CartaRitualVisual opcion={form.Bloque_IV} compacto />
-              </div>
-            )}
-            {obtenerPersonalidadCarta(form.Bloque_IV) && (
-              <p className="mt-1.5 text-xs text-[#55534D] leading-relaxed">
-                {obtenerPersonalidadCarta(form.Bloque_IV)}
-              </p>
-            )}
+          <div className="sm:col-span-2 lg:col-span-4">
+            <RitualCartasSelector
+              sesionKey={sesion.ID_sesion}
+              bloques={{
+                Bloque_I: form.Bloque_I,
+                Bloque_II: form.Bloque_II,
+                Bloque_III: form.Bloque_III,
+                Bloque_IV: form.Bloque_IV,
+              }}
+              origenes={{
+                Bloque_I: origenesRitual.Bloque_I,
+                Bloque_II: origenesRitual.Bloque_II,
+                Bloque_III: origenesRitual.Bloque_III,
+                Bloque_IV: origenesRitual.Bloque_IV,
+              }}
+              formatearOrigenEtiqueta={formatearOrigenEtiqueta}
+              claseTextoOrigen={claseTextoOrigen}
+              onChangeBloque={(campo, valor) =>
+                actualizarPiezaEnIndice(0, { [campo]: valor })
+              }
+            />
           </div>
 
           {!esNoDefinido && (form.Frase_autor || fraseSecundaria || calidadResultado) && (

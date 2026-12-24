@@ -143,7 +143,23 @@
         "Estilo_interes": {
           "type": "string",
           "maxLength": 40,
-          "description": "Respuesta opcional ORD.3: Línea fina / Blackwork / Color / Realismo / No lo sé."
+          "description": "Respuesta opcional ORD.3: estilo de tatuaje de interés o 'Otro'."
+        },
+        "Estilo_interes_otro": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Sugerencia libre cuando el cliente selecciona 'Otro' en Estilo_interes."
+        },
+        "Tamano_ideal": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Tamaño ideal seleccionado en el cuestionario previo a la revelación del arquetipo."
+        },
+        "Invitacion_codigo": {
+          "type": "string",
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Código opcional del enlace de invitación pública usado al registrarse."
         }
       },
       "required": [
@@ -1526,6 +1542,413 @@
         }
       },
       "required": ["ID_usuario", "ID_sesion", "Pregunta", "Respuesta", "Fecha_actualizacion"]
+    },
+    "PerfilInvitacion": {
+      "title": "PerfilInvitacion",
+      "description": "Proyección pública sin PII de enlace/QR de invitación de un tatuador o del estudio para modo invitado.",
+      "type": "object",
+      "properties": {
+        "Codigo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "Artista_ID": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID del artista dueño del enlace, o vacío si corresponde al enlace general del estudio."
+        },
+        "Nombre_publico": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "Nombre_estudio": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "WhatsApp_publico": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "Correo_publico": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Correo público del tatuador o estudio al que el invitado envía su resumen exportado."
+        },
+        "Instagram": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "Portafolio_url": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "URL opcional del portafolio, web o red social principal del tatuador (http/https)."
+        },
+        "Especialidad_publica": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Especialidad principal visible en Conoce a tu tatuador."
+        },
+        "Bio_publica": {
+          "type": "string",
+          "maxLength": 280,
+          "description": "Breve presentación pública del tatuador o estilo de trabajo."
+        },
+        "Ubicacion_publica": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Ciudad o ubicación breve del estudio para invitados."
+        },
+        "Estilos_trabaja": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "Checklist de estilos que el tatuador sí realiza."
+        },
+        "Estilos_no_trabaja": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "Checklist de estilos que el tatuador no realiza."
+        },
+        "Modalidades_servicio": {
+          "type": "array",
+          "maxItems": 10,
+          "description": "Sistemas de servicio o pago configurables (abono, referidos, paquetes, retoque, etc.)."
+        },
+        "Condiciones_publicas": {
+          "type": "string",
+          "maxLength": 360,
+          "description": "Condiciones editables del artista (abono, cambios, referidos)."
+        },
+        "Fotos_portafolio": {
+          "type": "array",
+          "maxItems": 4,
+          "description": "Hasta 4 fotos comprimidas (JPEG/PNG/WebP data URL, máx. 140 KB cada una) de trabajos recientes."
+        },
+        "Etiquetas_portafolio": {
+          "type": "array",
+          "maxItems": 4,
+          "description": "Arquetipo asociado por índice a cada foto de Fotos_portafolio (General o uno de los 6 arquetipos)."
+        },
+        "Estado_laboral": {
+          "type": "string",
+          "enum": ["activo", "en_sesion", "en_diseno", "en_espera", "inactivo"],
+          "description": "Estado en vivo del tatuador proyectado en el enlace de invitación."
+        },
+        "Dias_activos": {
+          "type": "array",
+          "maxItems": 7,
+          "description": "Días activos (0=Lun .. 6=Dom) para mostrar en el reloj visual público."
+        },
+        "Hora_inicio": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "Hora_fin": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "Activo": {
+          "type": "boolean"
+        },
+        "Actualizado_en": {
+          "type": "string",
+          "description": "Timestamp de servidor de la última actualización."
+        }
+      },
+      "required": [
+        "Codigo",
+        "Artista_ID",
+        "Nombre_publico",
+        "Nombre_estudio",
+        "WhatsApp_publico",
+        "Instagram",
+        "Activo",
+        "Actualizado_en"
+      ]
+    },
+    "LimitePublico": {
+      "title": "LimitePublico",
+      "description": "Control de límite de envíos públicos por correo (hash SHA-256 sin PII): máximo 2 envíos cada 6 horas.",
+      "type": "object",
+      "properties": {
+        "Ultimo_envio_at": {
+          "type": "string",
+          "description": "Timestamp de servidor del último envío registrado."
+        },
+        "Envios_ventana": {
+          "type": "integer",
+          "description": "Cantidad de envíos en la ventana activa de 6 horas (1 a 2)."
+        },
+        "Ultima_sesion_id": {
+          "type": "string",
+          "description": "ID de la última sesión creada en el mismo lote."
+        }
+      },
+      "required": [
+        "Ultimo_envio_at",
+        "Envios_ventana",
+        "Ultima_sesion_id"
+      ]
+    },
+    "CapturaInvitado": {
+      "title": "CapturaInvitado",
+      "description": "Registro automático de cada visitante del enlace de invitación en hitos clave (entrada, en progreso, arquetipo listo, cita solicitada e importada). Sin lectura/listado público; máx. 25 actualizaciones por sesión.",
+      "type": "object",
+      "properties": {
+        "ID_envio": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 24,
+          "pattern": "^SOL-[A-Z0-9]{8,20}$"
+        },
+        "Invitacion_codigo": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "Artista_ID": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "Artista_nombre": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "Estado": {
+          "type": "string",
+          "enum": ["entrada", "en_progreso", "arquetipo_listo", "cita_solicitada", "importada"]
+        },
+        "Nombre": { "type": "string", "maxLength": 120 },
+        "Correo": { "type": "string", "maxLength": 180 },
+        "Telefono": { "type": "string", "maxLength": 40 },
+        "Edad": { "type": "string", "maxLength": 8 },
+        "Mayor_de_edad": { "type": "string", "enum": ["", "Sí", "No"] },
+        "Ya_tatuado": { "type": "string", "maxLength": 20 },
+        "Cantidad_tatuajes": { "type": "string", "maxLength": 40 },
+        "Modificaciones": { "type": "string", "maxLength": 80 },
+        "Estilo_interes": { "type": "string", "maxLength": 80 },
+        "Estilo_interes_otro": { "type": "string", "maxLength": 120 },
+        "Tamano_ideal": { "type": "string", "maxLength": 80 },
+        "Bloque_I": { "type": "string", "maxLength": 80 },
+        "Bloque_II": { "type": "string", "maxLength": 80 },
+        "Bloque_III": { "type": "string", "maxLength": 80 },
+        "Bloque_IV": { "type": "string", "maxLength": 80 },
+        "Matiz_III": { "type": "string", "maxLength": 80 },
+        "Intento_1": { "type": "string", "maxLength": 240 },
+        "Intento_2": { "type": "string", "maxLength": 240 },
+        "Categoria_verbalizacion": { "type": "string", "maxLength": 60 },
+        "Arquetipo": { "type": "string", "maxLength": 80 },
+        "Estilo_recomendado": { "type": "string", "maxLength": 120 },
+        "Fecha_tentativa": { "type": "string", "maxLength": 32 },
+        "Zona": { "type": "string", "maxLength": 160 },
+        "Idea": { "type": "string", "maxLength": 400 },
+        "Presupuesto": { "type": "string", "maxLength": 100 },
+        "WhatsApp_abierto": { "type": "boolean" },
+        "Actualizaciones": { "type": "integer" },
+        "Creado_at": {
+          "type": "string",
+          "description": "Timestamp de servidor de creación."
+        },
+        "Actualizado_at": {
+          "type": "string",
+          "description": "Timestamp de servidor de la última actualización."
+        },
+        "Cliente_ID": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID del cliente oficial creado o vinculado al importar la captura."
+        },
+        "Sesion_ID": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID de la sesión oficial creada o actualizada al importar la captura."
+        }
+      },
+      "required": [
+        "ID_envio",
+        "Invitacion_codigo",
+        "Artista_ID",
+        "Artista_nombre",
+        "Estado",
+        "Nombre",
+        "Correo",
+        "Telefono",
+        "Edad",
+        "Mayor_de_edad",
+        "Ya_tatuado",
+        "Cantidad_tatuajes",
+        "Modificaciones",
+        "Estilo_interes",
+        "Estilo_interes_otro",
+        "Tamano_ideal",
+        "Bloque_I",
+        "Bloque_II",
+        "Bloque_III",
+        "Bloque_IV",
+        "Matiz_III",
+        "Intento_1",
+        "Intento_2",
+        "Categoria_verbalizacion",
+        "Arquetipo",
+        "Estilo_recomendado",
+        "Fecha_tentativa",
+        "Zona",
+        "Idea",
+        "Presupuesto",
+        "WhatsApp_abierto",
+        "Actualizaciones",
+        "Creado_at",
+        "Actualizado_at"
+      ]
+    },
+    "HorarioArtista": {
+      "title": "HorarioArtista",
+      "description": "Horario fijo semanal privado de cada artista o del dueño (reloj visual + días activos + recordatorio de enlace).",
+      "type": "object",
+      "properties": {
+        "Artista_ID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "Dias_activos": {
+          "type": "array",
+          "maxItems": 7,
+          "description": "Índices de días activos de la semana (0=Lunes .. 6=Domingo)."
+        },
+        "Hora_inicio": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "Hora_fin": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "Sincronizar_invitacion": {
+          "type": "boolean"
+        },
+        "Estado_laboral": {
+          "type": "string",
+          "enum": ["activo", "en_sesion", "en_diseno", "en_espera", "inactivo"]
+        },
+        "Actualizado_en": {
+          "type": "string",
+          "description": "Timestamp de servidor de la última actualización."
+        }
+      },
+      "required": [
+        "Artista_ID",
+        "Dias_activos",
+        "Hora_inicio",
+        "Hora_fin",
+        "Sincronizar_invitacion",
+        "Actualizado_en"
+      ]
+    },
+    "TurnoTrabajo": {
+      "title": "TurnoTrabajo",
+      "description": "Registro de turno de trabajo real (inicio y cierre) para promediar visitantes, arquetipos y citas por hora/turno.",
+      "type": "object",
+      "properties": {
+        "ID_turno": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 24,
+          "pattern": "^TRN-[A-Z0-9]{8,20}$"
+        },
+        "Artista_ID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "Fecha": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "Inicio_at": {
+          "type": "string",
+          "description": "Timestamp de servidor al iniciar el turno."
+        },
+        "Fin_at": {
+          "type": "string",
+          "description": "Timestamp de servidor al finalizar el turno."
+        },
+        "Duracion_min": {
+          "type": "integer",
+          "description": "Duración total en minutos (0 al iniciar, 0..1440 al cerrar)."
+        },
+        "Estado": {
+          "type": "string",
+          "enum": ["activo", "finalizado"]
+        },
+        "Entradas_snapshot": {
+          "type": "integer",
+          "description": "Conteo acumulado de visitantes del enlace al guardar el turno."
+        },
+        "Arquetipos_snapshot": {
+          "type": "integer",
+          "description": "Conteo acumulado de arquetipos por enlace al guardar el turno."
+        }
+      },
+      "required": [
+        "ID_turno",
+        "Artista_ID",
+        "Fecha",
+        "Inicio_at",
+        "Duracion_min",
+        "Estado",
+        "Entradas_snapshot",
+        "Arquetipos_snapshot"
+      ]
+    },
+    "AccesoAutorizado": {
+      "title": "AccesoAutorizado",
+      "description": "Registro de correos pre-autorizados por el dueño del estudio para vincular automáticamente al tatuador o asistente en su primer inicio de sesión verificado.",
+      "type": "object",
+      "properties": {
+        "Correo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "Nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "Teléfono": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "Rol": {
+          "type": "string",
+          "enum": ["Dueño", "Artista", "Asistente"]
+        },
+        "Estado": {
+          "type": "string",
+          "enum": ["Activo", "Inactivo"]
+        },
+        "UID_vinculado": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "Creado_en": {
+          "type": "string"
+        },
+        "Actualizado_en": {
+          "type": "string"
+        }
+      },
+      "required": ["Correo", "Nombre", "Rol", "Estado", "Creado_en", "Actualizado_en"]
     }
   },
   "firestore": {
@@ -1577,6 +2000,10 @@
       "schema": { "$ref": "#/entities/Artista" },
       "description": "Equipo y roles autorizados para acceder al panel (MULTI.1)."
     },
+    "/accesos_autorizados/{correo}": {
+      "schema": { "$ref": "#/entities/AccesoAutorizado" },
+      "description": "Pre-autorización de cuentas por correo electrónico verificado gestionada por el dueño."
+    },
     "/items/{itemId}": {
       "schema": { "$ref": "#/entities/InventarioItem" },
       "description": "Catálogo de materiales de inventario del estudio (INV.1)."
@@ -1612,6 +2039,26 @@
     "/recordatorios_si_no/{docId}": {
       "schema": { "$ref": "#/entities/RecordatorioSiNo" },
       "description": "Respuestas Sí/No sincronizadas por pregunta y sesión (SYNC.1)."
+    },
+    "/perfiles_invitacion/{invitacionCodigo}": {
+      "schema": { "$ref": "#/entities/PerfilInvitacion" },
+      "description": "Enlaces y QR públicos de invitación por artista o estudio para clientes invitados."
+    },
+    "/limites_publicos/{correoHash}": {
+      "schema": { "$ref": "#/entities/LimitePublico" },
+      "description": "Control de límite de envíos públicos por correo (máx. 2 cada 6 horas, hash SHA-256 sin PII)."
+    },
+    "/capturas_invitados/{envioId}": {
+      "schema": { "$ref": "#/entities/CapturaInvitado" },
+      "description": "Capturas automáticas de visitantes del enlace de invitación (solo lectura para dueño o artista dueño del enlace)."
+    },
+    "/horarios_artistas/{artistaUid}": {
+      "schema": { "$ref": "#/entities/HorarioArtista" },
+      "description": "Horario fijo semanal privado del tatuador o dueño."
+    },
+    "/turnos_trabajo/{turnoId}": {
+      "schema": { "$ref": "#/entities/TurnoTrabajo" },
+      "description": "Registro privado de turnos de trabajo reales por tatuador."
     }
   }
 }

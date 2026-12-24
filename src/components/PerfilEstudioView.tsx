@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Save, Store } from 'lucide-react';
-import { guardarPerfilEstudio } from '../services/dinkyDb';
-import { PERFIL_ESTUDIO_INICIAL, PerfilEstudio } from '../types/dinky';
+import { ArrowRight, CheckCircle2, Save, Store } from 'lucide-react';
+import { guardarPerfilEstudio, obtenerHorarioArtista } from '../services/dinkyDb';
+import {
+  type HorarioArtista,
+  PERFIL_ESTUDIO_INICIAL,
+  PerfilEstudio,
+} from '../types/dinky';
+import { formatearDiasCompacto } from './HorarioSelectorGrid';
+import { horarioPorDefecto } from '../utils/monitoreoOrigen';
 import { construirLineasSelloEstudio } from '../utils/perfilEstudioHelpers';
 import {
   obtenerMensajeCargaAleatorio,
@@ -13,6 +19,9 @@ import {
   validarTelefonoOpcional,
 } from '../utils/telefono';
 import { BinderClip, DinkyMotionButton } from './DinkyMotifs';
+import { InvitacionQrCard } from './InvitacionQrCard';
+import { RelojVisualCompacto } from './RelojVisualCompacto';
+import { SeguridadEstudioCard } from './SeguridadEstudioCard';
 import { TelefonoInput } from './TelefonoInput';
 
 interface PerfilEstudioViewProps {
@@ -20,6 +29,8 @@ interface PerfilEstudioViewProps {
   cargando: boolean;
   onPerfilGuardado: (perfil: PerfilEstudio) => void;
   codigoPais?: string;
+  artistaUid?: string;
+  onIrAHoy?: () => void;
 }
 
 export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
@@ -27,10 +38,20 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
   cargando,
   onPerfilGuardado,
   codigoPais = CODIGO_PAIS_POR_DEFECTO,
+  artistaUid = '',
+  onIrAHoy,
 }) => {
   const [form, setForm] = useState<PerfilEstudio>(
     perfilActual ?? PERFIL_ESTUDIO_INICIAL,
   );
+  const [horarioUnico, setHorarioUnico] = useState<HorarioArtista | null>(null);
+
+  useEffect(() => {
+    if (!artistaUid) return;
+    void obtenerHorarioArtista(artistaUid)
+      .then((h) => setHorarioUnico(h ?? horarioPorDefecto(artistaUid)))
+      .catch(() => setHorarioUnico(horarioPorDefecto(artistaUid)));
+  }, [artistaUid]);
   const [guardando, setGuardando] = useState(false);
   const [guardadoOk, setGuardadoOk] = useState(false);
   const [avisoPersistencia, setAvisoPersistencia] = useState<string | null>(null);
@@ -70,8 +91,12 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
 
     setGuardando(true);
     try {
+      const horarioResumen = horarioUnico
+        ? `${formatearDiasCompacto(horarioUnico.Dias_activos)} · ${horarioUnico.Hora_inicio}–${horarioUnico.Hora_fin}`
+        : form.horarios;
       const res = await guardarPerfilEstudio({
         ...form,
+        horarios: horarioResumen,
         telefono: telCheck.valor,
         whatsapp: waCheck.valor,
       });
@@ -207,23 +232,6 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="perfil-horarios"
-                className="block text-xs font-medium text-[#181818] mb-1"
-              >
-                Horarios
-              </label>
-              <input
-                id="perfil-horarios"
-                type="text"
-                value={form.horarios}
-                onChange={(e) => setForm({ ...form, horarios: e.target.value })}
-                placeholder="Mar–Sáb · 10:00 AM – 6:00 PM"
-                className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
-              />
-            </div>
-
             <div className="md:col-span-2">
               <label
                 htmlFor="perfil-direccion"
@@ -239,6 +247,35 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 placeholder="Calle, edificio, ciudad..."
                 className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
               />
+            </div>
+
+            <div className="md:col-span-2 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#181818]">
+                  Horario y estado laboral (reloj único)
+                </span>
+                {onIrAHoy && (
+                  <button
+                    type="button"
+                    onClick={onIrAHoy}
+                    className="text-xs font-medium text-[#9E2A2B] hover:underline inline-flex items-center gap-1"
+                  >
+                    Editar estado y reloj en Hoy
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <RelojVisualCompacto
+                diasActivos={horarioUnico?.Dias_activos ?? [0, 1, 2, 3, 4, 5]}
+                horaInicio={horarioUnico?.Hora_inicio ?? '10:00'}
+                horaFin={horarioUnico?.Hora_fin ?? '18:00'}
+                estadoLaboral={horarioUnico?.Estado_laboral ?? 'activo'}
+                tema="papel"
+                size={84}
+              />
+              <p className="text-[11px] text-[#55534D]">
+                Este mismo reloj controla tanto tu horario en la Cédula como la activación automática de tu enlace de invitación (cualquier estado en laburo mantiene el enlace abierto).
+              </p>
             </div>
           </div>
 
@@ -293,6 +330,26 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
             </div>
           )}
         </div>
+      </section>
+
+      {/* Panel de seguridad y verificación en 2 pasos (solo Dueño) */}
+      <SeguridadEstudioCard />
+
+      {/* Enlace y QR de invitación en modo invitado */}
+      <section className="dinky-paper-sheet p-6 space-y-3">
+        <BinderClip />
+        <div className="text-xs font-heading font-semibold text-[#55534D] uppercase tracking-wider">
+          Invitación pública sin acceso de tatuador
+        </div>
+        <InvitacionQrCard
+          codigoSugerido="dinky"
+          artistaId=""
+          nombrePublico={form.nombreTatuador || 'DINKY Estudio de Tatuajes'}
+          nombreEstudio="DINKY Estudio de Tatuajes"
+          whatsappPublico={form.whatsapp || form.telefono}
+          correoPublico={form.correo}
+          instagram={form.instagram}
+        />
       </section>
     </div>
   );

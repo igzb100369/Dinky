@@ -63,6 +63,10 @@ import { InventarioView } from './components/InventarioView';
 import { ManualProcedimientoView } from './components/ManualProcedimientoView';
 import { OnboardingWizardModal } from './components/OnboardingWizardModal';
 import { PerfilEstudioView } from './components/PerfilEstudioView';
+import {
+  esUrlEnModoInvitado,
+  leerCodigoInvitacionUrl,
+} from './utils/invitacionUrl';
 import { obtenerMensajeCargaAleatorio } from './utils/personalidadDinky';
 import {
   MENSAJE_SENDGRID_NO_CONFIGURADO,
@@ -1817,8 +1821,12 @@ function PanelTatuador({
               onVerDetalleSesion={abrirDetalleSesion}
               onNavegarRecordatorio={navegarDesdeRecordatorio}
               onIrARecordatorios={() => navegar('recordatorios')}
+              onIrASesiones={() => navegar('sesiones')}
               artistaUidFiltro={artistaUidFiltro}
               esDueno={esDueno}
+              perfilActual={perfilActual}
+              perfilEstudio={perfilEstudio}
+              artistas={artistas}
             />
           )}
 
@@ -1916,6 +1924,9 @@ function PanelTatuador({
               <SesionesView
                 clientes={clientes}
                 sesiones={sesiones}
+                artistas={artistas}
+                artistaActualUid={perfilActual.uid}
+                esDueno={esDueno}
                 sesionCodigos={sesionCodigos}
                 perfilEstudio={perfilEstudio}
                 cargando={cargandoClientes || cargandoSesiones}
@@ -2003,6 +2014,8 @@ function PanelTatuador({
               cargando={cargandoPerfil}
               onPerfilGuardado={(nuevo) => setPerfilEstudio(nuevo)}
               codigoPais={parametrosEstudio?.Codigo_pais ?? 'VE'}
+              artistaUid={perfilActual.uid}
+              onIrAHoy={() => navegar('hoy')}
             />
           )}
 
@@ -2026,6 +2039,7 @@ function PanelTatuador({
           {vista === 'manual' && (
             <ManualProcedimientoView
               sesionId={manualSesionId}
+              perfilEstudio={perfilEstudio}
               onCambiarAGeneral={() => setManualSesionId(null)}
               onVolverASesion={(id) => abrirDetalleSesion(id)}
               onNavegar={(destino) => navegar(destino)}
@@ -2081,19 +2095,47 @@ function PanelTatuador({
 }
 
 export default function App() {
-  const [nivel, setNivel] = useState<NivelApp>(() =>
-    window.location.hash === '#tatuador' ? 'tatuador' : 'publico',
+  const [invitacionCodigo, setInvitacionCodigo] = useState<string>(() =>
+    leerCodigoInvitacionUrl(),
   );
+  const [modoInvitado, setModoInvitado] = useState<boolean>(() =>
+    esUrlEnModoInvitado(),
+  );
+  const [nivel, setNivel] = useState<NivelApp>(() => {
+    if (esUrlEnModoInvitado()) return 'publico';
+    return window.location.hash === '#tatuador' ? 'tatuador' : 'publico';
+  });
 
   useEffect(() => {
-    const onHashChange = () => {
+    const sincronizarUrl = () => {
+      const invitado = esUrlEnModoInvitado();
+      const codigo = leerCodigoInvitacionUrl();
+      setModoInvitado(invitado);
+      setInvitacionCodigo(codigo);
+      if (invitado) {
+        if (window.location.hash === '#tatuador') {
+          window.history.replaceState(
+            {},
+            '',
+            `${window.location.pathname}${window.location.search}`,
+          );
+        }
+        setNivel('publico');
+        return;
+      }
       setNivel(window.location.hash === '#tatuador' ? 'tatuador' : 'publico');
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    sincronizarUrl();
+    window.addEventListener('hashchange', sincronizarUrl);
+    window.addEventListener('popstate', sincronizarUrl);
+    return () => {
+      window.removeEventListener('hashchange', sincronizarUrl);
+      window.removeEventListener('popstate', sincronizarUrl);
+    };
   }, []);
 
   const irATatuador = () => {
+    if (modoInvitado) return;
     window.location.hash = '#tatuador';
     setNivel('tatuador');
   };
@@ -2106,8 +2148,12 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ErrorBoundary>
-        {nivel === 'publico' ? (
-          <FormularioPublicoView onIrAAccesoTatuador={irATatuador} />
+        {nivel === 'publico' || modoInvitado ? (
+          <FormularioPublicoView
+            onIrAAccesoTatuador={irATatuador}
+            invitacionCodigoInicial={invitacionCodigo}
+            esModoInvitado={modoInvitado}
+          />
         ) : (
           <AuthGate onVolverPublico={irAPublico}>
             {(user, onLogout, artistaActual) => (

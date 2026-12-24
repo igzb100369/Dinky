@@ -72,6 +72,7 @@ import {
   type UnidadInventario,
 } from '../types/dinky';
 import { formatearMonto } from '../utils/finanzasHelpers';
+import { PortalPromocionesGrid } from './PortalPromocionesGrid';
 import {
   calcularCapacidadPorEstilo,
   type CapacidadEstiloResultado,
@@ -100,6 +101,7 @@ import {
   validarTelefonoOpcional,
 } from '../utils/telefono';
 import { BinderClip, DinkyMotionButton, MetalBadge } from './DinkyMotifs';
+import { SelectorAgujaTipPreset } from './SelectorAgujaTipPreset';
 import { TelefonoInput } from './TelefonoInput';
 
 type TabInventario =
@@ -2324,6 +2326,21 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                     )}
                   </div>
                 </div>
+
+                <PortalPromocionesGrid
+                  variante="inventario"
+                  itemsBajoStock={dashboardData.topStockBajo.map((entry) => ({
+                    id: entry.item.ID_item,
+                    nombre: entry.item.Nombre,
+                    categoria: entry.item['Categoría'],
+                    faltante: entry.faltante,
+                    unidad: entry.item.Unidad,
+                    sinStock: entry.sinStock,
+                  }))}
+                  onAccionSecundaria={() => setTab('proveedores')}
+                  etiquetaAccion="Ver proveedores"
+                  tema="papel"
+                />
 
                 {(items.length >= 500 ||
                   recetas.length >= 500 ||
@@ -4961,6 +4978,23 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
             )}
 
             <form onSubmit={(e) => void handleGuardarItem(e)} className="space-y-4">
+              {(itemCategoria === 'Aguja' ||
+                itemCategoria === 'Cartucho' ||
+                itemCategoria === 'Maquinaria') && (
+                <SelectorAgujaTipPreset
+                  categoriaActual={itemCategoria}
+                  notasActuales={itemNotas}
+                  onAplicarPreset={({ nombre, categoria, unidadSugerida, notas }) => {
+                    setItemNombre(nombre);
+                    setItemCategoria(categoria);
+                    if (unidadSugerida && !itemEditando) {
+                      setItemUnidad(unidadSugerida);
+                    }
+                    setItemNotas(notas);
+                  }}
+                />
+              )}
+
               <div className="space-y-1">
                 <label
                   htmlFor="inv-item-nombre"

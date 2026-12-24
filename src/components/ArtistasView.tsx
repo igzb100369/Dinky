@@ -1,14 +1,23 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Info,
+  MailCheck,
   Pencil,
   Plus,
+  QrCode,
   Shield,
   Trash2,
   UserCog,
 } from 'lucide-react';
-import { eliminarArtista, guardarArtista } from '../services/dinkyDb';
 import {
+  eliminarAccesoAutorizado,
+  eliminarArtista,
+  guardarAccesoAutorizado,
+  guardarArtista,
+  suscribirAccesosAutorizados,
+} from '../services/dinkyDb';
+import {
+  type AccesoAutorizado,
   type Artista,
   BLUEPRINT_LIMITS,
   type EstadoArtista,
@@ -16,12 +25,14 @@ import {
   type RolArtista,
   ROLES_ARTISTA,
 } from '../types/dinky';
+import { generarCodigoInvitacionParaArtista } from '../utils/invitacionUrl';
 import {
   CODIGO_PAIS_POR_DEFECTO,
   formatearTelefono,
   validarTelefonoOpcional,
 } from '../utils/telefono';
 import { BinderClip, DinkyMotionButton, MetalBadge } from './DinkyMotifs';
+import { InvitacionQrCard } from './InvitacionQrCard';
 import { TelefonoInput } from './TelefonoInput';
 
 function extraerError(err: unknown, fallback: string): string {
@@ -61,6 +72,23 @@ export const ArtistasView: React.FC<ArtistasViewProps> = ({
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmarBorrarUid, setConfirmarBorrarUid] = useState<string | null>(null);
+  const [invitacionAbiertaUid, setInvitacionAbiertaUid] = useState<string | null>(null);
+  const [accesos, setAccesos] = useState<AccesoAutorizado[]>([]);
+
+  useEffect(() => {
+    const unsub = suscribirAccesosAutorizados(
+      (items) => setAccesos(items),
+      () => {},
+    );
+    return () => unsub();
+  }, []);
+
+  const correosVinculados = new Set(
+    artistas.map((a) => (a.Correo || '').trim().toLowerCase()),
+  );
+  const accesosPendientes = accesos.filter(
+    (ac) => !correosVinculados.has(ac.Correo.trim().toLowerCase()),
+  );
 
   const abrirNuevo = () => {
     setEditandoUid(null);
@@ -96,23 +124,55 @@ export const ArtistasView: React.FC<ArtistasViewProps> = ({
     }
     setGuardando(true);
     try {
-      await guardarArtista(
-        {
-          UID: editandoUid ?? uid,
-          Nombre: nombre,
+      const uidLimpio = (editandoUid ?? uid).trim();
+      if (uidLimpio) {
+        await guardarArtista(
+          {
+            UID: uidLimpio,
+            Nombre: nombre,
+            Correo: correo,
+            Teléfono: telCheck.valor,
+            Rol: rol,
+            Estado: estado,
+          },
+          Boolean(editandoUid),
+        );
+      } else {
+        await guardarAccesoAutorizado({
           Correo: correo,
+          Nombre: nombre,
           Teléfono: telCheck.valor,
           Rol: rol,
           Estado: estado,
-        },
-        Boolean(editandoUid),
-      );
+        });
+      }
       setMostrarForm(false);
       setEditandoUid(null);
     } catch (err) {
-      setError(extraerError(err, 'No se pudo guardar el artista.'));
+      setError(extraerError(err, 'No se pudo guardar el miembro.'));
     } finally {
       setGuardando(false);
+    }
+  };
+
+  const toggleEstadoAcceso = async (ac: AccesoAutorizado) => {
+    setError(null);
+    try {
+      await guardarAccesoAutorizado({
+        ...ac,
+        Estado: ac.Estado === 'Activo' ? 'Inactivo' : 'Activo',
+      });
+    } catch (err) {
+      setError(extraerError(err, 'No se pudo actualizar el acceso por correo.'));
+    }
+  };
+
+  const handleEliminarAcceso = async (correoTarget: string) => {
+    setError(null);
+    try {
+      await eliminarAccesoAutorizado(correoTarget);
+    } catch (err) {
+      setError(extraerError(err, 'No se pudo eliminar el correo pre-autorizado.'));
     }
   };
 
@@ -167,7 +227,7 @@ export const ArtistasView: React.FC<ArtistasViewProps> = ({
         <div className="p-3.5 rounded-[4px] bg-[#F4F1EA] border border-[#181818]/15 text-xs text-[#55534D] flex items-start gap-2.5 leading-relaxed">
           <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#9E2A2B]" aria-hidden="true" />
           <div>
-            Para dar de alta un nuevo artista, pídele que intente iniciar sesión una vez con Google en el panel y te comparta el <strong className="text-[#181818]">UID de acceso</strong> que verá en pantalla (o cópialo desde Firebase Authentication). Los roles <strong className="text-[#181818]">Artista</strong> y <strong className="text-[#181818]">Asistente</strong> solo verán las sesiones que les asignes y sus clientes vinculados.
+            Agrega a cualquier miembro solo con su <strong className="text-[#181818]">correo electrónico</strong> (el UID es opcional). Cuando inicie sesión por primera vez con Google o correo verificado, el sistema lo vinculará automáticamente a <strong className="text-[#181818]">su propia cuenta</strong> según el rol asignado — nunca a la cuenta general del estudio.
           </div>
         </div>
 
@@ -201,16 +261,15 @@ export const ArtistasView: React.FC<ArtistasViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] font-medium text-[#55534D] mb-1">
-                  UID de Firebase Auth
+                  UID de Firebase Auth <span className="font-normal opacity-75">(opcional)</span>
                 </label>
                 <input
                   type="text"
-                  required
                   disabled={Boolean(editandoUid)}
                   maxLength={BLUEPRINT_LIMITS.artista.UID}
                   value={uid}
                   onChange={(e) => setUid(e.target.value)}
-                  placeholder="Ej: x9A2kLmN..."
+                  placeholder="Se vincula al primer ingreso"
                   className="dinky-input-paper w-full px-2.5 py-1.5 text-xs font-mono disabled:opacity-60"
                 />
               </div>
@@ -320,86 +379,182 @@ export const ArtistasView: React.FC<ArtistasViewProps> = ({
               </thead>
               <tbody className="divide-y divide-[#181818]/10 bg-white/75">
                 {artistas.map((a) => (
-                  <tr key={a.UID} className="hover:bg-[#F4F1EA]/70">
-                    <td className="px-3 py-2.5 font-semibold text-[#181818]">
-                      <div className="inline-flex items-center gap-1.5">
-                        {a.Rol === 'Dueño' && (
-                          <Shield className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
-                        )}
-                        <span>{a.Nombre}</span>
-                        {a.UID === uidActual && (
-                          <span className="text-[10px] font-normal text-[#55534D]">(tú)</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2.5 text-[#55534D]">{a.Correo}</td>
-                    <td className="px-3 py-2.5 font-mono text-[11px] text-[#55534D] tabular-nums whitespace-nowrap">
-                      {formatearTelefono(a['Teléfono'], codigoPais) || '—'}
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-[11px] text-[#55534D] max-w-[160px] truncate" title={a.UID}>
-                      {a.UID}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <MetalBadge
-                        label={a.Rol}
-                        tono={a.Rol === 'Dueño' ? 'cobre' : 'neutral'}
-                      />
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <button
-                        type="button"
-                        onClick={() => void toggleEstado(a)}
-                        title="Cambiar estado"
-                      >
+                  <React.Fragment key={a.UID}>
+                    <tr className="hover:bg-[#F4F1EA]/70">
+                      <td className="px-3 py-2.5 font-semibold text-[#181818]">
+                        <div className="inline-flex items-center gap-1.5">
+                          {a.Rol === 'Dueño' && (
+                            <Shield className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
+                          )}
+                          <span>{a.Nombre}</span>
+                          {a.UID === uidActual && (
+                            <span className="text-[10px] font-normal text-[#55534D]">(tú)</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-[#55534D]">{a.Correo}</td>
+                      <td className="px-3 py-2.5 font-mono text-[11px] text-[#55534D] tabular-nums whitespace-nowrap">
+                        {formatearTelefono(a['Teléfono'], codigoPais) || '—'}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-[11px] text-[#55534D] max-w-[160px] truncate" title={a.UID}>
+                        {a.UID}
+                      </td>
+                      <td className="px-3 py-2.5">
                         <MetalBadge
-                          label={a.Estado}
-                          tono={a.Estado === 'Activo' ? 'ok' : 'critico'}
+                          label={a.Rol}
+                          tono={a.Rol === 'Dueño' ? 'cobre' : 'neutral'}
                         />
-                      </button>
-                    </td>
-                    <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-2">
+                      </td>
+                      <td className="px-3 py-2.5">
                         <button
                           type="button"
-                          onClick={() => abrirEdicion(a)}
-                          className="p-1 text-[#181818] hover:bg-[#E6DEC8] rounded"
-                          aria-label={`Editar ${a.Nombre}`}
+                          onClick={() => void toggleEstado(a)}
+                          title="Cambiar estado"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <MetalBadge
+                            label={a.Estado}
+                            tono={a.Estado === 'Activo' ? 'ok' : 'critico'}
+                          />
                         </button>
-                        {confirmarBorrarUid === a.UID ? (
-                          <span className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => void handleEliminar(a.UID)}
-                              className="px-2 py-0.5 bg-[#991B1B] text-white text-[10px] rounded"
-                            >
-                              Confirmar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmarBorrarUid(null)}
-                              className="px-1.5 py-0.5 text-[10px] text-[#55534D]"
-                            >
-                              No
-                            </button>
-                          </span>
-                        ) : (
+                      </td>
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => setConfirmarBorrarUid(a.UID)}
-                            className="p-1 text-[#991B1B] hover:bg-[#FEE2E2] rounded"
-                            aria-label={`Eliminar ${a.Nombre}`}
+                            onClick={() =>
+                              setInvitacionAbiertaUid((prev) =>
+                                prev === a.UID ? null : a.UID,
+                              )
+                            }
+                            className={`px-2 py-1 text-[11px] font-medium rounded-[4px] border inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
+                              invitacionAbiertaUid === a.UID
+                                ? 'bg-[#181818] text-[#F4F1EA] border-[#181818]'
+                                : 'border-[#181818]/20 bg-white text-[#181818] hover:bg-[#EFECE3]'
+                            }`}
+                            aria-label={`Link y QR de ${a.Nombre}`}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+                            Link y QR
                           </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+                          <button
+                            type="button"
+                            onClick={() => abrirEdicion(a)}
+                            className="p-1 text-[#181818] hover:bg-[#E6DEC8] rounded"
+                            aria-label={`Editar ${a.Nombre}`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          {confirmarBorrarUid === a.UID ? (
+                            <span className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => void handleEliminar(a.UID)}
+                                className="px-2 py-0.5 bg-[#991B1B] text-white text-[10px] rounded"
+                              >
+                                Confirmar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmarBorrarUid(null)}
+                                className="px-1.5 py-0.5 text-[10px] text-[#55534D]"
+                              >
+                                No
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmarBorrarUid(a.UID)}
+                              className="p-1 text-[#991B1B] hover:bg-[#FEE2E2] rounded"
+                              aria-label={`Eliminar ${a.Nombre}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    {invitacionAbiertaUid === a.UID && (
+                      <tr className="bg-[#FAF8F3]">
+                        <td colSpan={7} className="px-3 py-3 border-t border-[#181818]/10">
+                          <InvitacionQrCard
+                            codigoSugerido={generarCodigoInvitacionParaArtista(
+                              a.Nombre,
+                              a.UID,
+                            )}
+                            artistaId={a.UID}
+                            nombrePublico={a.Nombre}
+                            whatsappPublico={a['Teléfono'] ?? ''}
+                            correoPublico={a.Correo ?? ''}
+                            compact
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {accesosPendientes.length > 0 && (
+          <div className="pt-2 space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+              <MailCheck className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />
+              Correos pre-autorizados (esperando primer ingreso)
+            </div>
+            <div className="overflow-x-auto border border-[#181818]/15 rounded-[4px]">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-[#EFECE3] text-[#181818] font-heading uppercase tracking-wider text-[10px]">
+                  <tr>
+                    <th className="px-3 py-2 border-b border-[#181818]/15">Nombre</th>
+                    <th className="px-3 py-2 border-b border-[#181818]/15">Correo autorizado</th>
+                    <th className="px-3 py-2 border-b border-[#181818]/15">Rol</th>
+                    <th className="px-3 py-2 border-b border-[#181818]/15">Estado</th>
+                    <th className="px-3 py-2 border-b border-[#181818]/15 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#181818]/10 bg-white/75">
+                  {accesosPendientes.map((ac) => (
+                    <tr key={ac.Correo} className="hover:bg-[#F4F1EA]/70">
+                      <td className="px-3 py-2 font-semibold text-[#181818]">
+                        {ac.Nombre}
+                      </td>
+                      <td className="px-3 py-2 text-[#55534D]">{ac.Correo}</td>
+                      <td className="px-3 py-2">
+                        <MetalBadge
+                          label={ac.Rol}
+                          tono={ac.Rol === 'Dueño' ? 'cobre' : 'neutral'}
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <button
+                          type="button"
+                          onClick={() => void toggleEstadoAcceso(ac)}
+                          title="Cambiar estado"
+                        >
+                          <MetalBadge
+                            label={ac.Estado}
+                            tono={ac.Estado === 'Activo' ? 'ok' : 'critico'}
+                          />
+                        </button>
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => void handleEliminarAcceso(ac.Correo)}
+                          className="p-1 text-[#991B1B] hover:bg-[#FEE2E2] rounded"
+                          aria-label={`Quitar autorización de ${ac.Correo}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </section>

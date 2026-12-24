@@ -4,11 +4,27 @@ import {
   Bell,
   CalendarCheck,
   Clock,
+  Link2,
   RefreshCw,
   Stethoscope,
+  Users,
 } from 'lucide-react';
-import { obtenerDatosParaPanelOperativo } from '../services/dinkyDb';
-import { type Cliente, type Sesion } from '../types/dinky';
+import {
+  obtenerCapturasInvitadosUnaVez,
+  obtenerDatosParaPanelOperativo,
+  obtenerHorarioArtista,
+  obtenerTurnosTrabajo,
+} from '../services/dinkyDb';
+import {
+  type Artista,
+  type ArtistaSesionActual,
+  type CapturaInvitado,
+  type Cliente,
+  type HorarioArtista,
+  type PerfilEstudio,
+  type Sesion,
+  type TurnoTrabajo,
+} from '../types/dinky';
 import {
   buscarClienteDeSesion,
   calcularIngresosEstimadosDia,
@@ -26,6 +42,8 @@ import {
   contarSesionesPendientesConsulta,
   sesionTieneCamposPendientesConsulta,
 } from '../utils/imagenConsulta';
+import { generarCodigoInvitacionParaArtista } from '../utils/invitacionUrl';
+import { calcularMonitoreoOrigen } from '../utils/monitoreoOrigen';
 import { leerUltimoBackupLocal } from './BackupView';
 import {
   BinderClip,
@@ -33,6 +51,9 @@ import {
   EstadoMetalBadge,
   MetalBadge,
 } from './DinkyMotifs';
+import { HorarioRelojWidget } from './HorarioRelojWidget';
+import { InvitacionQrCard } from './InvitacionQrCard';
+import { PortalPromocionesGrid } from './PortalPromocionesGrid';
 import { RecordatoriosLista } from './RecordatoriosView';
 
 function capitalizarPrimera(texto: string): string {
@@ -57,32 +78,69 @@ interface HoyViewProps {
   onVerDetalleSesion: (sesionId: string) => void;
   onNavegarRecordatorio: (destino: DestinoRecordatorio) => void;
   onIrARecordatorios: () => void;
+  onIrASesiones?: () => void;
   artistaUidFiltro?: string | null;
   esDueno?: boolean;
+  perfilActual?: ArtistaSesionActual | null;
+  perfilEstudio?: PerfilEstudio | null;
+  artistas?: Artista[];
 }
 
 export const HoyView: React.FC<HoyViewProps> = ({
   onVerDetalleSesion,
   onNavegarRecordatorio,
   onIrARecordatorios,
+  onIrASesiones,
   artistaUidFiltro = null,
   esDueno = true,
+  perfilActual = null,
+  perfilEstudio = null,
+  artistas = [],
 }) => {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [sesiones, setSesiones] = useState<Sesion[]>([]);
+  const [capturas, setCapturas] = useState<CapturaInvitado[]>([]);
+  const [horarioArtista, setHorarioArtista] = useState<HorarioArtista | null>(null);
+  const [turnos, setTurnos] = useState<TurnoTrabajo[]>([]);
+  const [enlaceActivo, setEnlaceActivo] = useState<boolean | null>(null);
   const [alertas, setAlertas] = useState<RecordatorioAlerta[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [calculadoEn, setCalculadoEn] = useState<Date>(() => new Date());
 
+  const uidPropio = perfilActual?.uid?.trim() ?? '';
+  const handleEstadoEnlaceChange = useCallback((activo: boolean) => {
+    setEnlaceActivo(activo);
+  }, []);
+
   const cargarVistaHoy = useCallback(async () => {
     setCargando(true);
     setError(null);
     try {
-      const datos = await obtenerDatosParaPanelOperativo({
-        artistaUidFiltro,
-        esDueno,
-      });
+      const uidConsulta = (artistaUidFiltro ?? '').trim() || uidPropio;
+      const [resOperativo, resCapturas, resHorario, resTurnos] = await Promise.allSettled([
+        obtenerDatosParaPanelOperativo({
+          artistaUidFiltro,
+          esDueno,
+        }),
+        obtenerCapturasInvitadosUnaVez({
+          esDueno: Boolean(esDueno && !artistaUidFiltro),
+          artistaUid: uidConsulta,
+        }),
+        uidPropio ? obtenerHorarioArtista(uidPropio) : Promise.resolve(null),
+        uidPropio
+          ? obtenerTurnosTrabajo({
+              esDueno: false,
+              artistaUid: uidPropio,
+            })
+          : Promise.resolve([]),
+      ]);
+
+      if (resOperativo.status === 'rejected') {
+        throw resOperativo.reason;
+      }
+
+      const datos = resOperativo.value;
       const ultimoBackup = leerUltimoBackupLocal();
       const ahora = new Date();
       const listaAlertasRaw = calcularRecordatoriosOperativos({
@@ -102,6 +160,9 @@ export const HoyView: React.FC<HoyViewProps> = ({
           : listaAlertasRaw;
       setClientes(datos.clientes);
       setSesiones(datos.sesiones);
+      setCapturas(resCapturas.status === 'fulfilled' ? resCapturas.value : []);
+      setHorarioArtista(resHorario.status === 'fulfilled' ? resHorario.value : null);
+      setTurnos(resTurnos.status === 'fulfilled' ? resTurnos.value : []);
       setAlertas(listaAlertas);
       setCalculadoEn(ahora);
     } catch (err) {
@@ -114,11 +175,42 @@ export const HoyView: React.FC<HoyViewProps> = ({
     } finally {
       setCargando(false);
     }
-  }, [artistaUidFiltro, esDueno]);
+  }, [artistaUidFiltro, esDueno, uidPropio]);
 
   useEffect(() => {
     void cargarVistaHoy();
   }, [cargarVistaHoy]);
+
+  const monitoreoOrigen = useMemo(
+    () => calcularMonitoreoOrigen({ sesiones, capturas }),
+    [sesiones, capturas],
+  );
+
+  const configInvitacion = useMemo(() => {
+    const nombreEstudio = perfilEstudio?.nombreTatuador?.trim() || 'DINKY Estudio de Tatuajes';
+    if (esDueno) {
+      return {
+        codigoSugerido: 'dinky',
+        artistaId: '',
+        nombrePublico: nombreEstudio,
+        nombreEstudio,
+        whatsappPublico: perfilEstudio?.whatsapp || perfilEstudio?.telefono || '',
+        correoPublico: perfilEstudio?.correo || perfilActual?.correo || '',
+        instagram: perfilEstudio?.instagram || '',
+      };
+    }
+    const fichaArtista = artistas.find((a) => a.UID === uidPropio);
+    const nombre = fichaArtista?.Nombre || perfilActual?.nombre || 'Tatuador';
+    return {
+      codigoSugerido: generarCodigoInvitacionParaArtista(nombre, uidPropio),
+      artistaId: uidPropio,
+      nombrePublico: nombre,
+      nombreEstudio,
+      whatsappPublico: fichaArtista?.Teléfono || perfilEstudio?.whatsapp || '',
+      correoPublico: fichaArtista?.Correo || perfilActual?.correo || '',
+      instagram: perfilEstudio?.instagram || '',
+    };
+  }, [esDueno, perfilEstudio, perfilActual, artistas, uidPropio]);
 
   const mapaClientes = useMemo(() => construirMapaClientes(clientes), [clientes]);
 
@@ -316,6 +408,241 @@ export const HoyView: React.FC<HoyViewProps> = ({
           </div>
           <div className="mt-1 text-xs text-[#55534D]">
             Por confirmar en toda la agenda
+          </div>
+        </div>
+      </section>
+
+      {/* Panel directo de Enlace de invitación + Reloj de horario fijo y control de turno */}
+      {perfilActual && (
+        <section
+          aria-label="Enlace de invitación y horario de trabajo"
+          className="dinky-paper-sheet p-5 sm:p-6 space-y-5"
+        >
+          <BinderClip />
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#181818]/15 pb-3">
+            <div className="flex items-center gap-2">
+              <Link2 className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />
+              <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                Enlace de invitación y turno
+              </h2>
+            </div>
+            {onIrASesiones && (
+              <button
+                type="button"
+                onClick={onIrASesiones}
+                className="text-xs font-medium text-[#9E2A2B] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                Ver registros ({monitoreoOrigen.entraronEnlace})
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <div className="xl:col-span-7 space-y-3">
+              <InvitacionQrCard
+                compact
+                codigoSugerido={configInvitacion.codigoSugerido}
+                artistaId={configInvitacion.artistaId}
+                nombrePublico={configInvitacion.nombrePublico}
+                nombreEstudio={configInvitacion.nombreEstudio}
+                whatsappPublico={configInvitacion.whatsappPublico}
+                correoPublico={configInvitacion.correoPublico}
+                instagram={configInvitacion.instagram}
+                onEstadoChange={handleEstadoEnlaceChange}
+              />
+
+              {/* Registro directo en la app (independiente de WhatsApp / correo) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="dinky-paper-inset px-3 py-2.5">
+                  <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
+                    Entraron
+                  </div>
+                  <div className="mt-0.5 text-xl font-display font-bold text-[#181818] tabular-nums">
+                    {cargando ? '—' : monitoreoOrigen.entraronEnlace}
+                  </div>
+                  <div className="text-[10px] text-[#55534D]">por enlace</div>
+                </div>
+                <div className="dinky-paper-inset px-3 py-2.5">
+                  <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
+                    Pendientes
+                  </div>
+                  <div className="mt-0.5 text-xl font-display font-bold text-[#B45309] tabular-nums">
+                    {cargando ? '—' : monitoreoOrigen.capturasPendientes}
+                  </div>
+                  <div className="text-[10px] text-[#55534D]">sin importar</div>
+                </div>
+                <div className="dinky-paper-inset px-3 py-2.5">
+                  <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
+                    Arquetipos
+                  </div>
+                  <div className="mt-0.5 text-xl font-display font-bold text-[#9E2A2B] tabular-nums">
+                    {cargando ? '—' : monitoreoOrigen.arquetipoPorEnlace}
+                  </div>
+                  <div className="text-[10px] text-[#55534D]">
+                    {monitoreoOrigen.tasaArquetipoEnlacePct}% del enlace
+                  </div>
+                </div>
+                <div className="dinky-paper-inset px-3 py-2.5">
+                  <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
+                    Solicitudes
+                  </div>
+                  <div className="mt-0.5 text-xl font-display font-bold text-[#166534] tabular-nums">
+                    {cargando ? '—' : monitoreoOrigen.agendadoPorEnlace}
+                  </div>
+                  <div className="text-[10px] text-[#55534D]">
+                    {monitoreoOrigen.tasaCitaEnlacePct}% del enlace
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="xl:col-span-5">
+              <HorarioRelojWidget
+                artistaUid={uidPropio}
+                horarioInicial={horarioArtista}
+                turnos={turnos}
+                monitoreo={monitoreoOrigen}
+                enlaceActivo={enlaceActivo}
+                invitacionCodigo={configInvitacion.codigoSugerido}
+                nombrePublicoFallback={configInvitacion.nombrePublico}
+                nombreEstudioFallback={configInvitacion.nombreEstudio}
+                whatsappFallback={configInvitacion.whatsappPublico}
+                correoFallback={configInvitacion.correoPublico}
+                instagramFallback={configInvitacion.instagram}
+                cargando={cargando}
+                onHorarioActualizado={setHorarioArtista}
+                onTurnosActualizados={setTurnos}
+                onEnlaceEstadoSync={handleEstadoEnlaceChange}
+              />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Monitoreo separado: Enlace de invitación vs. Presencial */}
+      <section
+        aria-label="Comparativa enlace vs presencial"
+        className="dinky-paper-sheet p-5 sm:p-6 space-y-4"
+      >
+        <BinderClip />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#181818]/15 pb-3">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />
+            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+              Origen: Enlace vs. Presencial
+            </h2>
+          </div>
+          <span className="text-[11px] text-[#55534D]">
+            Sin duplicar capturas importadas
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="dinky-paper-inset p-4 space-y-2.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                Test de arquetipo
+              </span>
+              <span className="font-mono text-xs text-[#55534D] tabular-nums">
+                Total: {cargando ? '—' : monitoreoOrigen.totalArquetipos}
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-[#181818]/10 overflow-hidden flex">
+              <div
+                className="bg-[#9E2A2B] h-full transition-all"
+                style={{
+                  width: `${
+                    monitoreoOrigen.totalArquetipos > 0
+                      ? monitoreoOrigen.participacionArquetipoEnlacePct
+                      : 0
+                  }%`,
+                }}
+              />
+              <div
+                className="bg-[#181818] h-full transition-all"
+                style={{
+                  width: `${
+                    monitoreoOrigen.totalArquetipos > 0
+                      ? 100 - monitoreoOrigen.participacionArquetipoEnlacePct
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <div className="flex items-center gap-1.5 text-[#55534D]">
+                  <span className="w-2 h-2 rounded-full bg-[#9E2A2B]" aria-hidden="true" />
+                  Por enlace
+                </div>
+                <div className="font-mono font-bold text-[#181818] tabular-nums mt-0.5">
+                  {cargando ? '—' : monitoreoOrigen.arquetipoPorEnlace} ({monitoreoOrigen.participacionArquetipoEnlacePct}%)
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5 text-[#55534D]">
+                  <span className="w-2 h-2 rounded-full bg-[#181818]" aria-hidden="true" />
+                  Presencial
+                </div>
+                <div className="font-mono font-bold text-[#181818] tabular-nums mt-0.5">
+                  {cargando ? '—' : monitoreoOrigen.arquetipoPresencial} ({monitoreoOrigen.totalArquetipos > 0 ? 100 - monitoreoOrigen.participacionArquetipoEnlacePct : 0}%)
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="dinky-paper-inset p-4 space-y-2.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                Agendamientos / citas
+              </span>
+              <span className="font-mono text-xs text-[#55534D] tabular-nums">
+                Total: {cargando ? '—' : monitoreoOrigen.totalAgendados}
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-[#181818]/10 overflow-hidden flex">
+              <div
+                className="bg-[#9E2A2B] h-full transition-all"
+                style={{
+                  width: `${
+                    monitoreoOrigen.totalAgendados > 0
+                      ? monitoreoOrigen.participacionCitaEnlacePct
+                      : 0
+                  }%`,
+                }}
+              />
+              <div
+                className="bg-[#181818] h-full transition-all"
+                style={{
+                  width: `${
+                    monitoreoOrigen.totalAgendados > 0
+                      ? 100 - monitoreoOrigen.participacionCitaEnlacePct
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <div className="flex items-center gap-1.5 text-[#55534D]">
+                  <span className="w-2 h-2 rounded-full bg-[#9E2A2B]" aria-hidden="true" />
+                  Por enlace
+                </div>
+                <div className="font-mono font-bold text-[#181818] tabular-nums mt-0.5">
+                  {cargando ? '—' : monitoreoOrigen.agendadoPorEnlace} ({monitoreoOrigen.participacionCitaEnlacePct}%)
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5 text-[#55534D]">
+                  <span className="w-2 h-2 rounded-full bg-[#181818]" aria-hidden="true" />
+                  Presencial
+                </div>
+                <div className="font-mono font-bold text-[#181818] tabular-nums mt-0.5">
+                  {cargando ? '—' : monitoreoOrigen.agendadoPresencial} ({monitoreoOrigen.totalAgendados > 0 ? 100 - monitoreoOrigen.participacionCitaEnlacePct : 0}%)
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -615,6 +942,15 @@ export const HoyView: React.FC<HoyViewProps> = ({
           </section>
         </div>
       </div>
+
+      <PortalPromocionesGrid
+        variante="hoy"
+        onAccionSecundaria={() =>
+          onNavegarRecordatorio({ vista: 'inventario' })
+        }
+        etiquetaAccion="Ir a inventario"
+        tema="oscuro"
+      />
     </div>
   );
 };

@@ -135,6 +135,8 @@ const COLUMNAS_CSV_CLIENTES = [
   'Cantidad_tatuajes',
   'Modificaciones',
   'Estilo_interes',
+  'Estilo_interes_otro',
+  'Tamano_ideal',
   'Fecha_registro',
 ] as const;
 
@@ -676,6 +678,8 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     c.Cantidad_tatuajes,
                     c.Modificaciones,
                     c.Estilo_interes,
+                    c.Estilo_interes_otro,
+                    c.Tamano_ideal,
                     c.Fecha_registro,
                   ]
                     .map(escaparCeldaCsv)

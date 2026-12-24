@@ -139,7 +139,8 @@ service cloud.firestore {
         'Estilo_deseado', 'Color_deseado', 'Nivel_detalle_deseado', 'Imagen_referencia_url',
         'Fecha_registro', 'Veces_ritual', 'Artistas_autorizados',
         'Foto_cedula_frontal', 'Foto_cedula_trasera',
-        'Ya_tatuado', 'Cantidad_tatuajes', 'Modificaciones', 'Estilo_interes'
+        'Ya_tatuado', 'Cantidad_tatuajes', 'Modificaciones', 'Estilo_interes',
+        'Estilo_interes_otro', 'Tamano_ideal', 'Invitacion_codigo'
       ]) &&
       isValidId(data.ID_cliente) &&
       data.Nombre is string && data.Nombre.size() >= 1 && data.Nombre.size() <= 160 &&
@@ -166,7 +167,163 @@ service cloud.firestore {
       (!('Ya_tatuado' in data) || data.Ya_tatuado in ['', 'Sí', 'No']) &&
       (!('Cantidad_tatuajes' in data) || data.Cantidad_tatuajes in ['', '1-3', '4-10', 'Más de 10']) &&
       (!('Modificaciones' in data) || data.Modificaciones in ['', 'Piercings', 'Expansiones', 'Ninguna']) &&
-      (!('Estilo_interes' in data) || data.Estilo_interes in ['', 'Línea fina', 'Blackwork', 'Color', 'Realismo', 'No lo sé']);
+      (!('Estilo_interes' in data) || data.Estilo_interes in [
+        '', 'Línea fina', 'Blackwork', 'Geométrico', 'Realismo',
+        'Microrealismo', 'Neo-tradicional', 'Tradicional',
+        'Puntillismo / Dotwork', 'Color', 'Acuarela', 'Ornamental',
+        'Lettering', 'Sketch / Boceto', 'Otro', 'No lo sé'
+      ]) &&
+      (!('Estilo_interes_otro' in data) || isStringWithMax(data.Estilo_interes_otro, 80)) &&
+      (!('Tamano_ideal' in data) || data.Tamano_ideal in [
+        '', 'Micro (hasta 4 cm)', 'Pequeño (5-9 cm)', 'Mediano (10-15 cm)',
+        'Grande (16-25 cm)', 'Pieza mayor / Manga (+25 cm)'
+      ]) &&
+      (!('Invitacion_codigo' in data) || data.Invitacion_codigo == '' || isValidInvitacionCodigo(data.Invitacion_codigo));
+    }
+
+    function isValidInvitacionCodigo(codigo) {
+      return codigo is string &&
+        codigo.size() >= 3 &&
+        codigo.size() <= 48 &&
+        codigo.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isPerfilInvitacionActivoParaArtista(codigo, artistaId) {
+      let perfil = get(/databases/$(database)/documents/perfiles_invitacion/$(codigo)).data;
+      return perfil.Activo == true && perfil.Artista_ID == artistaId;
+    }
+
+    function isValidInvitacionParaArtista(codigo, artistaId) {
+      return isValidInvitacionCodigo(codigo) &&
+        isValidId(artistaId) &&
+        isPerfilInvitacionActivoParaArtista(codigo, artistaId);
+    }
+
+    function isValidHttpUrlOrEmpty(val, maxLen) {
+      return val is string && (
+        val == '' ||
+        (val.size() <= maxLen && val.matches('^https?://[^\\s]+$'))
+      );
+    }
+
+    function isValidFotoPortafolioDataUrl(val) {
+      return val is string &&
+        val.size() >= 30 &&
+        val.size() <= 140000 &&
+        val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$');
+    }
+
+    function isValidFotosPortafolioList(lista) {
+      return lista is list &&
+        lista.size() <= 4 &&
+        (lista.size() < 1 || isValidFotoPortafolioDataUrl(lista[0])) &&
+        (lista.size() < 2 || isValidFotoPortafolioDataUrl(lista[1])) &&
+        (lista.size() < 3 || isValidFotoPortafolioDataUrl(lista[2])) &&
+        (lista.size() < 4 || isValidFotoPortafolioDataUrl(lista[3]));
+    }
+
+    function isValidEstadoLaboral(val) {
+      return val in ['activo', 'en_sesion', 'en_diseno', 'en_espera', 'inactivo'];
+    }
+
+    function isValidHoraHHMM(val) {
+      return val is string &&
+        val.size() == 5 &&
+        val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidDiasActivos(dias) {
+      return dias is list &&
+        dias.size() <= 7 &&
+        dias.hasOnly([0, 1, 2, 3, 4, 5, 6]);
+    }
+
+    function isValidEtiquetaPortafolio(val) {
+      return val in [
+        '', 'General', 'Estructuralista', 'Alquimista',
+        'Centinela', 'Nómada', 'Ancla', 'Observador'
+      ];
+    }
+
+    function isValidEtiquetasPortafolioList(lista) {
+      return lista is list &&
+        lista.size() <= 4 &&
+        (lista.size() < 1 || isValidEtiquetaPortafolio(lista[0])) &&
+        (lista.size() < 2 || isValidEtiquetaPortafolio(lista[1])) &&
+        (lista.size() < 3 || isValidEtiquetaPortafolio(lista[2])) &&
+        (lista.size() < 4 || isValidEtiquetaPortafolio(lista[3]));
+    }
+
+    function isValidTextoCortoLista12(lista, maxLen) {
+      return lista is list &&
+        lista.size() <= 12 &&
+        (lista.size() < 1 || isStringWithMax(lista[0], maxLen)) &&
+        (lista.size() < 2 || isStringWithMax(lista[1], maxLen)) &&
+        (lista.size() < 3 || isStringWithMax(lista[2], maxLen)) &&
+        (lista.size() < 4 || isStringWithMax(lista[3], maxLen)) &&
+        (lista.size() < 5 || isStringWithMax(lista[4], maxLen)) &&
+        (lista.size() < 6 || isStringWithMax(lista[5], maxLen)) &&
+        (lista.size() < 7 || isStringWithMax(lista[6], maxLen)) &&
+        (lista.size() < 8 || isStringWithMax(lista[7], maxLen)) &&
+        (lista.size() < 9 || isStringWithMax(lista[8], maxLen)) &&
+        (lista.size() < 10 || isStringWithMax(lista[9], maxLen)) &&
+        (lista.size() < 11 || isStringWithMax(lista[10], maxLen)) &&
+        (lista.size() < 12 || isStringWithMax(lista[11], maxLen));
+    }
+
+    function isValidTextoCortoLista10(lista, maxLen) {
+      return lista is list &&
+        lista.size() <= 10 &&
+        (lista.size() < 1 || isStringWithMax(lista[0], maxLen)) &&
+        (lista.size() < 2 || isStringWithMax(lista[1], maxLen)) &&
+        (lista.size() < 3 || isStringWithMax(lista[2], maxLen)) &&
+        (lista.size() < 4 || isStringWithMax(lista[3], maxLen)) &&
+        (lista.size() < 5 || isStringWithMax(lista[4], maxLen)) &&
+        (lista.size() < 6 || isStringWithMax(lista[5], maxLen)) &&
+        (lista.size() < 7 || isStringWithMax(lista[6], maxLen)) &&
+        (lista.size() < 8 || isStringWithMax(lista[7], maxLen)) &&
+        (lista.size() < 9 || isStringWithMax(lista[8], maxLen)) &&
+        (lista.size() < 10 || isStringWithMax(lista[9], maxLen));
+    }
+
+    function isValidPerfilInvitacion(data, codigo) {
+      return data.keys().hasAll([
+        'Codigo', 'Artista_ID', 'Nombre_publico', 'Nombre_estudio',
+        'WhatsApp_publico', 'Instagram', 'Activo', 'Actualizado_en'
+      ]) && data.keys().hasOnly([
+        'Codigo', 'Artista_ID', 'Nombre_publico', 'Nombre_estudio',
+        'WhatsApp_publico', 'Correo_publico', 'Instagram',
+        'Portafolio_url', 'Especialidad_publica', 'Bio_publica', 'Ubicacion_publica',
+        'Estilos_trabaja', 'Estilos_no_trabaja', 'Modalidades_servicio', 'Condiciones_publicas',
+        'Fotos_portafolio', 'Etiquetas_portafolio',
+        'Estado_laboral', 'Dias_activos', 'Hora_inicio', 'Hora_fin',
+        'Activo', 'Actualizado_en'
+      ]) &&
+      isValidInvitacionCodigo(codigo) &&
+      data.Codigo == codigo &&
+      (data.Artista_ID == '' || isValidId(data.Artista_ID)) &&
+      data.Nombre_publico is string && data.Nombre_publico.size() >= 1 && data.Nombre_publico.size() <= 120 &&
+      isStringWithMax(data.Nombre_estudio, 120) &&
+      isStringWithMax(data.WhatsApp_publico, 40) &&
+      (!('Correo_publico' in data) || isStringWithMax(data.Correo_publico, 180)) &&
+      isStringWithMax(data.Instagram, 80) &&
+      (!('Portafolio_url' in data) || isValidHttpUrlOrEmpty(data.Portafolio_url, 300)) &&
+      (!('Especialidad_publica' in data) || isStringWithMax(data.Especialidad_publica, 120)) &&
+      (!('Bio_publica' in data) || isStringWithMax(data.Bio_publica, 280)) &&
+      (!('Ubicacion_publica' in data) || isStringWithMax(data.Ubicacion_publica, 160)) &&
+      (!('Estilos_trabaja' in data) || isValidTextoCortoLista12(data.Estilos_trabaja, 60)) &&
+      (!('Estilos_no_trabaja' in data) || isValidTextoCortoLista12(data.Estilos_no_trabaja, 60)) &&
+      (!('Modalidades_servicio' in data) || isValidTextoCortoLista10(data.Modalidades_servicio, 80)) &&
+      (!('Condiciones_publicas' in data) || isStringWithMax(data.Condiciones_publicas, 360)) &&
+      (!('Fotos_portafolio' in data) || isValidFotosPortafolioList(data.Fotos_portafolio)) &&
+      (!('Etiquetas_portafolio' in data) || isValidEtiquetasPortafolioList(data.Etiquetas_portafolio)) &&
+      (!('Estado_laboral' in data) || isValidEstadoLaboral(data.Estado_laboral)) &&
+      (!('Dias_activos' in data) || isValidDiasActivos(data.Dias_activos)) &&
+      (!('Hora_inicio' in data) || data.Hora_inicio == '' || isValidHoraHHMM(data.Hora_inicio)) &&
+      (!('Hora_fin' in data) || data.Hora_fin == '' || isValidHoraHHMM(data.Hora_fin)) &&
+      data.Activo is bool &&
+      data.Actualizado_en is timestamp &&
+      data.Actualizado_en == request.time;
     }
 
     function isValidArtistasAutorizadosList(lista) {
@@ -244,7 +401,7 @@ service cloud.firestore {
         historial.size() <= 30 &&
         (historial.size() == 0 || (
           isValidHistorialEstadoItem(historial[0]) &&
-          isValidHistorialEstadoItem(historial[historial.size() - 1])
+          (historial.size() == 1 || isValidHistorialEstadoItem(historial[historial.size() - 1]))
         ));
     }
 
@@ -287,18 +444,9 @@ service cloud.firestore {
       );
     }
 
-    // --- Validation Blueprint: Sesion (32 campos requeridos + opcionales) ---
-    function isValidSesion(data) {
-      return data.keys().hasAll([
-        'ID_sesion', 'Cliente_ID', 'Correo_cliente', 'Fecha_sesión',
-        'Bloque_I', 'Bloque_II', 'Bloque_III', 'Bloque_IV',
-        'Detalle_V', 'Origen_V', 'Transformación_V', 'Nombre_V',
-        'Notas_sesión', 'Estilo', 'Tamaño', 'Zona',
-        'Sesiones_estimadas', 'Nivel_detalle', 'Cover_up', 'Monto_acordado',
-        'Tipo_monto', 'Notas_pago', 'Presupuesto_cliente', 'Analisis_presupuesto',
-        'Estado', 'Arquetipo', 'Consistencia', 'Estilo_recomendado',
-        'Tamaño_recomendado', 'Sesiones_recomendadas', 'Presupuesto_estimado', 'Frase_autor'
-      ]) && data.keys().hasOnly([
+    function isValidSesionStaff(data) {
+      let keys = data.keys();
+      return keys.hasOnly([
         'ID_sesion', 'Cliente_ID', 'Correo_cliente', 'Fecha_sesión',
         'Bloque_I', 'Bloque_II', 'Bloque_III', 'Bloque_IV',
         'Detalle_V', 'Origen_V', 'Transformación_V', 'Nombre_V',
@@ -316,41 +464,95 @@ service cloud.firestore {
         'Curacion_limpieza', 'Curacion_crema', 'Curacion_proteccion', 'Fecha_retoque', 'Curacion_notas',
         'Recordatorio_48h_estado', 'Recordatorio_48h_para', 'Recordatorio_48h_enviado_at',
         'Artista_ID', 'Google_calendar_event_id', 'Material_usado',
-        'Pendiente_consulta', 'Firma_cliente', 'Firma_tutor', 'Firma_tatuador'
+        'Pendiente_consulta', 'Firma_cliente', 'Firma_tutor', 'Firma_tatuador',
+        'Invitacion_codigo'
       ]) &&
       isValidId(data.ID_sesion) &&
       isValidId(data.Cliente_ID) &&
       isValidCorreoKey(data.Correo_cliente) &&
-      isStringWithMax(data['Fecha_sesión'], 64) &&
-      isStringWithMax(data.Bloque_I, 100) &&
-      isStringWithMax(data.Bloque_II, 100) &&
-      isStringWithMax(data.Bloque_III, 120) &&
-      isStringWithMax(data.Bloque_IV, 100) &&
-      isStringWithMax(data.Detalle_V, 120) &&
-      isStringWithMax(data.Origen_V, 100) &&
-      isStringWithMax(data['Transformación_V'], 100) &&
-      isStringWithMax(data.Nombre_V, 160) &&
-      isStringWithMax(data['Notas_sesión'], 4000) &&
-      isStringWithMax(data.Estilo, 120) &&
-      isStringWithMax(data['Tamaño'], 80) &&
-      isStringWithMax(data.Zona, 160) &&
-      isStringWithMax(data.Sesiones_estimadas, 40) &&
-      isStringWithMax(data.Nivel_detalle, 80) &&
-      isStringWithMax(data.Cover_up, 40) &&
-      isStringWithMax(data.Monto_acordado, 60) &&
-      data.Tipo_monto in ['', 'Fijo', 'Por sesión', 'A convenir', 'Permuta', 'Seña + saldo'] &&
-      isStringWithMax(data.Notas_pago, 500) &&
-      isStringWithMax(data.Presupuesto_cliente, 80) &&
-      isStringWithMax(data.Analisis_presupuesto, 1000) &&
       data.Estado in ['Pendiente', 'Confirmada', 'En proceso', 'Finalizada', 'Cancelada'] &&
-      isStringWithMax(data.Arquetipo, 60) &&
-      isStringWithMax(data.Consistencia, 40) &&
-      isStringWithMax(data.Estilo_recomendado, 120) &&
-      isStringWithMax(data['Tamaño_recomendado'], 80) &&
-      isStringWithMax(data.Sesiones_recomendadas, 40) &&
-      isStringWithMax(data.Presupuesto_estimado, 60) &&
-      isStringWithMax(data.Frase_autor, 500) &&
-      (!('Matiz_III' in data) || isStringWithMax(data.Matiz_III, 40)) &&
+      data.Tipo_monto in ['', 'Fijo', 'Por sesión', 'A convenir', 'Permuta', 'Seña + saldo'] &&
+      (!('Notas_sesión' in data) || (data['Notas_sesión'] is string && data['Notas_sesión'].size() <= 4000)) &&
+      (!('Notas_internas' in data) || (data.Notas_internas is string && data.Notas_internas.size() <= 4000)) &&
+      (!('Consistencia_puntaje' in data) || data.Consistencia_puntaje == null || (data.Consistencia_puntaje is int && data.Consistencia_puntaje >= 0 && data.Consistencia_puntaje <= 6)) &&
+      (!('Piezas' in data) || isValidPiezasList(data.Piezas)) &&
+      (!('Historial_estados' in data) || (data.Historial_estados is list && data.Historial_estados.size() <= 30)) &&
+      (!('Material_usado' in data) || isValidMaterialUsadoList(data.Material_usado)) &&
+      (!('Artista_ID' in data) || data.Artista_ID == '' || isValidId(data.Artista_ID)) &&
+      (!('Pendiente_consulta' in data) || data.Pendiente_consulta is bool) &&
+      (!('Codigo_cita' in data) || isValidCodigoCita(data.Codigo_cita)) &&
+      (!('Firma_cliente' in data) || isValidDataImageOrUrl(data.Firma_cliente, 150000)) &&
+      (!('Firma_tutor' in data) || isValidDataImageOrUrl(data.Firma_tutor, 150000)) &&
+      (!('Firma_tatuador' in data) || isValidDataImageOrUrl(data.Firma_tatuador, 150000)) &&
+      (!('Invitacion_codigo' in data) || data.Invitacion_codigo == '' || isValidInvitacionCodigo(data.Invitacion_codigo));
+    }
+
+    // --- Validation Blueprint: Sesion (32 campos requeridos + opcionales) ---
+    function isValidSesion(data) {
+      let keys = data.keys();
+      return keys.hasAll([
+        'ID_sesion', 'Cliente_ID', 'Correo_cliente', 'Fecha_sesión',
+        'Bloque_I', 'Bloque_II', 'Bloque_III', 'Bloque_IV',
+        'Detalle_V', 'Origen_V', 'Transformación_V', 'Nombre_V',
+        'Notas_sesión', 'Estilo', 'Tamaño', 'Zona',
+        'Sesiones_estimadas', 'Nivel_detalle', 'Cover_up', 'Monto_acordado',
+        'Tipo_monto', 'Notas_pago', 'Presupuesto_cliente', 'Analisis_presupuesto',
+        'Estado', 'Arquetipo', 'Consistencia', 'Estilo_recomendado',
+        'Tamaño_recomendado', 'Sesiones_recomendadas', 'Presupuesto_estimado', 'Frase_autor'
+      ]) && keys.hasOnly([
+        'ID_sesion', 'Cliente_ID', 'Correo_cliente', 'Fecha_sesión',
+        'Bloque_I', 'Bloque_II', 'Bloque_III', 'Bloque_IV',
+        'Detalle_V', 'Origen_V', 'Transformación_V', 'Nombre_V',
+        'Notas_sesión', 'Estilo', 'Tamaño', 'Zona',
+        'Sesiones_estimadas', 'Nivel_detalle', 'Cover_up', 'Monto_acordado',
+        'Tipo_monto', 'Notas_pago', 'Presupuesto_cliente', 'Analisis_presupuesto',
+        'Estado', 'Arquetipo', 'Consistencia', 'Estilo_recomendado',
+        'Tamaño_recomendado', 'Sesiones_recomendadas', 'Presupuesto_estimado', 'Frase_autor',
+        'Matiz_III', 'Codigo_cita',
+        'Consistencia_peso', 'Consistencia_ritmo', 'Consistencia_vacio', 'Consistencia_puntaje',
+        'Piezas', 'Historial_estados', 'Notas_internas',
+        'Hora_sesión', 'Duracion_estimada', 'Horas_estimadas',
+        'Sena_monto', 'Sena_fecha', 'Sena_metodo', 'Saldo_pendiente', 'Moneda', 'Tasa_bcv', 'Fecha_abono', 'Metodo_pago',
+        'Boceto_estado', 'Boceto_fecha_aprobacion', 'Boceto_notas',
+        'Curacion_limpieza', 'Curacion_crema', 'Curacion_proteccion', 'Fecha_retoque', 'Curacion_notas',
+        'Recordatorio_48h_estado', 'Recordatorio_48h_para', 'Recordatorio_48h_enviado_at',
+        'Artista_ID', 'Google_calendar_event_id', 'Material_usado',
+        'Pendiente_consulta', 'Firma_cliente', 'Firma_tutor', 'Firma_tatuador',
+        'Invitacion_codigo'
+      ]) &&
+      isValidId(data.ID_sesion) &&
+      isValidId(data.Cliente_ID) &&
+      isValidCorreoKey(data.Correo_cliente) &&
+      data['Fecha_sesión'] is string && data['Fecha_sesión'].size() <= 64 &&
+      data.Bloque_I is string && data.Bloque_I.size() <= 100 &&
+      data.Bloque_II is string && data.Bloque_II.size() <= 100 &&
+      data.Bloque_III is string && data.Bloque_III.size() <= 120 &&
+      data.Bloque_IV is string && data.Bloque_IV.size() <= 100 &&
+      data.Detalle_V is string && data.Detalle_V.size() <= 120 &&
+      data.Origen_V is string && data.Origen_V.size() <= 100 &&
+      data['Transformación_V'] is string && data['Transformación_V'].size() <= 100 &&
+      data.Nombre_V is string && data.Nombre_V.size() <= 160 &&
+      data['Notas_sesión'] is string && data['Notas_sesión'].size() <= 4000 &&
+      data.Estilo is string && data.Estilo.size() <= 120 &&
+      data['Tamaño'] is string && data['Tamaño'].size() <= 80 &&
+      data.Zona is string && data.Zona.size() <= 160 &&
+      data.Sesiones_estimadas is string && data.Sesiones_estimadas.size() <= 40 &&
+      data.Nivel_detalle is string && data.Nivel_detalle.size() <= 80 &&
+      data.Cover_up is string && data.Cover_up.size() <= 40 &&
+      data.Monto_acordado is string && data.Monto_acordado.size() <= 60 &&
+      data.Tipo_monto in ['', 'Fijo', 'Por sesión', 'A convenir', 'Permuta', 'Seña + saldo'] &&
+      data.Notas_pago is string && data.Notas_pago.size() <= 500 &&
+      data.Presupuesto_cliente is string && data.Presupuesto_cliente.size() <= 80 &&
+      data.Analisis_presupuesto is string && data.Analisis_presupuesto.size() <= 1000 &&
+      data.Estado in ['Pendiente', 'Confirmada', 'En proceso', 'Finalizada', 'Cancelada'] &&
+      data.Arquetipo is string && data.Arquetipo.size() <= 60 &&
+      data.Consistencia is string && data.Consistencia.size() <= 40 &&
+      data.Estilo_recomendado is string && data.Estilo_recomendado.size() <= 120 &&
+      data['Tamaño_recomendado'] is string && data['Tamaño_recomendado'].size() <= 80 &&
+      data.Sesiones_recomendadas is string && data.Sesiones_recomendadas.size() <= 40 &&
+      data.Presupuesto_estimado is string && data.Presupuesto_estimado.size() <= 60 &&
+      data.Frase_autor is string && data.Frase_autor.size() <= 500 &&
+      (!('Matiz_III' in data) || (data.Matiz_III is string && data.Matiz_III.size() <= 40)) &&
       (!('Codigo_cita' in data) || isValidCodigoCita(data.Codigo_cita)) &&
       (!('Consistencia_peso' in data) || data.Consistencia_peso in ['', 'Explicó', 'No supo', 'Todas iguales']) &&
       (!('Consistencia_ritmo' in data) || data.Consistencia_ritmo in ['', 'Natural', 'Un poco forzado', 'Muy forzado']) &&
@@ -358,12 +560,13 @@ service cloud.firestore {
       (!('Consistencia_puntaje' in data) || data.Consistencia_puntaje == null || (data.Consistencia_puntaje is int && data.Consistencia_puntaje >= 0 && data.Consistencia_puntaje <= 6)) &&
       (!('Piezas' in data) || isValidPiezasList(data.Piezas)) &&
       (!('Historial_estados' in data) || isValidHistorialEstadosList(data.Historial_estados)) &&
-      (!('Notas_internas' in data) || isStringWithMax(data.Notas_internas, 4000)) &&
-      isValidSesionCamposOperativos(data);
+      (!('Pendiente_consulta' in data) || data.Pendiente_consulta is bool) &&
+      (hasNoPrivateInternalSesionFields(data) || isValidSesionCamposOperativos(data));
     }
 
     function isValidSesionCamposOperativos(data) {
-      return (!('Hora_sesión' in data) || data['Hora_sesión'] == '' || isValidHoraHm(data['Hora_sesión'])) &&
+      return (!('Notas_internas' in data) || isStringWithMax(data.Notas_internas, 4000)) &&
+        (!('Hora_sesión' in data) || data['Hora_sesión'] == '' || isValidHoraHm(data['Hora_sesión'])) &&
         (!('Duracion_estimada' in data) || data.Duracion_estimada == null || (data.Duracion_estimada is int && data.Duracion_estimada >= 0 && data.Duracion_estimada <= 1440)) &&
         (!('Horas_estimadas' in data) || data.Horas_estimadas == null || (data.Horas_estimadas is number && data.Horas_estimadas >= 0 && data.Horas_estimadas <= 240)) &&
         (!('Sena_monto' in data) || isStringWithMax(data.Sena_monto, 40)) &&
@@ -388,7 +591,6 @@ service cloud.firestore {
         (!('Artista_ID' in data) || data.Artista_ID == '' || isValidId(data.Artista_ID)) &&
         (!('Google_calendar_event_id' in data) || data.Google_calendar_event_id == '' || (data.Google_calendar_event_id is string && data.Google_calendar_event_id.size() <= 256 && data.Google_calendar_event_id.matches('^[a-zA-Z0-9_\\-]+$'))) &&
         (!('Material_usado' in data) || isValidMaterialUsadoList(data.Material_usado)) &&
-        (!('Pendiente_consulta' in data) || data.Pendiente_consulta is bool) &&
         (!('Firma_cliente' in data) || isValidDataImageOrUrl(data.Firma_cliente, 150000)) &&
         (!('Firma_tutor' in data) || isValidDataImageOrUrl(data.Firma_tutor, 150000)) &&
         (!('Firma_tatuador' in data) || isValidDataImageOrUrl(data.Firma_tatuador, 150000));
@@ -470,20 +672,26 @@ service cloud.firestore {
       isStringWithMax(data.actualizadoEn, 64);
     }
 
+    // Precondición: el caller (match /clientes/{clienteId} allow create) ya valida isValidId(clienteId) && isValidCliente(data).
     function isValidPublicIntakeCliente(data, clienteId) {
-      return isValidId(clienteId) &&
-        isValidCliente(data) &&
-        data.ID_cliente == clienteId &&
+      return data.ID_cliente == clienteId &&
         (
           (data.Consentimiento == true && data.Timestamp_consentimiento.size() >= 10) ||
           (data.Consentimiento == false && data.Timestamp_consentimiento == '')
         ) &&
         data.Tipo_cliente == 'Nuevo' &&
         (!('Veces_ritual' in data) || data.Veces_ritual in [0, 1]) &&
-        !('Artistas_autorizados' in data) &&
+        (
+          !('Artistas_autorizados' in data) ||
+          (
+            'Invitacion_codigo' in data &&
+            data.Invitacion_codigo != '' &&
+            data.Artistas_autorizados.size() == 1 &&
+            isValidInvitacionParaArtista(data.Invitacion_codigo, data.Artistas_autorizados[0])
+          )
+        ) &&
         !('Foto_cedula_frontal' in data) &&
         !('Foto_cedula_trasera' in data) &&
-        existsAfter(/databases/$(database)/documents/correos_unicos/$(data.Correo)) &&
         getAfter(/databases/$(database)/documents/correos_unicos/$(data.Correo)).data.clienteId == clienteId;
     }
 
@@ -622,11 +830,16 @@ service cloud.firestore {
     }
 
     function isValidPublicIntakeClienteRef(sesionData, clienteAfterData) {
-      return clienteAfterData.Correo == sesionData.Correo_cliente &&
-        (
-          clienteAfterData.Consentimiento == true ||
-          ('Pendiente_consulta' in sesionData && sesionData.Pendiente_consulta == true)
-        );
+      return clienteAfterData.ID_cliente == sesionData.Cliente_ID &&
+        clienteAfterData.Correo.lower() == sesionData.Correo_cliente.lower();
+    }
+
+    function isValidPublicIntakeLimiteRef(sesionId, limiteAfterData) {
+      return limiteAfterData.Ultimo_envio_at == request.time &&
+        limiteAfterData.Ultima_sesion_id == sesionId &&
+        limiteAfterData.Envios_ventana is int &&
+        limiteAfterData.Envios_ventana >= 1 &&
+        limiteAfterData.Envios_ventana <= 2;
     }
 
     function isValidPublicIntakeEscenarioConDescubrimiento(data) {
@@ -660,30 +873,89 @@ service cloud.firestore {
     }
 
     function isValidPublicIntakeSesion(data, sesionId) {
-      return isValidId(sesionId) &&
-        isValidSesion(data) &&
-        data.ID_sesion == sesionId &&
-        'Codigo_cita' in data &&
-        isValidCodigoCita(data.Codigo_cita) &&
-        data.Estado == 'Pendiente' &&
-        data.Monto_acordado == '' &&
-        hasNoPrivateInternalSesionFields(data) &&
-        (!('Historial_estados' in data) || (
-          data.Historial_estados.size() == 1 &&
-          data.Historial_estados[0].estado == 'Pendiente' &&
-          data.Historial_estados[0].usuario == 'público'
-        )) &&
+      let keys = data.keys();
+      return keys.hasAll([
+        'ID_sesion', 'Cliente_ID', 'Correo_cliente', 'Fecha_sesión',
+        'Bloque_I', 'Bloque_II', 'Bloque_III', 'Bloque_IV',
+        'Detalle_V', 'Origen_V', 'Transformación_V', 'Nombre_V',
+        'Notas_sesión', 'Estilo', 'Tamaño', 'Zona',
+        'Sesiones_estimadas', 'Nivel_detalle', 'Cover_up', 'Monto_acordado',
+        'Tipo_monto', 'Notas_pago', 'Presupuesto_cliente', 'Analisis_presupuesto',
+        'Estado', 'Arquetipo', 'Consistencia', 'Estilo_recomendado',
+        'Tamaño_recomendado', 'Sesiones_recomendadas', 'Presupuesto_estimado', 'Frase_autor'
+      ]) && keys.hasOnly([
+        'ID_sesion', 'Cliente_ID', 'Correo_cliente', 'Fecha_sesión',
+        'Bloque_I', 'Bloque_II', 'Bloque_III', 'Bloque_IV',
+        'Detalle_V', 'Origen_V', 'Transformación_V', 'Nombre_V',
+        'Notas_sesión', 'Estilo', 'Tamaño', 'Zona',
+        'Sesiones_estimadas', 'Nivel_detalle', 'Cover_up', 'Monto_acordado',
+        'Tipo_monto', 'Notas_pago', 'Presupuesto_cliente', 'Analisis_presupuesto',
+        'Estado', 'Arquetipo', 'Consistencia', 'Estilo_recomendado',
+        'Tamaño_recomendado', 'Sesiones_recomendadas', 'Presupuesto_estimado', 'Frase_autor',
+        'Matiz_III', 'Codigo_cita',
+        'Consistencia_peso', 'Consistencia_ritmo', 'Consistencia_vacio', 'Consistencia_puntaje',
+        'Piezas', 'Historial_estados', 'Pendiente_consulta',
+        'Invitacion_codigo', 'Artista_ID'
+      ]) &&
+      data.ID_sesion == sesionId &&
+      isValidId(data.Cliente_ID) &&
+      isValidCorreoKey(data.Correo_cliente) &&
+      'Codigo_cita' in data &&
+      isValidCodigoCita(data.Codigo_cita) &&
+      data.Estado == 'Pendiente' &&
+      data.Monto_acordado == '' &&
+      data.Tipo_monto == '' &&
+      data['Notas_sesión'] is string && data['Notas_sesión'].size() <= 4000 &&
+      data['Fecha_sesión'] is string && data['Fecha_sesión'].size() <= 64 &&
+      data.Detalle_V is string && data.Detalle_V.size() <= 120 &&
+      data.Origen_V is string && data.Origen_V.size() <= 100 &&
+      data['Transformación_V'] is string && data['Transformación_V'].size() <= 100 &&
+      data.Nombre_V is string && data.Nombre_V.size() <= 160 &&
+      data.Estilo is string && data.Estilo.size() <= 120 &&
+      data['Tamaño'] is string && data['Tamaño'].size() <= 80 &&
+      data.Zona is string && data.Zona.size() <= 160 &&
+      data.Sesiones_estimadas is string && data.Sesiones_estimadas.size() <= 40 &&
+      data.Nivel_detalle is string && data.Nivel_detalle.size() <= 80 &&
+      data.Cover_up is string && data.Cover_up.size() <= 40 &&
+      data.Notas_pago is string && data.Notas_pago.size() <= 500 &&
+      data.Presupuesto_cliente is string && data.Presupuesto_cliente.size() <= 80 &&
+      data.Analisis_presupuesto is string && data.Analisis_presupuesto.size() <= 1000 &&
+      (!('Piezas' in data) || isValidPiezasList(data.Piezas)) &&
+      (!('Pendiente_consulta' in data) || data.Pendiente_consulta is bool) &&
+      (!('Invitacion_codigo' in data) || data.Invitacion_codigo == '' || isValidInvitacionCodigo(data.Invitacion_codigo)) &&
+      (
+        !('Artista_ID' in data) ||
+        data.Artista_ID == '' ||
         (
-          isValidPublicIntakeEscenarioSinDescubrimiento(data) ||
-          isValidPublicIntakeEscenarioConDescubrimiento(data)
-        ) &&
-        existsAfter(/databases/$(database)/documents/clientes/$(data.Cliente_ID)) &&
-        isValidPublicIntakeClienteRef(
-          data,
-          getAfter(/databases/$(database)/documents/clientes/$(data.Cliente_ID)).data
-        ) &&
-        existsAfter(/databases/$(database)/documents/citas_publicas/$(sesionId + '_' + data.Codigo_cita)) &&
-        existsAfter(/databases/$(database)/documents/sesion_codigos/$(sesionId));
+          'Invitacion_codigo' in data &&
+          data.Invitacion_codigo != '' &&
+          isValidInvitacionParaArtista(data.Invitacion_codigo, data.Artista_ID)
+        )
+      ) &&
+      (!('Historial_estados' in data) || (
+        data.Historial_estados is list &&
+        data.Historial_estados.size() == 1 &&
+        data.Historial_estados[0] is map &&
+        data.Historial_estados[0].estado == 'Pendiente' &&
+        data.Historial_estados[0].usuario == 'público' &&
+        data.Historial_estados[0].timestamp is string &&
+        data.Historial_estados[0].timestamp.size() >= 10 &&
+        data.Historial_estados[0].timestamp.size() <= 64
+      )) &&
+      (
+        isValidPublicIntakeEscenarioSinDescubrimiento(data) ||
+        isValidPublicIntakeEscenarioConDescubrimiento(data)
+      ) &&
+      isValidPublicIntakeClienteRef(
+        data,
+        getAfter(/databases/$(database)/documents/clientes/$(data.Cliente_ID)).data
+      ) &&
+      isValidPublicIntakeLimiteRef(
+        sesionId,
+        getAfter(/databases/$(database)/documents/limites_publicos/$(hashing.sha256(data.Correo_cliente.toUtf8()).toHexString().lower())).data
+      ) &&
+      existsAfter(/databases/$(database)/documents/citas_publicas/$(sesionId + '_' + data.Codigo_cita)) &&
+      existsAfter(/databases/$(database)/documents/sesion_codigos/$(sesionId));
     }
 
     function isValidPublicCitaBatchSync(beforeCita, afterCita) {
@@ -707,7 +979,6 @@ service cloud.firestore {
 
     function isValidPublicSesionUpdate(sesionId) {
       return isValidId(sesionId) &&
-        isValidSesion(incoming()) &&
         existing().Estado in ['Pendiente', 'Confirmada'] &&
         'Codigo_cita' in existing() &&
         isValidCodigoCita(existing().Codigo_cita) &&
@@ -751,9 +1022,10 @@ service cloud.firestore {
       allow create: if isValidCorreoKey(correoKey) &&
         incoming().keys().hasAll(['clienteId']) &&
         incoming().keys().hasOnly(['clienteId']) &&
-        isValidId(incoming().clienteId) &&
-        !exists(/databases/$(database)/documents/correos_unicos/$(correoKey)) &&
-        existsAfter(/databases/$(database)/documents/clientes/$(incoming().clienteId));
+        isValidId(incoming().clienteId) && (
+          isStudioOwner() ||
+          existsAfter(/databases/$(database)/documents/clientes/$(incoming().clienteId))
+        );
       allow update: if isStudioOwner() &&
         isValidCorreoKey(correoKey) &&
         incoming().keys().hasAll(['clienteId']) &&
@@ -791,7 +1063,8 @@ service cloud.firestore {
               'Tipo_cliente', 'Notas',
               'Estilo_deseado', 'Color_deseado', 'Nivel_detalle_deseado', 'Imagen_referencia_url',
               'Veces_ritual', 'Artistas_autorizados', 'Foto_cedula_frontal', 'Foto_cedula_trasera',
-              'Ya_tatuado', 'Cantidad_tatuajes', 'Modificaciones', 'Estilo_interes'
+              'Ya_tatuado', 'Cantidad_tatuajes', 'Modificaciones', 'Estilo_interes',
+              'Estilo_interes_otro', 'Tamano_ideal'
             ])) ||
           (isActiveArtista() &&
             isArtistAuthorizedOnClienteData(existing()) &&
@@ -801,7 +1074,8 @@ service cloud.firestore {
               'Tipo_cliente', 'Notas',
               'Estilo_deseado', 'Color_deseado', 'Nivel_detalle_deseado', 'Imagen_referencia_url',
               'Veces_ritual', 'Foto_cedula_frontal', 'Foto_cedula_trasera',
-              'Ya_tatuado', 'Cantidad_tatuajes', 'Modificaciones', 'Estilo_interes'
+              'Ya_tatuado', 'Cantidad_tatuajes', 'Modificaciones', 'Estilo_interes',
+              'Estilo_interes_otro', 'Tamano_ideal'
             ]))
         );
       allow delete: if isStudioOwner() && isValidId(clienteId);
@@ -859,35 +1133,35 @@ service cloud.firestore {
       allow list: if isStudioOwner() || (
         isActiveArtista() && resource.data.Artista_ID == request.auth.uid
       );
-      allow create: if isValidId(sesionId) && isValidSesion(incoming()) && (
+      allow create: if isValidId(sesionId) && (
         (isStudioOwner() &&
+         isValidSesionStaff(incoming()) &&
          incoming().ID_sesion == sesionId &&
-         isValidOwnerHistorialEstadosCreate(incoming()) &&
          existsAfter(/databases/$(database)/documents/clientes/$(incoming().Cliente_ID))) ||
         (isActiveArtista() &&
+         isValidSesionStaff(incoming()) &&
          incoming().ID_sesion == sesionId &&
          'Artista_ID' in incoming() &&
          incoming().Artista_ID == request.auth.uid &&
-         isValidOwnerHistorialEstadosCreate(incoming()) &&
          existsAfter(/databases/$(database)/documents/clientes/$(incoming().Cliente_ID)) &&
          isArtistAuthorizedOnClienteData(getAfter(/databases/$(database)/documents/clientes/$(incoming().Cliente_ID)).data)) ||
         isValidPublicIntakeSesion(incoming(), sesionId)
       );
-      allow update: if isValidId(sesionId) && isValidSesion(incoming()) && (
+      allow update: if isValidId(sesionId) && (
         (isStudioOwner() &&
+          isValidSesionStaff(incoming()) &&
           incoming().ID_sesion == existing().ID_sesion &&
           incoming().Cliente_ID == existing().Cliente_ID &&
-          isValidSesionStaffAffectedKeys(true) &&
-          isValidOwnerHistorialEstadosUpdate()) ||
+          isValidSesionStaffAffectedKeys(true)) ||
         (isActiveArtista() &&
+          isValidSesionStaff(incoming()) &&
           'Artista_ID' in existing() &&
           existing().Artista_ID == request.auth.uid &&
           'Artista_ID' in incoming() &&
           incoming().Artista_ID == request.auth.uid &&
           incoming().ID_sesion == existing().ID_sesion &&
           incoming().Cliente_ID == existing().Cliente_ID &&
-          isValidSesionStaffAffectedKeys(false) &&
-          isValidOwnerHistorialEstadosUpdate()) ||
+          isValidSesionStaffAffectedKeys(false)) ||
         isValidPublicSesionUpdate(sesionId)
       );
       allow delete: if isStudioOwner() && isValidId(sesionId);
@@ -911,7 +1185,6 @@ service cloud.firestore {
         (
           incoming().Estado == 'Pendiente' &&
           incoming().Actualizado_cliente_at == request.time &&
-          !exists(/databases/$(database)/documents/citas_publicas/$(lookupKey)) &&
           isValidPublicCitaMatchesSesion(
             incoming(),
             getAfter(/databases/$(database)/documents/sesiones/$(incoming().Sesion_ID)).data
@@ -953,7 +1226,6 @@ service cloud.firestore {
         isStudioOwner() ||
         isArtistOwningSesionAfter(sesionId) ||
         (
-          !exists(/databases/$(database)/documents/sesion_codigos/$(sesionId)) &&
           existsAfter(/databases/$(database)/documents/sesiones/$(sesionId)) &&
           getAfter(/databases/$(database)/documents/citas_publicas/$(sesionId + '_' + incoming().Codigo_cita)).data.Sesion_ID == sesionId
         )
@@ -971,6 +1243,34 @@ service cloud.firestore {
       allow list: if isStudioOwner();
       allow create, update: if isStudioOwner() && isValidId(perfilId) && isValidPerfilEstudio(incoming());
       allow delete: if isStudioOwner() && isValidId(perfilId);
+    }
+
+    // Proyección pública sin PII para enlaces/QR de invitación por artista o estudio
+    match /perfiles_invitacion/{invitacionCodigo} {
+      allow get: if isValidInvitacionCodigo(invitacionCodigo);
+      allow list: if isStudioOwner();
+      allow create: if isValidInvitacionCodigo(invitacionCodigo) &&
+        isValidPerfilInvitacion(incoming(), invitacionCodigo) && (
+          isStudioOwner() ||
+          (isActiveArtista() && incoming().Artista_ID == request.auth.uid)
+        );
+      allow update: if isValidInvitacionCodigo(invitacionCodigo) &&
+        isValidPerfilInvitacion(incoming(), invitacionCodigo) &&
+        incoming().Codigo == existing().Codigo &&
+        incoming().Artista_ID == existing().Artista_ID &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'Nombre_publico', 'Nombre_estudio', 'WhatsApp_publico',
+          'Correo_publico', 'Instagram', 'Portafolio_url',
+          'Especialidad_publica', 'Bio_publica', 'Ubicacion_publica',
+          'Estilos_trabaja', 'Estilos_no_trabaja', 'Modalidades_servicio', 'Condiciones_publicas',
+          'Fotos_portafolio', 'Etiquetas_portafolio',
+          'Estado_laboral', 'Dias_activos', 'Hora_inicio', 'Hora_fin',
+          'Activo', 'Actualizado_en'
+        ]) && (
+          isStudioOwner() ||
+          (isActiveArtista() && existing().Artista_ID == request.auth.uid)
+        );
+      allow delete: if isStudioOwner() && isValidInvitacionCodigo(invitacionCodigo);
     }
 
     function isValidSha256Hex(val) {
@@ -1021,6 +1321,11 @@ service cloud.firestore {
       data.Actualizado_at is timestamp;
     }
 
+    function isValidRecurrenteMatchesCliente(recData, clienteAfterData) {
+      return clienteAfterData.Correo.lower() == recData.Correo.lower() &&
+        clienteAfterData.Nombre == recData.Nombre;
+    }
+
     // Proyección pública controlada para doble validación (clave SHA-256 de correo+cédula+teléfono; sin list público, sin modificación pública)
     match /clientes_recurrentes_publico/{lookupHash} {
       allow get: if isStudioOwner() || isValidSha256Hex(lookupHash);
@@ -1030,16 +1335,55 @@ service cloud.firestore {
         (
           isValidSha256Hex(lookupHash) &&
           isValidClienteRecurrentePublico(incoming()) &&
-          !exists(/databases/$(database)/documents/clientes_recurrentes_publico/$(lookupHash)) &&
           incoming().Actualizado_at == request.time &&
-          existsAfter(/databases/$(database)/documents/clientes/$(incoming().Cliente_ID)) &&
-          getAfter(/databases/$(database)/documents/clientes/$(incoming().Cliente_ID)).data.Correo == incoming().Correo &&
-          getAfter(/databases/$(database)/documents/clientes/$(incoming().Cliente_ID)).data.Nombre == incoming().Nombre &&
+          isValidRecurrenteMatchesCliente(
+            incoming(),
+            getAfter(/databases/$(database)/documents/clientes/$(incoming().Cliente_ID)).data
+          ) &&
           incoming().Citas_pendientes.size() <= 1
         )
       );
       allow update: if isStudioOwner() && isValidSha256Hex(lookupHash) && isValidClienteRecurrentePublico(incoming());
       allow delete: if isStudioOwner() && isValidSha256Hex(lookupHash);
+    }
+
+    function isValidLimitePublico(data) {
+      return data.keys().hasAll([
+        'Ultimo_envio_at', 'Envios_ventana', 'Ultima_sesion_id'
+      ]) && data.keys().hasOnly([
+        'Ultimo_envio_at', 'Envios_ventana', 'Ultima_sesion_id'
+      ]) &&
+      data.Ultimo_envio_at is timestamp &&
+      data.Envios_ventana is int &&
+      data.Envios_ventana >= 1 &&
+      data.Envios_ventana <= 2 &&
+      isValidId(data.Ultima_sesion_id);
+    }
+
+    // Límite público por persona (hash SHA-256 del correo, sin PII): máx. 2 envíos cada 6 horas
+    match /limites_publicos/{correoHash} {
+      allow get: if isStudioOwner() || isValidSha256Hex(correoHash);
+      allow list: if isStudioOwner();
+      allow create: if isValidSha256Hex(correoHash) && isValidLimitePublico(incoming()) && (
+        isStudioOwner() || (
+          incoming().Ultimo_envio_at == request.time &&
+          incoming().Envios_ventana == 1 &&
+          existsAfter(/databases/$(database)/documents/sesiones/$(incoming().Ultima_sesion_id))
+        )
+      );
+      allow update: if isValidSha256Hex(correoHash) && isValidLimitePublico(incoming()) && (
+        isStudioOwner() || (
+          incoming().Ultimo_envio_at == request.time &&
+          existsAfter(/databases/$(database)/documents/sesiones/$(incoming().Ultima_sesion_id)) &&
+          (
+            (request.time >= existing().Ultimo_envio_at + duration.value(6, 'h') && incoming().Envios_ventana == 1) ||
+            (request.time < existing().Ultimo_envio_at + duration.value(6, 'h') &&
+              existing().Envios_ventana < 2 &&
+              incoming().Envios_ventana == existing().Envios_ventana + 1)
+          )
+        )
+      );
+      allow delete: if isStudioOwner() && isValidSha256Hex(correoHash);
     }
 
     function isValidErrorLog(data) {
@@ -1164,6 +1508,62 @@ service cloud.firestore {
       data.Actualizado_en is timestamp;
     }
 
+    function isValidAccesoAutorizado(data, correo) {
+      return data.keys().hasAll([
+        'Correo', 'Nombre', 'Rol', 'Estado', 'Creado_en', 'Actualizado_en'
+      ]) && data.keys().hasOnly([
+        'Correo', 'Nombre', 'Teléfono', 'Rol', 'Estado', 'UID_vinculado',
+        'Creado_en', 'Actualizado_en'
+      ]) &&
+      isValidCorreoKey(correo) &&
+      data.Correo == correo &&
+      data.Nombre is string && data.Nombre.size() >= 1 && data.Nombre.size() <= 120 &&
+      (!('Teléfono' in data) || isStringWithMax(data['Teléfono'], 40)) &&
+      data.Rol in ['Dueño', 'Artista', 'Asistente'] &&
+      data.Estado in ['Activo', 'Inactivo'] &&
+      (!('UID_vinculado' in data) || data.UID_vinculado == '' || isValidId(data.UID_vinculado)) &&
+      data.Creado_en is timestamp &&
+      data.Actualizado_en is timestamp;
+    }
+
+    function isPreAuthorizedEmailSelfLink(artistaUid, data) {
+      return isVerifiedEmail() &&
+        request.auth.uid == artistaUid &&
+        request.auth.token.email is string &&
+        isValidCorreoKey(request.auth.token.email.lower()) &&
+        exists(/databases/$(database)/documents/accesos_autorizados/$(request.auth.token.email.lower())) &&
+        get(/databases/$(database)/documents/accesos_autorizados/$(request.auth.token.email.lower())).data.Estado == 'Activo' &&
+        data.UID == request.auth.uid &&
+        data.Correo == request.auth.token.email.lower() &&
+        data.Rol == get(/databases/$(database)/documents/accesos_autorizados/$(request.auth.token.email.lower())).data.Rol &&
+        data.Estado == 'Activo' &&
+        data.Creado_en == request.time &&
+        data.Actualizado_en == request.time;
+    }
+
+    match /accesos_autorizados/{correo} {
+      allow get: if isValidCorreoKey(correo) && (
+        isStudioOwner() ||
+        (isVerifiedEmail() && request.auth.token.email is string && request.auth.token.email.lower() == correo)
+      );
+      allow list: if isStudioOwner();
+      allow create: if isStudioOwner() && isValidAccesoAutorizado(incoming(), correo) &&
+        incoming().Creado_en == request.time &&
+        incoming().Actualizado_en == request.time;
+      allow update: if isStudioOwner() && isValidAccesoAutorizado(incoming(), correo) &&
+        incoming().Correo == existing().Correo &&
+        incoming().Creado_en == existing().Creado_en &&
+        incoming().Actualizado_en == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'Nombre', 'Teléfono', 'Rol', 'Estado', 'UID_vinculado', 'Actualizado_en'
+        ]);
+      allow delete: if isStudioOwner() && isValidCorreoKey(correo);
+    }
+
+    match /seguridad_estudio/{docId} {
+      allow read, write: if false;
+    }
+
     match /artistas/{artistaUid} {
       allow get: if isValidId(artistaUid) && (
         (isVerifiedEmail() && request.auth.uid == artistaUid) ||
@@ -1171,11 +1571,14 @@ service cloud.firestore {
         isStudioOwner()
       );
       allow list: if isStudioOwner();
-      allow create: if isStudioOwner() && isValidId(artistaUid) &&
-        isValidArtista(incoming()) &&
-        incoming().UID == artistaUid &&
-        incoming().Creado_en == request.time &&
-        incoming().Actualizado_en == request.time;
+      allow create: if isValidId(artistaUid) &&
+        isValidArtista(incoming()) && (
+          (isStudioOwner() &&
+            incoming().UID == artistaUid &&
+            incoming().Creado_en == request.time &&
+            incoming().Actualizado_en == request.time) ||
+          isPreAuthorizedEmailSelfLink(artistaUid, incoming())
+        );
       allow update: if isStudioOwner() && isValidId(artistaUid) &&
         isValidArtista(incoming()) &&
         incoming().UID == existing().UID &&
@@ -1672,6 +2075,234 @@ service cloud.firestore {
           'email' in request.auth.token &&
           request.auth.token.email is string &&
           existing().ID_usuario == request.auth.token.email.lower())
+      );
+    }
+
+    // --- Validation Blueprint: CapturaInvitado (registro automático de visitantes del enlace) ---
+    function isValidEnvioId(envioId) {
+      return envioId is string &&
+        envioId.size() >= 12 &&
+        envioId.size() <= 24 &&
+        envioId.matches('^SOL-[A-Z0-9]{8,20}$');
+    }
+
+    function isValidCapturaInvitado(data, envioId) {
+      let keys = data.keys();
+      return keys.hasAll([
+        'ID_envio', 'Invitacion_codigo', 'Artista_ID', 'Artista_nombre', 'Estado',
+        'Nombre', 'Correo', 'Telefono', 'Edad', 'Mayor_de_edad',
+        'Ya_tatuado', 'Cantidad_tatuajes', 'Modificaciones', 'Estilo_interes',
+        'Estilo_interes_otro', 'Tamano_ideal',
+        'Bloque_I', 'Bloque_II', 'Bloque_III', 'Bloque_IV', 'Matiz_III',
+        'Intento_1', 'Intento_2', 'Categoria_verbalizacion',
+        'Arquetipo', 'Estilo_recomendado',
+        'Fecha_tentativa', 'Zona', 'Idea', 'Presupuesto',
+        'WhatsApp_abierto', 'Actualizaciones', 'Creado_at', 'Actualizado_at'
+      ]) && keys.hasOnly([
+        'ID_envio', 'Invitacion_codigo', 'Artista_ID', 'Artista_nombre', 'Estado',
+        'Nombre', 'Correo', 'Telefono', 'Edad', 'Mayor_de_edad',
+        'Ya_tatuado', 'Cantidad_tatuajes', 'Modificaciones', 'Estilo_interes',
+        'Estilo_interes_otro', 'Tamano_ideal',
+        'Bloque_I', 'Bloque_II', 'Bloque_III', 'Bloque_IV', 'Matiz_III',
+        'Intento_1', 'Intento_2', 'Categoria_verbalizacion',
+        'Arquetipo', 'Estilo_recomendado',
+        'Fecha_tentativa', 'Zona', 'Idea', 'Presupuesto',
+        'WhatsApp_abierto', 'Actualizaciones', 'Creado_at', 'Actualizado_at',
+        'Cliente_ID', 'Sesion_ID'
+      ]) &&
+      isValidEnvioId(envioId) &&
+      data.ID_envio == envioId &&
+      (data.Invitacion_codigo == '' || isValidInvitacionCodigo(data.Invitacion_codigo)) &&
+      (data.Artista_ID == '' || isValidId(data.Artista_ID)) &&
+      isStringWithMax(data.Artista_nombre, 120) &&
+      data.Estado in ['entrada', 'en_progreso', 'arquetipo_listo', 'cita_solicitada', 'importada'] &&
+      isStringWithMax(data.Nombre, 120) &&
+      isStringWithMax(data.Correo, 180) &&
+      isStringWithMax(data.Telefono, 40) &&
+      isStringWithMax(data.Edad, 8) &&
+      data.Mayor_de_edad in ['', 'Sí', 'No'] &&
+      isStringWithMax(data.Ya_tatuado, 20) &&
+      isStringWithMax(data.Cantidad_tatuajes, 40) &&
+      isStringWithMax(data.Modificaciones, 80) &&
+      isStringWithMax(data.Estilo_interes, 80) &&
+      isStringWithMax(data.Estilo_interes_otro, 120) &&
+      isStringWithMax(data.Tamano_ideal, 80) &&
+      isStringWithMax(data.Bloque_I, 80) &&
+      isStringWithMax(data.Bloque_II, 80) &&
+      isStringWithMax(data.Bloque_III, 80) &&
+      isStringWithMax(data.Bloque_IV, 80) &&
+      isStringWithMax(data.Matiz_III, 80) &&
+      isStringWithMax(data.Intento_1, 240) &&
+      isStringWithMax(data.Intento_2, 240) &&
+      isStringWithMax(data.Categoria_verbalizacion, 60) &&
+      isStringWithMax(data.Arquetipo, 80) &&
+      isStringWithMax(data.Estilo_recomendado, 120) &&
+      isStringWithMax(data.Fecha_tentativa, 32) &&
+      isStringWithMax(data.Zona, 160) &&
+      isStringWithMax(data.Idea, 400) &&
+      isStringWithMax(data.Presupuesto, 100) &&
+      data.WhatsApp_abierto is bool &&
+      data.Actualizaciones is int && data.Actualizaciones >= 1 && data.Actualizaciones <= 25 &&
+      data.Creado_at is timestamp &&
+      data.Actualizado_at is timestamp &&
+      (!('Cliente_ID' in data) || isValidId(data.Cliente_ID)) &&
+      (!('Sesion_ID' in data) || isValidId(data.Sesion_ID));
+    }
+
+    // Captura automática de visitantes del enlace de invitación (sin lectura/listado público; máx. 25 actualizaciones por sesión)
+    match /capturas_invitados/{envioId} {
+      allow get: if isValidEnvioId(envioId) && (
+        isStudioOwner() ||
+        (isActiveArtista() && existing().Artista_ID == request.auth.uid)
+      );
+      allow list: if isStudioOwner() || (
+        isActiveArtista() && resource.data.Artista_ID == request.auth.uid
+      );
+      allow create: if isValidEnvioId(envioId) && isValidCapturaInvitado(incoming(), envioId) && (
+        isStudioOwner() || (
+          incoming().Estado in ['entrada', 'en_progreso', 'arquetipo_listo', 'cita_solicitada'] &&
+          incoming().Actualizaciones == 1 &&
+          incoming().Creado_at == request.time &&
+          incoming().Actualizado_at == request.time &&
+          !('Cliente_ID' in incoming()) &&
+          !('Sesion_ID' in incoming()) &&
+          (
+            incoming().Invitacion_codigo == ''
+              ? incoming().Artista_ID == ''
+              : isPerfilInvitacionActivoParaArtista(incoming().Invitacion_codigo, incoming().Artista_ID)
+          )
+        )
+      );
+      allow update: if isValidEnvioId(envioId) &&
+        isValidCapturaInvitado(incoming(), envioId) &&
+        incoming().ID_envio == existing().ID_envio &&
+        incoming().Invitacion_codigo == existing().Invitacion_codigo &&
+        incoming().Artista_ID == existing().Artista_ID &&
+        incoming().Creado_at == existing().Creado_at && (
+          isStudioOwner() ||
+          (isActiveArtista() && existing().Artista_ID == request.auth.uid) ||
+          (
+            existing().Estado != 'importada' &&
+            incoming().Estado in ['entrada', 'en_progreso', 'arquetipo_listo', 'cita_solicitada'] &&
+            incoming().Actualizaciones == existing().Actualizaciones + 1 &&
+            incoming().Actualizaciones <= 25 &&
+            incoming().Actualizado_at == request.time &&
+            !('Cliente_ID' in incoming()) &&
+            !('Sesion_ID' in incoming())
+          )
+        );
+      allow delete: if isValidEnvioId(envioId) && (
+        isStudioOwner() ||
+        (isActiveArtista() && existing().Artista_ID == request.auth.uid)
+      );
+    }
+
+    // --- Validation Blueprint: HorarioArtista (horario fijo semanal privado) ---
+    function isValidHorarioArtista(data, artistaUid) {
+      let keys = data.keys();
+      return keys.hasAll([
+        'Artista_ID', 'Dias_activos', 'Hora_inicio', 'Hora_fin',
+        'Sincronizar_invitacion', 'Actualizado_en'
+      ]) && keys.hasOnly([
+        'Artista_ID', 'Dias_activos', 'Hora_inicio', 'Hora_fin',
+        'Sincronizar_invitacion', 'Estado_laboral', 'Actualizado_en'
+      ]) &&
+      isValidId(artistaUid) &&
+      data.Artista_ID == artistaUid &&
+      isValidDiasActivos(data.Dias_activos) &&
+      isValidHoraHHMM(data.Hora_inicio) &&
+      isValidHoraHHMM(data.Hora_fin) &&
+      data.Sincronizar_invitacion is bool &&
+      (!('Estado_laboral' in data) || isValidEstadoLaboral(data.Estado_laboral)) &&
+      data.Actualizado_en is timestamp;
+    }
+
+    match /horarios_artistas/{artistaUid} {
+      allow get: if isValidId(artistaUid) && (
+        isStudioOwner() ||
+        (isActiveArtista() && artistaUid == request.auth.uid)
+      );
+      allow list: if isStudioOwner();
+      allow create, update: if isValidId(artistaUid) &&
+        isValidHorarioArtista(incoming(), artistaUid) &&
+        incoming().Actualizado_en == request.time && (
+          isStudioOwner() ||
+          (isActiveArtista() && artistaUid == request.auth.uid)
+        );
+      allow delete: if isValidId(artistaUid) && (
+        isStudioOwner() ||
+        (isActiveArtista() && artistaUid == request.auth.uid)
+      );
+    }
+
+    // --- Validation Blueprint: TurnoTrabajo (registro privado de turnos de trabajo) ---
+    function isValidTurnoId(turnoId) {
+      return turnoId is string &&
+        turnoId.size() >= 12 &&
+        turnoId.size() <= 24 &&
+        turnoId.matches('^TRN-[A-Z0-9]{8,20}$');
+    }
+
+    function isValidFechaYMD(val) {
+      return val is string &&
+        val.size() == 10 &&
+        val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidTurnoTrabajo(data, turnoId) {
+      let keys = data.keys();
+      return keys.hasAll([
+        'ID_turno', 'Artista_ID', 'Fecha', 'Inicio_at',
+        'Duracion_min', 'Estado', 'Entradas_snapshot', 'Arquetipos_snapshot'
+      ]) && keys.hasOnly([
+        'ID_turno', 'Artista_ID', 'Fecha', 'Inicio_at', 'Fin_at',
+        'Duracion_min', 'Estado', 'Entradas_snapshot', 'Arquetipos_snapshot'
+      ]) &&
+      isValidTurnoId(turnoId) &&
+      data.ID_turno == turnoId &&
+      isValidId(data.Artista_ID) &&
+      isValidFechaYMD(data.Fecha) &&
+      data.Inicio_at is timestamp &&
+      (!('Fin_at' in data) || (data.Fin_at is timestamp && data.Fin_at >= data.Inicio_at)) &&
+      data.Duracion_min is int && data.Duracion_min >= 0 && data.Duracion_min <= 1440 &&
+      data.Estado in ['activo', 'finalizado'] &&
+      data.Entradas_snapshot is int && data.Entradas_snapshot >= 0 && data.Entradas_snapshot <= 100000 &&
+      data.Arquetipos_snapshot is int && data.Arquetipos_snapshot >= 0 && data.Arquetipos_snapshot <= 100000;
+    }
+
+    match /turnos_trabajo/{turnoId} {
+      allow get: if isValidTurnoId(turnoId) && (
+        isStudioOwner() ||
+        (isActiveArtista() && existing().Artista_ID == request.auth.uid)
+      );
+      allow list: if isStudioOwner() || (
+        isActiveArtista() && resource.data.Artista_ID == request.auth.uid
+      );
+      allow create: if isValidTurnoId(turnoId) &&
+        isValidTurnoTrabajo(incoming(), turnoId) &&
+        incoming().Estado == 'activo' &&
+        incoming().Duracion_min == 0 &&
+        incoming().Inicio_at == request.time &&
+        !('Fin_at' in incoming()) && (
+          isStudioOwner() ||
+          (isActiveArtista() && incoming().Artista_ID == request.auth.uid)
+        );
+      allow update: if isValidTurnoId(turnoId) &&
+        isValidTurnoTrabajo(incoming(), turnoId) &&
+        incoming().ID_turno == existing().ID_turno &&
+        incoming().Artista_ID == existing().Artista_ID &&
+        incoming().Fecha == existing().Fecha &&
+        incoming().Inicio_at == existing().Inicio_at &&
+        (
+          incoming().Estado != 'finalizado' ||
+          ('Fin_at' in incoming() && incoming().Fin_at >= existing().Inicio_at)
+        ) && (
+          isStudioOwner() ||
+          (isActiveArtista() && existing().Artista_ID == request.auth.uid)
+        );
+      allow delete: if isValidTurnoId(turnoId) && (
+        isStudioOwner() ||
+        (isActiveArtista() && existing().Artista_ID == request.auth.uid)
       );
     }
   }

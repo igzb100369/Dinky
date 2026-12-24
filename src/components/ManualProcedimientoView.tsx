@@ -13,6 +13,8 @@ import {
   Printer,
   RotateCcw,
   Search,
+  ShieldCheck,
+  Share2,
   Sparkles,
   Wallet,
   X,
@@ -23,6 +25,8 @@ import {
   reiniciarProgresoManualSync,
   suscribirProgresoManualSync,
 } from '../services/dinkyDb';
+import type { PerfilEstudio } from '../types/dinky';
+import { construirLineasSelloEstudio } from '../utils/perfilEstudioHelpers';
 import { TONO_DINKY } from '../utils/personalidadDinky';
 import { BinderClip, DinkyMotionButton, MetalBadge } from './DinkyMotifs';
 
@@ -69,7 +73,115 @@ const SUGERENCIAS_BUSQUEDA = [
   'ritual',
   'cédula',
   'material',
+  'portafolio',
+  'reloj',
+  'arquetipo',
 ] as const;
+
+interface GuiaArquetipoPortafolio {
+  arquetipo: string;
+  estilo: string;
+  sesiones: string;
+  presupuesto: string;
+  etapa: string;
+  respuestaSocial: string;
+  rasgosVisuales: string;
+  direccionTecnica: string;
+  tipPortafolio: string;
+}
+
+const GUIA_ARQUETIPOS_PORTAFOLIO: ReadonlyArray<GuiaArquetipoPortafolio> = [
+  {
+    arquetipo: 'Estructuralista',
+    estilo: 'Línea fina / Geométrico',
+    sesiones: '1-2',
+    presupuesto: '$40-$80',
+    etapa: 'Resolución',
+    respuestaSocial:
+      'Transmite claridad, criterio y firmeza; ordena el espacio sin estridencias.',
+    rasgosVisuales:
+      'Ejes simétricos, retículas, composiciones arquitectónicas y micro-ornamentos limpios.',
+    direccionTecnica:
+      'Agujas de línea fina (1RL, 3RL, 5RL; puntas RT en bobina) y tensión constante para trazos rectos.',
+    tipPortafolio:
+      'Sube fotos cenitales bien iluminadas, sin deformar la perspectiva, donde se aprecie la precisión de las líneas curadas.',
+  },
+  {
+    arquetipo: 'Alquimista',
+    estilo: 'Orgánico / Fluido',
+    sesiones: '1-2',
+    presupuesto: '$40-$70',
+    etapa: 'Incubación',
+    respuestaSocial:
+      'Evoca profundidad, cambio interno y misterio sereno; invita a mirar más allá de la superficie.',
+    rasgosVisuales:
+      'Botánica estilizada, curvas fluidas, texturas etéreas, transiciones suaves de sombra y metamorfosis.',
+    direccionTecnica:
+      'Combinar líneas 3RL/5RL con sombras suaves (RS o Magnums curvas / puntas FT) para degradados atmosféricos.',
+    tipPortafolio:
+      'Prioriza piezas que sigan el movimiento natural del músculo o el brazo y muestren contrastes sutiles.',
+  },
+  {
+    arquetipo: 'Centinela',
+    estilo: 'Alto contraste / Saturación',
+    sesiones: '2-3',
+    presupuesto: '$60-$100',
+    etapa: 'Impulso / Acción',
+    respuestaSocial:
+      'Proyecta resguardo, determinación y frontera clara frente al exterior.',
+    rasgosVisuales:
+      'Negros sólidos, siluetas contundentes, iconografía protectora y contraste marcado de figura y fondo.',
+    direccionTecnica:
+      'Líneas sólidas (5RL, 7RL) y relleno/sombreado firme con Magnum (7M, 9M) o Shader para saturación pareja.',
+    tipPortafolio:
+      'Muestra tatuajes cicatrizados donde se note el negro compacto y bordes definidos que no pierden fuerza con el tiempo.',
+  },
+  {
+    arquetipo: 'Nómada',
+    estilo: 'Fluido / Espacios abiertos',
+    sesiones: '2-3',
+    presupuesto: '$50-$90',
+    etapa: 'Transición',
+    respuestaSocial:
+      'Sugiere movimiento, apertura y tránsito vital; acompaña etapas de cambio.',
+    rasgosVisuales:
+      'Composiciones largas con aire negativo, trazos abiertos, elementos de ruta, viento o cartografía.',
+    direccionTecnica:
+      'Alternar trazos 3RL/5RL con sombreados ligeros tipo arrastre (RS o Magnums suaves) respetando zonas sin tinta.',
+    tipPortafolio:
+      'Incluye tomas amplias del cuerpo para evidenciar cómo respira la pieza sobre la piel y cómo guía la mirada.',
+  },
+  {
+    arquetipo: 'Ancla',
+    estilo: 'Símbolo / Línea fina',
+    sesiones: '1',
+    presupuesto: '$20-$50',
+    etapa: 'Anclaje / Mantenimiento',
+    respuestaSocial:
+      'Comunica arraigo, calma y estabilidad; funciona como punto de gravedad personal.',
+    rasgosVisuales:
+      'Emblemas concisos, sellos personales, tipografía limpia y motivos atemporales de escala contenida.',
+    direccionTecnica:
+      'Puntas precisas 3RL/5RL para bordes duraderos evitando sobrecargar detalles en piezas pequeñas.',
+    tipPortafolio:
+      'Elige ejemplos concretos y minimalistas con cicatrización limpia que demuestren legibilidad a escala reducida.',
+  },
+  {
+    arquetipo: 'Observador',
+    estilo: 'Catálogo / Flash',
+    sesiones: '1',
+    presupuesto: '$20-$40',
+    etapa: 'Apertura / Reconocimiento',
+    respuestaSocial:
+      'Refleja lucidez, introspección y atención al detalle; genera una presencia contenida y consciente.',
+    rasgosVisuales:
+      'Micro-piezas de autor, láminas flash listas para elegir, ojos/detalles simbólicos y composición puntual.',
+    direccionTecnica:
+      '3RL o 5RL con puntas limpias para ejecución ágil en sesión única y sombreados ligeros opcionales.',
+    tipPortafolio:
+      'Presenta un mosaico curado de flashes disponibles o piezas cortas ya realizadas que inviten a decidir sin fricción.',
+  },
+];
 
 const SECCIONES_MANUAL: SeccionManual[] = [
   {
@@ -353,6 +465,149 @@ const SECCIONES_MANUAL: SeccionManual[] = [
       },
     ],
   },
+  {
+    id: 'invitacion-reloj',
+    numero: 6,
+    titulo: 'Enlace de invitación, QR, reloj único y métricas',
+    descripcion:
+      'Desde la vista Hoy controlas tu horario laboral con un único reloj, activas el enlace/QR de invitación, ves actividad en vivo y separas los resultados presenciales vs. enlace.',
+    icono: <Share2 className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />,
+    destinoPrincipal: 'hoy',
+    etiquetaVerEnApp: 'Ver en la app · Hoy',
+    ejemplo: {
+      resumen:
+        "Ejemplo: Artista activa su turno en el reloj único (mar-sáb, 10:00–19:00) y comparte su QR desde Hoy.",
+      campoEjemplo:
+        "Estado del enlace: 'En vivo'. Métricas separadas: 12 tests por enlace, 5 presenciales, 4 citas por enlace y 3 presenciales.",
+      resultadoEjemplo:
+        "Cada cliente que entra queda registrado en sesión activa sin depender solo de WhatsApp. Si trae un código solo-ritual (SOL-...), se importa en segundos.",
+      queRevisar:
+        'Mantén el reloj laboral alineado con tu disponibilidad real: al activarte trabajando, el enlace de invitación se marca disponible para clientes.',
+    },
+    pasos: [
+      {
+        numero: 1,
+        texto:
+          'Ajusta tus días hábiles y rango horario en el reloj único desde la vista "Hoy" o tu tarjeta de invitación.',
+        enlaceLabel: 'Ir a Hoy',
+        destino: 'hoy',
+      },
+      {
+        numero: 2,
+        texto:
+          'Activa tu disponibilidad para que el enlace y el código QR muestren estado en vivo a tus visitantes.',
+        enlaceLabel: 'Ir a Hoy',
+        destino: 'hoy',
+      },
+      {
+        numero: 3,
+        texto:
+          'Revisa las métricas separadas (tests y citas por enlace vs. presenciales) y el tiempo trabajado respecto a entradas.',
+        enlaceLabel: 'Ir a Hoy',
+        destino: 'hoy',
+      },
+      {
+        numero: 4,
+        texto:
+          'Si un cliente hizo solo el ritual y envía su código SOL-..., pégalo en el importador para abrir su ficha sin perder datos.',
+        enlaceLabel: 'Ir a Sesiones',
+        destino: 'sesiones',
+      },
+    ],
+  },
+  {
+    id: 'portafolio-arquetipo',
+    numero: 7,
+    titulo: 'Portafolio por arquetipo y cédula en 2 hojas con contacto',
+    descripcion:
+      'Cada foto de tu portafolio se etiqueta con General o uno de los 6 arquetipos para que "Conoce a tu tatuador" muestre primero las piezas afines. Todas las imágenes y PDFs incluyen tu contacto y redes.',
+    icono: <Sparkles className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />,
+    destinoPrincipal: 'publico',
+    etiquetaVerEnApp: 'Ver en la app · Formulario público',
+    ejemplo: {
+      resumen:
+        "Ejemplo: Subes 4 fotos en tu tarjeta de invitación y etiquetas 2 como 'Alquimista', 1 como 'Estructuralista' y 1 como 'General'.",
+      campoEjemplo:
+        "Un invitado completa el ritual y obtiene 'Alquimista'. Al pulsar descargar cédula recibe Hoja 1 (arquetipo) y Hoja 2 (registro, código, seña y condiciones).",
+      resultadoEjemplo:
+        "Debajo de 'Conoce a tu tatuador' aparecen primero tus 2 trabajos de Alquimista con opción de ver todo el portafolio. Las PNG y el PDF llevan WhatsApp, correo, IG, ubicación y portafolio.",
+      queRevisar:
+        'Asegúrate de cargar tu Instagram, URL de portafolio, WhatsApp y ubicación en Perfil e Invitación para que salgan completos en todas las entregas.',
+    },
+    pasos: [
+      {
+        numero: 1,
+        texto:
+          'Carga hasta 4 fotos recientes de tu trabajo en la tarjeta de invitación y asigna la etiqueta de arquetipo de cada una.',
+        enlaceLabel: 'Ir a Hoy',
+        destino: 'hoy',
+      },
+      {
+        numero: 2,
+        texto:
+          'Verifica que tu WhatsApp, correo, Instagram, ubicación y enlace de portafolio estén completos.',
+        enlaceLabel: 'Ir a Hoy',
+        destino: 'hoy',
+      },
+      {
+        numero: 3,
+        texto:
+          'Al revelar su arquetipo o confirmar cita, el invitado verá tus trabajos afines bajo "Conoce a tu tatuador" y podrá descargar la cédula de 2 hojas.',
+        enlaceLabel: 'Abrir formulario público',
+        destino: 'publico',
+      },
+      {
+        numero: 4,
+        texto:
+          'Al agendar, el código de verificación se envía al WhatsApp del cliente y el tatuador recibe el resumen adaptado con condiciones de seña y cambios (48h).',
+        enlaceLabel: 'Ir a Diagnóstico',
+        destino: 'diagnostico',
+      },
+    ],
+  },
+  {
+    id: 'seguridad-acceso',
+    numero: 8,
+    titulo: 'Acceso seguro, correos autorizados y clave de estudio',
+    descripcion:
+      'El portal administrativo solo admite cuentas de Google autorizadas (estudio o tatuadores registrados). Los invitados entran únicamente mediante enlaces de invitación.',
+    icono: <ShieldCheck className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />,
+    destinoPrincipal: 'hoy',
+    etiquetaVerEnApp: 'Ver en la app · Hoy',
+    ejemplo: {
+      resumen:
+        "Ejemplo: Un tatuador ingresa con su correo registrado en el estudio; un visitante sin invitación no accede al panel interno.",
+      campoEjemplo:
+        "Verificación en 2 pasos del estudio: correo registrado en la base + clave de estudio configurada en el asistente inicial.",
+      resultadoEjemplo:
+        "Cada tatuador aterriza directamente en su cuenta individual, mientras la cuenta del estudio conserva la administración global.",
+      queRevisar:
+        'Mantén actualizada la lista de correos de artistas y revisa periódicamente las reglas de seguridad antes de compartir la app con nuevos integrantes.',
+    },
+    pasos: [
+      {
+        numero: 1,
+        texto:
+          'En el primer ingreso, define si usarás la app para estudio o de forma personal y guarda la clave de seguridad si es cuenta de estudio.',
+        enlaceLabel: 'Ir a Hoy',
+        destino: 'hoy',
+      },
+      {
+        numero: 2,
+        texto:
+          'Registra el correo de cada tatuador para que al iniciar sesión acceda directamente a su propia vista de artista.',
+        enlaceLabel: 'Ir a Hoy',
+        destino: 'hoy',
+      },
+      {
+        numero: 3,
+        texto:
+          'Usa siempre los enlaces o códigos QR de invitación para clientes; nunca compartas tu cuenta del portal.',
+        enlaceLabel: 'Abrir formulario público',
+        destino: 'publico',
+      },
+    ],
+  },
 ];
 
 function normalizarTexto(texto: string): string {
@@ -388,6 +643,7 @@ function esErrorRed(err: unknown): boolean {
 
 interface ManualProcedimientoViewProps {
   sesionId?: string | null;
+  perfilEstudio?: PerfilEstudio | null;
   onCambiarAGeneral?: () => void;
   onVolverASesion?: (sesionId: string) => void;
   onNavegar: (destino: Exclude<DestinoManual, 'publico'>) => void;
@@ -396,6 +652,7 @@ interface ManualProcedimientoViewProps {
 
 export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = ({
   sesionId = null,
+  perfilEstudio = null,
   onCambiarAGeneral,
   onVolverASesion,
   onNavegar,
@@ -730,6 +987,121 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
         }
         y += 6;
       }
+
+      // Guía de Arquetipos y Portafolios
+      asegurarEspacio(32);
+      pdf.setFillColor(24, 24, 24);
+      pdf.rect(margin, y - 4, contentWidth, 11, 'F');
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(11);
+      pdf.setTextColor(212, 163, 115);
+      pdf.text(
+        sanitizarParaPdf('Guia de Arquetipos y Portafolios (6 perfiles)'),
+        margin + 4,
+        y + 3,
+      );
+      y += 12;
+
+      escribirBloque(
+        'Usa esta guia para curar hasta 4 fotos en tu perfil de invitacion y etiquetarlas segun el estilo de cada arquetipo.',
+        9,
+        'italic',
+        [85, 83, 77],
+        0,
+        4.4,
+      );
+      y += 2;
+
+      for (const item of GUIA_ARQUETIPOS_PORTAFOLIO) {
+        asegurarEspacio(34);
+        pdf.setFillColor(244, 241, 234);
+        pdf.rect(margin, y - 3.5, contentWidth, 8.5, 'F');
+        pdf.setDrawColor(158, 42, 43);
+        pdf.setLineWidth(0.6);
+        pdf.line(margin, y - 3.5, margin, y + 5);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(10);
+        pdf.setTextColor(24, 24, 24);
+        pdf.text(
+          sanitizarParaPdf(
+            `${item.arquetipo} · ${item.estilo} · ${item.sesiones} ses. · ${item.presupuesto}`,
+          ),
+          margin + 4,
+          y + 2,
+        );
+        y += 9;
+        escribirBloque(
+          `Etapa: ${item.etapa}. ${item.respuestaSocial}`,
+          8.6,
+          'italic',
+          [85, 83, 77],
+          3,
+          4.2,
+        );
+        escribirBloque(
+          `Rasgos visuales: ${item.rasgosVisuales}`,
+          8.6,
+          'normal',
+          [24, 24, 24],
+          3,
+          4.2,
+        );
+        escribirBloque(
+          `Direccion tecnica: ${item.direccionTecnica}`,
+          8.6,
+          'normal',
+          [24, 24, 24],
+          3,
+          4.2,
+        );
+        escribirBloque(
+          `Curacion de portafolio: ${item.tipPortafolio}`,
+          8.6,
+          'bold',
+          [146, 64, 14],
+          3,
+          4.2,
+        );
+        y += 3;
+      }
+
+      // Bloque de contacto y redes del estudio
+      const sello = construirLineasSelloEstudio(perfilEstudio);
+      const lineasContacto = sello.contacto
+        ? (pdf.splitTextToSize(
+            sanitizarParaPdf(sello.contacto),
+            contentWidth - 8,
+          ) as string[])
+        : [];
+      const lineasUbicacion = sello.ubicacion
+        ? (pdf.splitTextToSize(
+            sanitizarParaPdf(sello.ubicacion),
+            contentWidth - 8,
+          ) as string[])
+        : [];
+      const altoBloqueContacto =
+        11 + (lineasContacto.length + lineasUbicacion.length) * 4.5 + 3;
+      asegurarEspacio(altoBloqueContacto + 6);
+      y += 4;
+      pdf.setFillColor(24, 24, 24);
+      pdf.rect(margin, y - 3, contentWidth, altoBloqueContacto, 'F');
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(9.5);
+      pdf.setTextColor(212, 163, 115);
+      pdf.text(sanitizarParaPdf(sello.titulo), margin + 4, y + 3);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8.4);
+      pdf.setTextColor(245, 245, 243);
+      let yContacto = y + 8.5;
+      for (const linea of lineasContacto) {
+        pdf.text(linea, margin + 4, yContacto);
+        yContacto += 4.5;
+      }
+      for (const linea of lineasUbicacion) {
+        pdf.text(linea, margin + 4, yContacto);
+        yContacto += 4.5;
+      }
+      y += altoBloqueContacto + 2;
 
       pdf.save('manual-dinky-procedimiento.pdf');
       setAvisoPdf('Listo. Manual descargado en PDF.');
@@ -1295,6 +1667,91 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
             })}
           </div>
         )}
+
+        {/* Guía de Arquetipos y Portafolios */}
+        <section
+          id="manual-guia-arquetipos"
+          className="pt-4 border-t-2 border-[#181818]/20 space-y-4 break-inside-avoid"
+        >
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-heading font-semibold uppercase tracking-[0.16em] text-[#9E2A2B]">
+                Referencia para armar portafolios
+              </span>
+              <MetalBadge label="6 arquetipos · Estilos y técnicas" tono="cobre" />
+            </div>
+            <h3 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
+              Guía de Arquetipos y Portafolios
+            </h3>
+            <p className="text-xs text-[#55534D] leading-relaxed">
+              Etiqueta cada foto de tu tarjeta de invitación con uno de estos arquetipos (o «General»). Cuando un invitado descubra su resultado, «Conoce a tu tatuador» priorizará los trabajos que correspondan a su perfil.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {GUIA_ARQUETIPOS_PORTAFOLIO.map((item) => (
+              <div
+                key={item.arquetipo}
+                className="p-4 rounded-[4px] border border-[#181818]/15 bg-[#FAF8F4] space-y-2.5 break-inside-avoid"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#181818]/10 pb-2">
+                  <div>
+                    <h4 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                      {item.arquetipo}
+                    </h4>
+                    <p className="text-[11px] font-medium text-[#9E2A2B]">
+                      {item.estilo}
+                    </p>
+                  </div>
+                  <div className="text-right font-mono text-[10px] text-[#55534D] tabular-nums">
+                    <div>{item.sesiones} ses. · {item.presupuesto}</div>
+                    <div className="uppercase">{item.etapa}</div>
+                  </div>
+                </div>
+                <p className="text-[11px] italic text-[#55534D] leading-snug">
+                  {item.respuestaSocial}
+                </p>
+                <div className="space-y-1.5 text-[11px] text-[#181818] leading-snug">
+                  <p>
+                    <strong className="font-semibold">Rasgos visuales:</strong>{' '}
+                    {item.rasgosVisuales}
+                  </p>
+                  <p>
+                    <strong className="font-semibold">Dirección técnica:</strong>{' '}
+                    {item.direccionTecnica}
+                  </p>
+                  <p className="p-2 rounded-[4px] bg-[#FFFBEB] border border-[#F59E0B]/40 text-[#78350F]">
+                    <strong className="font-semibold">Curación de portafolio:</strong>{' '}
+                    {item.tipPortafolio}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Bloque de contacto y redes del estudio */}
+        {(() => {
+          const sello = construirLineasSelloEstudio(perfilEstudio);
+          return (
+            <div className="p-4 rounded-[4px] bg-[#181818] text-[#F5F5F3] space-y-1 break-inside-avoid">
+              <div className="text-[10px] font-heading uppercase tracking-[0.16em] text-[#D4A373]">
+                Contacto y redes del estudio
+              </div>
+              <div className="text-xs font-semibold">{sello.titulo}</div>
+              {sello.contacto && (
+                <div className="text-[11px] text-[#E5E7EB] break-words">
+                  {sello.contacto}
+                </div>
+              )}
+              {sello.ubicacion && (
+                <div className="text-[11px] text-[#B8BCC2] break-words">
+                  {sello.ubicacion}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         <footer className="pt-3 border-t border-[#181818]/15 text-[11px] text-[#55534D] flex flex-wrap items-center justify-between gap-2">
           <span>

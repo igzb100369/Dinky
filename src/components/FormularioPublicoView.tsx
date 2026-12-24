@@ -7,7 +7,10 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
+  Image as ImageIcon,
   Mail,
+  MessageCircle,
   Plus,
   RefreshCw,
   Shuffle,
@@ -23,8 +26,12 @@ import {
   actualizarDatosClienteRecurrentePublico,
   calcularDiagnosticoPublico,
   enviarFormularioPublico,
+  type EntradaGuardarCapturaInvitado,
   guardarArquetipoPendienteSinCita,
+  guardarCapturaInvitado,
   guardarFiltroDemograficoCliente,
+  obtenerPerfilEstudio,
+  obtenerPerfilInvitacionPublico,
   type ResumenClienteRecurrente,
   verificarCorreoRegistradoPublico,
   verificarIdentidadClienteRecurrentePublico,
@@ -40,7 +47,6 @@ import {
   CANAL_CAPTACION_PUBLICO_OPCIONES,
   CANTIDAD_TATUAJES_OPCIONES,
   CATEGORIAS_VERBALIZACION,
-  type Cliente,
   COLOR_DESEADO_OPCIONES,
   CONDICION_PIEL_OPCIONES,
   CONDICIONES_ABONO_TEXTO,
@@ -54,15 +60,21 @@ import {
   NIVEL_DETALLE_DESEADO_OPCIONES,
   type OrigenesRitual,
   type OrigenRespuestaRitual,
+  type PerfilEstudio,
+  type PerfilInvitacion,
   type PiezaSesion,
   RANGOS_PRESUPUESTO_OPCIONES,
-  type Sesion,
   SI_NO_NO_SE_OPCIONES,
   SI_NO_OPCIONES,
+  TAMANO_IDEAL_OPCIONES,
   YA_TATUADO_OPCIONES,
 } from '../types/dinky';
 import dinkyMesaInicio from '../assets/images/dinky_mesa_inicio_1797789205828.jpg';
-import { CartaRitualOpcion } from '../utils/cartasVisuales';
+import {
+  ArquetipoIlustracion,
+  CartaRitualOpcion,
+  CartaRitualVisual,
+} from '../utils/cartasVisuales';
 import { analizarPresupuestoCliente } from '../utils/presupuestoAnalisis';
 import {
   AVISO_REFERENCIA_CULTURAL,
@@ -89,8 +101,12 @@ import {
   habilitarAudioRitual,
   reproducirEfecto,
 } from '../utils/audioRitual';
+import {
+  construirUrlInvitacion,
+  esUrlEnModoInvitado,
+  leerCodigoInvitacionUrl,
+} from '../utils/invitacionUrl';
 import { CartaCeroOverlay } from './CartaCeroOverlay';
-import { CedulaAutorCard } from './CedulaAutorCard';
 import { CitaQrCard } from './CitaQrCard';
 import { ClientTopBar } from './ClientTopBar';
 import {
@@ -114,6 +130,73 @@ import { MiCitaView } from './MiCitaView';
 import { EscenaRitualId, RitualEscenaLayer } from './RitualEscenaLayer';
 import { TamanoSelectField } from './TamanoSelectField';
 import { ZonaSelectField } from './ZonaSelectField';
+import {
+  construirEnlaceMailtoExport,
+  construirPaqueteInvitacion,
+  descargarArchivoExportInvitacion,
+  formatearMensajeExportInvitacion,
+  generarIdEnvioInvitacion,
+  type PaqueteInvitacionDinky,
+} from '../utils/invitacionExport';
+
+import { TatuadorBannerCard } from './TatuadorBannerCard';
+import {
+  construirWhatsAppAutoMensajeCliente,
+  construirWhatsAppCedulaSoloArquetipo,
+  construirWhatsAppResumenCortoArtista,
+  descargarOCompartirImagen,
+  FORMATOS_CEDULA_IMAGEN,
+  type FormatoCedulaImagen,
+  generarImagenHoja1Arquetipo,
+  generarImagenHoja2Registro,
+  LISTA_FORMATOS_CEDULA,
+} from '../utils/cedulaImagen';
+import { PortalPromocionesGrid } from './PortalPromocionesGrid';
+
+function esErrorPermisoCliente(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const raw = err.message.toLowerCase();
+  if (
+    raw.includes('permission-denied') ||
+    raw.includes('missing or insufficient permissions')
+  ) {
+    return true;
+  }
+  if (err.message.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(err.message) as { error?: string };
+      const inner = (parsed.error ?? '').toLowerCase();
+      return (
+        inner.includes('permission-denied') ||
+        inner.includes('missing or insufficient permissions')
+      );
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function formatearMensajeErrorPublico(err: unknown, fallback: string): string {
+  if (!(err instanceof Error)) return fallback;
+  if (!err.message.startsWith('{')) return err.message;
+  try {
+    const parsed = JSON.parse(err.message) as { error?: string };
+    const raw = (parsed.error ?? '').toLowerCase();
+    if (raw.includes('permission-denied') || raw.includes('missing or insufficient permissions')) {
+      return 'No pudimos guardar tus datos por un permiso del estudio. Verifica que el enlace sea válido o intenta de nuevo en unos segundos.';
+    }
+    if (raw.includes('resource-exhausted') || raw.includes('quota')) {
+      return 'El sistema recibió demasiadas solicitudes por un momento. Espera un minuto e inténtalo de nuevo.';
+    }
+    if (raw.includes('unavailable') || raw.includes('deadline-exceeded') || raw.includes('offline')) {
+      return 'Sin conexión temporal con el servidor. Revisa tu internet e inténtalo de nuevo.';
+    }
+  } catch {
+    // Usar mensaje genérico si el JSON no es legible
+  }
+  return fallback;
+}
 
 type ModoPublico =
   | 'portada'
@@ -123,9 +206,8 @@ type ModoPublico =
   | 'descubrimiento_datos'
   | 'descubrimiento_bloques'
   | 'descubrimiento_verbalizacion'
-  | 'descubrimiento_revelacion'
   | 'descubrimiento_filtro'
-  | 'descubrimiento_cedula'
+  | 'descubrimiento_revelacion'
   | 'cita';
 
 interface PiezaDraftPublica {
@@ -206,6 +288,8 @@ function crearOrdenInicialBloques(): Record<NumeroBloqueRitual, string[]> {
 
 interface FormularioPublicoViewProps {
   onIrAAccesoTatuador: () => void;
+  invitacionCodigoInicial?: string;
+  esModoInvitado?: boolean;
 }
 
 function leerParametrosMiCitaUrl(): {
@@ -232,10 +316,17 @@ function leerParametrosMiCitaUrl(): {
 function limpiarParametrosUrl() {
   if (typeof window === 'undefined' || !window.location.search) return;
   try {
+    const actuales = new URLSearchParams(window.location.search);
+    const conservados = new URLSearchParams();
+    for (const clave of ['invitacion', 'inv', 'modo']) {
+      const val = actuales.get(clave);
+      if (val) conservados.set(clave, val);
+    }
+    const search = conservados.toString();
     window.history.replaceState(
       null,
       '',
-      `${window.location.pathname}${window.location.hash}`,
+      `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`,
     );
   } catch {
     // Ignorar si history.replaceState no está disponible
@@ -260,8 +351,62 @@ function marcarRitualCompletadoLocal(): void {
   }
 }
 
-const BORRADOR_CITA_STORAGE_KEY = 'dinky_borrador_cita_v1';
+const BORRADOR_CITA_STORAGE_KEY_PREFIX = 'dinky_borrador_flujo_v2_';
+const BORRADOR_CITA_LEGACY_KEY = 'dinky_borrador_cita_v1';
+const ENVIO_ACTIVO_STORAGE_KEY_PREFIX = 'dinky_envio_activo_v1_';
 const BORRADOR_CITA_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function obtenerClaveBorrador(invitacionCodigo?: string): string {
+  const sufijo = (invitacionCodigo ?? '').trim().toLowerCase() || 'general';
+  return `${BORRADOR_CITA_STORAGE_KEY_PREFIX}${sufijo}`;
+}
+
+function obtenerClaveEnvioActivo(invitacionCodigo?: string): string {
+  const sufijo = (invitacionCodigo ?? '').trim().toLowerCase() || 'general';
+  return `${ENVIO_ACTIVO_STORAGE_KEY_PREFIX}${sufijo}`;
+}
+
+function leerIdEnvioActivoLocal(invitacionCodigo?: string): string {
+  try {
+    const raw = (
+      window.localStorage.getItem(obtenerClaveEnvioActivo(invitacionCodigo)) || ''
+    )
+      .trim()
+      .toUpperCase();
+    return /^SOL-[A-Z0-9]{8,20}$/.test(raw) ? raw : '';
+  } catch {
+    return '';
+  }
+}
+
+function guardarIdEnvioActivoLocal(
+  idEnvio: string,
+  invitacionCodigo?: string,
+): void {
+  try {
+    const limpio = idEnvio.trim().toUpperCase();
+    if (!/^SOL-[A-Z0-9]{8,20}$/.test(limpio)) return;
+    window.localStorage.setItem(obtenerClaveEnvioActivo(invitacionCodigo), limpio);
+  } catch {
+    // Ignorar errores de almacenamiento
+  }
+}
+
+function limpiarIdEnvioActivoLocal(invitacionCodigo?: string): void {
+  try {
+    window.localStorage.removeItem(obtenerClaveEnvioActivo(invitacionCodigo));
+  } catch {
+    // Ignorar errores de almacenamiento
+  }
+}
+
+function obtenerOCrearIdEnvioActivo(invitacionCodigo?: string): string {
+  const existente = leerIdEnvioActivoLocal(invitacionCodigo);
+  if (existente) return existente;
+  const nuevo = generarIdEnvioInvitacion();
+  guardarIdEnvioActivoLocal(nuevo, invitacionCodigo);
+  return nuevo;
+}
 
 type PasoCitaNumero = 1 | 2 | 3;
 type CampoPersonalConocido =
@@ -276,6 +421,38 @@ type CampoPersonalConocido =
   | 'alergias';
 
 interface BorradorCitaLocal {
+  modoGuardado: ModoPublico;
+  pasoBloque: number;
+  pasoVerbalizacion: 0 | 1 | 2 | 3;
+  bloqueI: string;
+  bloqueII: string;
+  bloqueIII: string;
+  matizIII: string;
+  bloqueIV: string;
+  intento1: string;
+  intento2: string;
+  categoriaVerbalizacion: string;
+  origenesBloques: {
+    I: OrigenRespuestaRitual | '';
+    II: OrigenRespuestaRitual | '';
+    III: OrigenRespuestaRitual | '';
+    IV: OrigenRespuestaRitual | '';
+  };
+  nombrePilaRitual: string;
+  apellidoRitual: string;
+  yaTatuado: string;
+  cantidadTatuajes: string;
+  modificaciones: string;
+  estiloInteres: string;
+  estiloInteresOtro: string;
+  tamanoIdeal: string;
+  resultadoDescubrimiento: DiagnosticoCalculado | null;
+  calidadResultadoRitual: MarcaCalidadRitual | '';
+  ritualGuardado: {
+    clienteId: string;
+    sesionId: string;
+    codigoCita: string;
+  } | null;
   pasoCita: PasoCitaNumero;
   nombre: string;
   correo: string;
@@ -305,19 +482,33 @@ interface BorradorCitaLocal {
   imagenReferenciaUrl: string;
   rangoPresupuesto: string;
   observacionesCliente: string;
+  idEnvio?: string;
+  whatsappRitualEnviado?: boolean;
   guardadoEn: string;
 }
 
-function leerBorradorCitaLocal(): BorradorCitaLocal | null {
+const MODOS_RETOMABLES: ModoPublico[] = [
+  'descubrimiento_bloques',
+  'descubrimiento_verbalizacion',
+  'descubrimiento_datos',
+  'descubrimiento_filtro',
+  'descubrimiento_revelacion',
+  'cita',
+];
+
+function leerBorradorCitaLocal(invitacionCodigo?: string): BorradorCitaLocal | null {
   try {
-    const raw = window.localStorage.getItem(BORRADOR_CITA_STORAGE_KEY);
+    const key = obtenerClaveBorrador(invitacionCodigo);
+    const raw =
+      window.localStorage.getItem(key) ||
+      (!invitacionCodigo ? window.localStorage.getItem(BORRADOR_CITA_LEGACY_KEY) : null);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<BorradorCitaLocal> | null;
     if (!parsed || typeof parsed !== 'object') return null;
     const guardadoMs =
       typeof parsed.guardadoEn === 'string' ? Date.parse(parsed.guardadoEn) : NaN;
     if (!Number.isNaN(guardadoMs) && Date.now() - guardadoMs > BORRADOR_CITA_TTL_MS) {
-      window.localStorage.removeItem(BORRADOR_CITA_STORAGE_KEY);
+      window.localStorage.removeItem(key);
       return null;
     }
     const pasoNum = Number(parsed.pasoCita);
@@ -345,7 +536,69 @@ function leerBorradorCitaLocal(): BorradorCitaLocal | null {
           }))
         : [crearPiezaDraftVacia()];
 
+    const modoCandidato = str(parsed.modoGuardado) as ModoPublico;
+    const modoGuardado: ModoPublico = MODOS_RETOMABLES.includes(modoCandidato)
+      ? modoCandidato
+      : 'cita';
+    const pasoBloqueNum = Number(parsed.pasoBloque);
+    const pasoBloque =
+      pasoBloqueNum >= 1 && pasoBloqueNum <= 4 ? Math.round(pasoBloqueNum) : 1;
+    const pasoVerbNum = Number(parsed.pasoVerbalizacion);
+    const pasoVerbalizacion: 0 | 1 | 2 | 3 =
+      pasoVerbNum >= 0 && pasoVerbNum <= 3
+        ? (Math.round(pasoVerbNum) as 0 | 1 | 2 | 3)
+        : 0;
+    const origenesRaw = parsed.origenesBloques;
+    const origenesBloques = {
+      I: str(origenesRaw?.I) as OrigenRespuestaRitual | '',
+      II: str(origenesRaw?.II) as OrigenRespuestaRitual | '',
+      III: str(origenesRaw?.III) as OrigenRespuestaRitual | '',
+      IV: str(origenesRaw?.IV) as OrigenRespuestaRitual | '',
+    };
+    const resultadoRaw = parsed.resultadoDescubrimiento;
+    const resultadoDescubrimiento: DiagnosticoCalculado | null =
+      resultadoRaw &&
+      typeof resultadoRaw === 'object' &&
+      typeof resultadoRaw.Arquetipo === 'string' &&
+      resultadoRaw.Arquetipo.trim()
+        ? resultadoRaw
+        : null;
+    const ritualGuardadoRaw = parsed.ritualGuardado;
+    const ritualGuardado =
+      ritualGuardadoRaw &&
+      typeof ritualGuardadoRaw === 'object' &&
+      typeof ritualGuardadoRaw.clienteId === 'string' &&
+      typeof ritualGuardadoRaw.sesionId === 'string' &&
+      typeof ritualGuardadoRaw.codigoCita === 'string'
+        ? ritualGuardadoRaw
+        : null;
+
     return {
+      modoGuardado,
+      pasoBloque,
+      pasoVerbalizacion,
+      bloqueI: str(parsed.bloqueI),
+      bloqueII: str(parsed.bloqueII),
+      bloqueIII: str(parsed.bloqueIII),
+      matizIII: str(parsed.matizIII),
+      bloqueIV: str(parsed.bloqueIV),
+      intento1: str(parsed.intento1),
+      intento2: str(parsed.intento2),
+      categoriaVerbalizacion: str(parsed.categoriaVerbalizacion),
+      origenesBloques,
+      nombrePilaRitual: str(parsed.nombrePilaRitual),
+      apellidoRitual: str(parsed.apellidoRitual),
+      yaTatuado: str(parsed.yaTatuado),
+      cantidadTatuajes: str(parsed.cantidadTatuajes),
+      modificaciones: str(parsed.modificaciones),
+      estiloInteres: str(parsed.estiloInteres),
+      estiloInteresOtro: str(parsed.estiloInteresOtro),
+      tamanoIdeal: str(parsed.tamanoIdeal),
+      resultadoDescubrimiento,
+      calidadResultadoRitual: str(parsed.calidadResultadoRitual) as
+        | MarcaCalidadRitual
+        | '',
+      ritualGuardado,
       pasoCita,
       nombre: str(parsed.nombre),
       correo: str(parsed.correo),
@@ -375,6 +628,10 @@ function leerBorradorCitaLocal(): BorradorCitaLocal | null {
       imagenReferenciaUrl: str(parsed.imagenReferenciaUrl),
       rangoPresupuesto: str(parsed.rangoPresupuesto),
       observacionesCliente: str(parsed.observacionesCliente),
+      idEnvio: /^SOL-[A-Z0-9]{8,20}$/.test(str(parsed.idEnvio).toUpperCase())
+        ? str(parsed.idEnvio).toUpperCase()
+        : undefined,
+      whatsappRitualEnviado: Boolean(parsed.whatsappRitualEnviado),
       guardadoEn: str(parsed.guardadoEn) || new Date().toISOString(),
     };
   } catch {
@@ -382,10 +639,13 @@ function leerBorradorCitaLocal(): BorradorCitaLocal | null {
   }
 }
 
-function guardarBorradorCitaLocal(borrador: BorradorCitaLocal): void {
+function guardarBorradorCitaLocal(
+  borrador: BorradorCitaLocal,
+  invitacionCodigo?: string,
+): void {
   try {
     window.localStorage.setItem(
-      BORRADOR_CITA_STORAGE_KEY,
+      obtenerClaveBorrador(invitacionCodigo),
       JSON.stringify(borrador),
     );
   } catch {
@@ -393,9 +653,12 @@ function guardarBorradorCitaLocal(borrador: BorradorCitaLocal): void {
   }
 }
 
-function limpiarBorradorCitaLocal(): void {
+function limpiarBorradorCitaLocal(invitacionCodigo?: string): void {
   try {
-    window.localStorage.removeItem(BORRADOR_CITA_STORAGE_KEY);
+    window.localStorage.removeItem(obtenerClaveBorrador(invitacionCodigo));
+    if (!invitacionCodigo) {
+      window.localStorage.removeItem(BORRADOR_CITA_LEGACY_KEY);
+    }
   } catch {
     // Ignorar si localStorage no está disponible
   }
@@ -406,10 +669,138 @@ function esArquetipoAnteriorValido(valor?: string | null): boolean {
   return Boolean(limpio && limpio !== 'No definido' && limpio !== 'Por definir');
 }
 
+function describirProgresoBorrador(borrador: BorradorCitaLocal): string {
+  switch (borrador.modoGuardado) {
+    case 'descubrimiento_bloques':
+      return `Guardado en tu ritual (Bloque ${borrador.pasoBloque} de 4).`;
+    case 'descubrimiento_verbalizacion':
+      return 'Guardado en la descripción de tu idea.';
+    case 'descubrimiento_datos':
+      return 'Guardado en tus datos antes de revelar tu arquetipo.';
+    case 'descubrimiento_filtro':
+      return 'Guardado en las preguntas adicionales de tu perfil.';
+    case 'descubrimiento_revelacion':
+      return borrador.resultadoDescubrimiento?.Arquetipo
+        ? `Tu arquetipo (${borrador.resultadoDescubrimiento.Arquetipo}) quedó guardado en este navegador.`
+        : 'Resultado del ritual guardado en este navegador.';
+    default:
+      return `Guardada en la Sección ${borrador.pasoCita} de 3 en este navegador.`;
+  }
+}
+
 export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
   onIrAAccesoTatuador,
+  invitacionCodigoInicial = '',
+  esModoInvitado = false,
 }) => {
   const reducedMotion = useReducedMotion();
+  const invitacionCodigo = (
+    invitacionCodigoInicial || leerCodigoInvitacionUrl()
+  ).trim();
+  const enModoInvitado = Boolean(
+    esModoInvitado || esUrlEnModoInvitado() || invitacionCodigo,
+  );
+  const [invitacionPerfil, setInvitacionPerfil] =
+    useState<PerfilInvitacion | null>(null);
+  const [invitacionEstado, setInvitacionEstado] = useState<
+    'ninguna' | 'cargando' | 'activa' | 'inactiva'
+  >(() => (invitacionCodigo ? 'cargando' : 'ninguna'));
+  const [perfilEstudioPublico, setPerfilEstudioPublico] =
+    useState<PerfilEstudio | null>(null);
+  const invitacionActivaCodigo =
+    invitacionEstado === 'activa' && invitacionPerfil
+      ? invitacionPerfil.Codigo
+      : '';
+  const invitacionActivaArtistaId =
+    invitacionEstado === 'activa' && invitacionPerfil
+      ? invitacionPerfil.Artista_ID
+      : '';
+
+  useEffect(() => {
+    let cancelado = false;
+    void obtenerPerfilEstudio()
+      .then((perfil) => {
+        if (!cancelado) setPerfilEstudioPublico(perfil);
+      })
+      .catch(() => {});
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  // Destino estricto del tatuador que comparte el enlace (o estudio si es enlace general)
+  const esInvitacionArtistaIndividual = Boolean(invitacionPerfil?.Artista_ID);
+  const whatsappArtistaDestino = (
+    invitacionPerfil?.WhatsApp_publico?.trim() ||
+    (!esInvitacionArtistaIndividual
+      ? perfilEstudioPublico?.whatsapp?.trim() ||
+        perfilEstudioPublico?.telefono?.trim() ||
+        ''
+      : '')
+  ).trim();
+  const correoArtistaDestino = (
+    invitacionPerfil?.Correo_publico?.trim() ||
+    (!esInvitacionArtistaIndividual
+      ? perfilEstudioPublico?.correo?.trim() || ''
+      : '')
+  ).trim();
+  const nombreArtistaDestino = (
+    invitacionPerfil?.Nombre_publico?.trim() ||
+    perfilEstudioPublico?.nombreTatuador?.trim() ||
+    'DINKY Estudio de Tatuajes'
+  ).trim();
+  const instagramArtistaDestino = (
+    invitacionPerfil?.Instagram?.trim() ||
+    (!esInvitacionArtistaIndividual ? perfilEstudioPublico?.instagram?.trim() || '' : '')
+  ).trim();
+  const ubicacionArtistaDestino = (
+    invitacionPerfil?.Ubicacion_publica?.trim() ||
+    perfilEstudioPublico?.direccion?.trim() ||
+    ''
+  ).trim();
+  const portafolioArtistaDestino = (invitacionPerfil?.Portafolio_url?.trim() || '').trim();
+  const horariosArtistaDestino =
+    invitacionPerfil?.Hora_inicio && invitacionPerfil?.Hora_fin
+      ? `${invitacionPerfil.Hora_inicio}–${invitacionPerfil.Hora_fin}`
+      : perfilEstudioPublico?.horarios?.trim() || '';
+  const modalidadesArtistaDestino = invitacionPerfil?.Modalidades_servicio ?? [];
+  const condicionesArtistaDestino = (invitacionPerfil?.Condiciones_publicas?.trim() || '').trim();
+  const construirUrlConsultaCita = (sesionId?: string, codigo?: string): string => {
+    if (typeof window === 'undefined' || !sesionId || !codigo) return '';
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const q = new URLSearchParams({ vista: 'mi_cita', sesion: sesionId, codigo });
+    return `${base}?${q.toString()}`;
+  };
+  const construirUrlAgendaActual = (): string => {
+    if (typeof window === 'undefined') return '';
+    return invitacionActivaCodigo
+      ? construirUrlInvitacion(invitacionActivaCodigo)
+      : `${window.location.origin}${window.location.pathname}`;
+  };
+
+  useEffect(() => {
+    if (!invitacionCodigo) {
+      setInvitacionPerfil(null);
+      setInvitacionEstado('ninguna');
+      return;
+    }
+    let cancelado = false;
+    setInvitacionEstado('cargando');
+    void obtenerPerfilInvitacionPublico(invitacionCodigo).then((perfil) => {
+      if (cancelado) return;
+      if (perfil && perfil.Activo) {
+        setInvitacionPerfil(perfil);
+        setInvitacionEstado('activa');
+      } else {
+        setInvitacionPerfil(perfil);
+        setInvitacionEstado('inactiva');
+      }
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, [invitacionCodigo]);
+
   const [modo, setModo] = useState<ModoPublico>(() =>
     leerParametrosMiCitaUrl().abrirMiCita ? 'mi_cita' : 'portada',
   );
@@ -509,6 +900,9 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
   const [cantidadTatuajes, setCantidadTatuajes] = useState('');
   const [modificaciones, setModificaciones] = useState('');
   const [estiloInteres, setEstiloInteres] = useState('');
+  const [estiloInteresOtro, setEstiloInteresOtro] = useState('');
+  const [tamanoIdeal, setTamanoIdeal] = useState('');
+  const [cartaMazoActiva, setCartaMazoActiva] = useState<1 | 2 | 3 | 4>(2);
   const [guardandoFiltro, setGuardandoFiltro] = useState(false);
   const [correo, setCorreo] = useState('');
   const [mayorDeEdad, setMayorDeEdad] = useState('');
@@ -553,9 +947,149 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     clienteExistente: boolean;
     codigoCita: string;
     sesionId: string;
+    guardadoDirecto?: boolean;
+    paqueteExport?: PaqueteInvitacionDinky;
   } | null>(null);
+  const [modoExportRitual, setModoExportRitual] = useState(false);
+  const [idEnvioActual, setIdEnvioActual] = useState(() =>
+    leerIdEnvioActivoLocal(invitacionCodigo),
+  );
+  const hitosSincronizadosRef = useRef<Set<string>>(new Set());
+  const [whatsappRitualEnviado, setWhatsappRitualEnviado] = useState(false);
+  const [whatsappCitaEnviado, setWhatsappCitaEnviado] = useState(false);
+  const [resumenCopiado, setResumenCopiado] = useState(false);
+  const [codigoSoloCopiado, setCodigoSoloCopiado] = useState(false);
   const [codigoCopiado, setCodigoCopiado] = useState(false);
   const [sesionIdCopiado, setSesionIdCopiado] = useState(false);
+  const [generandoImagen, setGenerandoImagen] = useState<
+    'hoja1' | 'hoja2' | 'ambas' | null
+  >(null);
+  const [avisoImagen, setAvisoImagen] = useState<string | null>(null);
+  const [formatoCedulaImagen, setFormatoCedulaImagen] =
+    useState<FormatoCedulaImagen>('historia');
+  const [vistaPreviaPapiro, setVistaPreviaPapiro] = useState<{
+    url: string;
+    formato: FormatoCedulaImagen;
+    tipo: 'hoja1' | 'hoja2';
+  } | null>(null);
+  const [generandoVistaPrevia, setGenerandoVistaPrevia] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (vistaPreviaPapiro?.url) {
+        URL.revokeObjectURL(vistaPreviaPapiro.url);
+      }
+    };
+  }, [vistaPreviaPapiro]);
+
+  const construirDatosImagenActual = (
+    paquete: PaqueteInvitacionDinky,
+    formatoUso: FormatoCedulaImagen,
+    codigoCita?: string,
+  ) => ({
+    paquete,
+    nombreArtista: nombreArtistaDestino,
+    nombreEstudio:
+      invitacionPerfil?.Nombre_estudio ||
+      perfilEstudioPublico?.nombreTatuador ||
+      'DINKY Estudio de Tatuajes',
+    instagram: instagramArtistaDestino,
+    whatsapp: whatsappArtistaDestino,
+    telefono:
+      (!esInvitacionArtistaIndividual
+        ? perfilEstudioPublico?.telefono
+        : '') || '',
+    correo: correoArtistaDestino,
+    ubicacion: ubicacionArtistaDestino,
+    portafolioUrl: portafolioArtistaDestino,
+    horarios: horariosArtistaDestino,
+    codigoCita: codigoCita || undefined,
+    formato: formatoUso,
+    condicionesPersonalizadas: condicionesArtistaDestino,
+    modalidadesServicio: modalidadesArtistaDestino,
+  });
+
+  const handleVerVistaPreviaPapiro = async (
+    paquete: PaqueteInvitacionDinky,
+    tipo: 'hoja1' | 'hoja2',
+    codigoCita?: string,
+    formatoOverride?: FormatoCedulaImagen,
+  ) => {
+    const formatoUso = formatoOverride || formatoCedulaImagen;
+    setGenerandoVistaPrevia(true);
+    setAvisoImagen(null);
+    try {
+      const datos = construirDatosImagenActual(paquete, formatoUso, codigoCita);
+      const blob =
+        tipo === 'hoja1'
+          ? await generarImagenHoja1Arquetipo(datos)
+          : await generarImagenHoja2Registro(datos);
+      const url = URL.createObjectURL(blob);
+      setVistaPreviaPapiro({ url, formato: formatoUso, tipo });
+    } catch {
+      setAvisoImagen('No se pudo generar la vista previa en este dispositivo.');
+    } finally {
+      setGenerandoVistaPrevia(false);
+    }
+  };
+
+  const handleDescargarHojaCedula = async (
+    paquete: PaqueteInvitacionDinky,
+    tipo: 'hoja1' | 'hoja2' | 'ambas',
+    codigoCita?: string,
+    formatoOverride?: FormatoCedulaImagen,
+  ) => {
+    const formatoUso = formatoOverride || formatoCedulaImagen;
+    const sufijo = FORMATOS_CEDULA_IMAGEN[formatoUso].sufijoArchivo;
+    setGenerandoImagen(tipo);
+    setAvisoImagen(null);
+    try {
+      const datos = construirDatosImagenActual(paquete, formatoUso, codigoCita);
+      const slug = (paquete.idEnvio || paquete.cliente.nombre || 'dinky')
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .slice(0, 32);
+      if (tipo === 'hoja1' || tipo === 'ambas') {
+        const b1 = await generarImagenHoja1Arquetipo(datos);
+        setVistaPreviaPapiro({
+          url: URL.createObjectURL(b1),
+          formato: formatoUso,
+          tipo: 'hoja1',
+        });
+        await descargarOCompartirImagen(
+          b1,
+          `DINKY-Hoja1-Arquetipo-${slug}-${sufijo}.png`,
+          'Cédula DINKY · Hoja 1 (Arquetipo)',
+        );
+      }
+      if (tipo === 'hoja2' || tipo === 'ambas') {
+        const b2 = await generarImagenHoja2Registro(datos);
+        if (tipo === 'hoja2') {
+          setVistaPreviaPapiro({
+            url: URL.createObjectURL(b2),
+            formato: formatoUso,
+            tipo: 'hoja2',
+          });
+        }
+        await descargarOCompartirImagen(
+          b2,
+          `DINKY-Hoja2-Registro-${slug}-${sufijo}.png`,
+          'Cédula DINKY · Hoja 2 (Registro histórico)',
+        );
+      }
+      setAvisoImagen(
+        tipo === 'ambas'
+          ? 'Se generaron las 2 hojas en imagen. Adjúntalas en tu chat de WhatsApp.'
+          : tipo === 'hoja1'
+            ? 'Hoja 1 (Arquetipo) lista en imagen.'
+            : 'Hoja 2 (Registro histórico) lista en imagen.',
+      );
+    } catch {
+      setAvisoImagen('No se pudo generar la imagen en este dispositivo.');
+    } finally {
+      setGenerandoImagen(null);
+    }
+  };
   const [miCitaPrefill, setMiCitaPrefill] = useState<{
     sesionId: string;
     codigo: string;
@@ -589,7 +1123,9 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     string | null
   >(null);
   const [borradorDisponible, setBorradorDisponible] =
-    useState<BorradorCitaLocal | null>(() => leerBorradorCitaLocal());
+    useState<BorradorCitaLocal | null>(() =>
+      leerBorradorCitaLocal(invitacionCodigo),
+    );
   const [borradorRetomado, setBorradorRetomado] = useState(false);
   const [camposConocidosRecurrente, setCamposConocidosRecurrente] = useState<
     Partial<Record<CampoPersonalConocido, boolean>>
@@ -597,9 +1133,34 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
   const [editarDatosConocidos, setEditarDatosConocidos] = useState(false);
 
   useEffect(() => {
-    if (modo !== 'cita' || confirmacion) return;
+    setBorradorDisponible(leerBorradorCitaLocal(invitacionCodigo));
+    const existente = leerIdEnvioActivoLocal(invitacionCodigo);
+    if (existente) {
+      setIdEnvioActual(existente);
+    }
+    hitosSincronizadosRef.current.clear();
+  }, [invitacionCodigo]);
+
+  useEffect(() => {
+    if (!MODOS_RETOMABLES.includes(modo) || confirmacion) return;
     const hayContenido = Boolean(
-      pasoCita > 1 ||
+      bloqueI ||
+        bloqueII ||
+        bloqueIII ||
+        bloqueIV ||
+        intento1.trim() ||
+        intento2.trim() ||
+        categoriaVerbalizacion ||
+        nombrePilaRitual.trim() ||
+        apellidoRitual.trim() ||
+        yaTatuado ||
+        cantidadTatuajes ||
+        modificaciones ||
+        estiloInteres ||
+        estiloInteresOtro.trim() ||
+        tamanoIdeal ||
+        resultadoDescubrimiento ||
+        pasoCita > 1 ||
         nombre.trim() ||
         correo.trim() ||
         mayorDeEdad ||
@@ -634,6 +1195,29 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
 
     const timer = window.setTimeout(() => {
       const borrador: BorradorCitaLocal = {
+        modoGuardado: modo,
+        pasoBloque,
+        pasoVerbalizacion,
+        bloqueI,
+        bloqueII,
+        bloqueIII,
+        matizIII,
+        bloqueIV,
+        intento1,
+        intento2,
+        categoriaVerbalizacion,
+        origenesBloques,
+        nombrePilaRitual,
+        apellidoRitual,
+        yaTatuado,
+        cantidadTatuajes,
+        modificaciones,
+        estiloInteres,
+        estiloInteresOtro,
+        tamanoIdeal,
+        resultadoDescubrimiento,
+        calidadResultadoRitual,
+        ritualGuardado,
         pasoCita,
         nombre,
         correo,
@@ -663,16 +1247,41 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         imagenReferenciaUrl,
         rangoPresupuesto,
         observacionesCliente,
+        idEnvio: idEnvioActual || undefined,
+        whatsappRitualEnviado,
         guardadoEn: new Date().toISOString(),
       };
-      guardarBorradorCitaLocal(borrador);
+      guardarBorradorCitaLocal(borrador, invitacionCodigo);
       setBorradorDisponible(borrador);
-    }, 400);
+    }, 350);
 
     return () => window.clearTimeout(timer);
   }, [
+    invitacionCodigo,
     modo,
     confirmacion,
+    pasoBloque,
+    pasoVerbalizacion,
+    bloqueI,
+    bloqueII,
+    bloqueIII,
+    matizIII,
+    bloqueIV,
+    intento1,
+    intento2,
+    categoriaVerbalizacion,
+    origenesBloques,
+    nombrePilaRitual,
+    apellidoRitual,
+    yaTatuado,
+    cantidadTatuajes,
+    modificaciones,
+    estiloInteres,
+    estiloInteresOtro,
+    tamanoIdeal,
+    resultadoDescubrimiento,
+    calidadResultadoRitual,
+    ritualGuardado,
     pasoCita,
     nombre,
     correo,
@@ -702,7 +1311,122 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     imagenReferenciaUrl,
     rangoPresupuesto,
     observacionesCliente,
+    idEnvioActual,
+    whatsappRitualEnviado,
   ]);
+
+  const asegurarIdEnvio = (): string => {
+    if (idEnvioActual && /^SOL-[A-Z0-9]{8,20}$/.test(idEnvioActual)) {
+      guardarIdEnvioActivoLocal(idEnvioActual, invitacionCodigo);
+      return idEnvioActual;
+    }
+    const nuevo = obtenerOCrearIdEnvioActivo(invitacionCodigo);
+    setIdEnvioActual(nuevo);
+    return nuevo;
+  };
+
+  const sincronizarCaptura = (
+    estado: EntradaGuardarCapturaInvitado['Estado'],
+    overrides?: Partial<EntradaGuardarCapturaInvitado>,
+  ) => {
+    if (invitacionEstado === 'cargando') return;
+    const idEnvio = overrides?.ID_envio || asegurarIdEnvio();
+    const codigoValido =
+      invitacionEstado === 'activa' ? invitacionActivaCodigo : '';
+    const artistaIdValido =
+      invitacionEstado === 'activa' ? invitacionActivaArtistaId : '';
+    const zonaActual =
+      overrides?.Zona !== undefined
+        ? overrides.Zona
+        : piezasCita[0]?.Zona.trim() || zonaCuerpo.trim();
+    const payload: EntradaGuardarCapturaInvitado = {
+      ID_envio: idEnvio,
+      Invitacion_codigo: codigoValido,
+      Artista_ID: artistaIdValido,
+      Artista_nombre: nombreArtistaDestino,
+      Estado: estado,
+      Nombre: nombre.trim(),
+      Correo: correo.trim().toLowerCase(),
+      Telefono: telefono.trim(),
+      Edad: edad.trim(),
+      Mayor_de_edad:
+        mayorDeEdad === 'Sí' || mayorDeEdad === 'No' ? mayorDeEdad : '',
+      Ya_tatuado: yaTatuado,
+      Cantidad_tatuajes: yaTatuado === 'Sí' ? cantidadTatuajes : '',
+      Modificaciones: modificaciones,
+      Estilo_interes: estiloInteres,
+      Estilo_interes_otro:
+        estiloInteres === 'Otro' ? estiloInteresOtro.trim() : '',
+      Tamano_ideal: tamanoIdeal,
+      Bloque_I: bloqueI,
+      Bloque_II: bloqueII,
+      Bloque_III: bloqueIII,
+      Bloque_IV: bloqueIV,
+      Matiz_III: matizIII,
+      Intento_1: intento1.trim(),
+      Intento_2: intento2.trim(),
+      Categoria_verbalizacion: categoriaVerbalizacion,
+      Arquetipo: resultadoDescubrimiento?.Arquetipo || '',
+      Estilo_recomendado: resultadoDescubrimiento?.Estilo_recomendado || '',
+      Fecha_tentativa: fechaTentativa,
+      Zona: zonaActual,
+      Idea: ideaFrase.trim(),
+      Presupuesto: rangoPresupuesto,
+      WhatsApp_abierto: Boolean(whatsappRitualEnviado || whatsappCitaEnviado),
+      ...overrides,
+    };
+    void guardarCapturaInvitado(payload);
+  };
+
+  // Registrar automáticamente la entrada al enlace cuando termina de validar el perfil de invitación
+  useEffect(() => {
+    if (invitacionEstado === 'cargando') return;
+    if (!enModoInvitado && !invitacionCodigo) return;
+    if (confirmacion) return;
+    const idEnvio = asegurarIdEnvio();
+    const claveEntrada = `entrada:${idEnvio}`;
+    if (hitosSincronizadosRef.current.has(claveEntrada)) return;
+    hitosSincronizadosRef.current.add(claveEntrada);
+    const yaHayProgreso = Boolean(
+      bloqueI ||
+        bloqueII ||
+        bloqueIII ||
+        bloqueIV ||
+        nombre.trim() ||
+        correo.trim() ||
+        resultadoDescubrimiento,
+    );
+    if (!yaHayProgreso) {
+      sincronizarCaptura('entrada', { ID_envio: idEnvio });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invitacionEstado, invitacionCodigo, enModoInvitado, confirmacion]);
+
+  // Registrar hitos de avance (sin escrituras por tecla)
+  useEffect(() => {
+    if (invitacionEstado === 'cargando') return;
+    if (confirmacion) return;
+    let claveHito = '';
+    if (modo === 'descubrimiento_bloques' && pasoBloque >= 2) {
+      claveHito = `bloque:${pasoBloque}`;
+    } else if (modo === 'descubrimiento_verbalizacion') {
+      claveHito = 'verbalizacion';
+    } else if (modo === 'descubrimiento_datos') {
+      claveHito = 'datos';
+    } else if (modo === 'descubrimiento_filtro') {
+      claveHito = 'filtro';
+    } else if (modo === 'cita') {
+      claveHito = `cita:${pasoCita}`;
+    }
+    if (!claveHito) return;
+    const idEnvio = idEnvioActual || leerIdEnvioActivoLocal(invitacionCodigo);
+    if (!idEnvio) return;
+    const claveCompleta = `${idEnvio}:${claveHito}`;
+    if (hitosSincronizadosRef.current.has(claveCompleta)) return;
+    hitosSincronizadosRef.current.add(claveCompleta);
+    sincronizarCaptura('en_progreso', { ID_envio: idEnvio });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invitacionEstado, modo, pasoBloque, pasoCita, confirmacion]);
 
   const tieneDescubrimientoPreseleccionado = Boolean(
     bloqueI && bloqueII && bloqueIII && bloqueIV && resultadoDescubrimiento,
@@ -820,10 +1544,65 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
       piezasCita[0]?.Zona.trim() || zonaCuerpo.trim();
     const piezasParaEnviar: PiezaSesion[] | undefined =
       piezasCita.length > 1 ? piezasCalculoPreview.piezas : undefined;
+    const telefonoNormalizado = normalizarTelefono(telefono) ?? telefono.trim();
+    const idEnvioCita = asegurarIdEnvio();
+    const esActualizacionDeRitual = Boolean(
+      whatsappRitualEnviado || tieneDescubrimientoPreseleccionado,
+    );
+    const paqueteCitaActual = construirPaqueteInvitacion({
+      tipo: 'cita',
+      idEnvio: idEnvioCita,
+      actualizacion: esActualizacionDeRitual,
+      invitacionCodigo: invitacionActivaCodigo || invitacionCodigo,
+      artistaId: invitacionActivaArtistaId,
+      artistaNombre: nombreArtistaDestino,
+      nombre,
+      correo: correoLimpio,
+      telefono: telefonoNormalizado,
+      edad,
+      mayorDeEdad:
+        mayorDeEdad === 'Sí' ? true : mayorDeEdad === 'No' ? false : null,
+      yaTatuado,
+      cantidadTatuajes: yaTatuado === 'Sí' ? cantidadTatuajes : '',
+      modificaciones,
+      estiloInteres,
+      estiloInteresOtro:
+        estiloInteres === 'Otro' ? estiloInteresOtro.trim() : '',
+      tamanoIdeal,
+      bloqueI,
+      bloqueII,
+      bloqueIII,
+      bloqueIV,
+      matizIII,
+      intento1: intento1.trim(),
+      intento2: intento2.trim(),
+      categoriaVerbalizacion,
+      sintesisFigura: calcularSintesisPublica({ intento1, intento2 }),
+      origenesRitual: construirOrigenesRitualActual(),
+      calidadResultado: calidadResultadoRitual || undefined,
+      diagnostico: resultadoDescubrimiento,
+      fechaTentativa,
+      zona: zonaPrincipal,
+      idea: ideaFrase,
+      rangoPresupuesto,
+      piezas: piezasParaEnviar,
+    });
+
+    // Registrar la solicitud completa en la base de datos principal sin abrir WhatsApp de golpe
+    sincronizarCaptura('cita_solicitada', {
+      ID_envio: idEnvioCita,
+      Nombre: nombre.trim(),
+      Correo: correoLimpio,
+      Telefono: telefonoNormalizado,
+      Fecha_tentativa: fechaTentativa,
+      Zona: zonaPrincipal,
+      Idea: ideaFrase.trim(),
+      Presupuesto: rangoPresupuesto,
+      WhatsApp_abierto: Boolean(whatsappRitualEnviado || whatsappCitaEnviado),
+    });
 
     setEnviando(true);
     try {
-      const telefonoNormalizado = normalizarTelefono(telefono) ?? telefono.trim();
       const res = await enviarFormularioPublico({
         nombre,
         correo: correoLimpio,
@@ -856,6 +1635,19 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         observacionesCliente: '',
         piezas: piezasParaEnviar,
         pendienteConsulta: true,
+        ...(invitacionActivaCodigo
+          ? {
+              invitacionCodigo: invitacionActivaCodigo,
+              artistaId: invitacionActivaArtistaId || undefined,
+            }
+          : {}),
+        yaTatuado,
+        cantidadTatuajes: yaTatuado === 'Sí' ? cantidadTatuajes : '',
+        modificaciones,
+        estiloInteres,
+        estiloInteresOtro:
+          estiloInteres === 'Otro' ? estiloInteresOtro.trim() : '',
+        tamanoIdeal,
         ...(tieneDescubrimientoPreseleccionado && resultadoDescubrimiento
           ? {
               bloqueI,
@@ -873,7 +1665,8 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
             }
           : {}),
       });
-      limpiarBorradorCitaLocal();
+      limpiarBorradorCitaLocal(invitacionCodigo);
+      limpiarIdEnvioActivoLocal(invitacionCodigo);
       setBorradorDisponible(null);
       setBorradorRetomado(false);
       setConfirmacion({
@@ -881,19 +1674,37 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         clienteExistente: res.clienteExistente,
         codigoCita: res.codigoCita,
         sesionId: res.sesionId,
+        guardadoDirecto: true,
+        paqueteExport: paqueteCitaActual,
       });
       setCodigoCopiado(false);
       setSesionIdCopiado(false);
+      setResumenCopiado(false);
     } catch (err) {
-      let msg = 'No pudimos registrar tu solicitud. Intenta de nuevo.';
-      if (err instanceof Error) {
-        if (err.message.startsWith('{')) {
-          msg = 'No pudimos registrar tu solicitud. Intenta de nuevo.';
-        } else {
-          msg = err.message;
-        }
+      if (esErrorPermisoCliente(err)) {
+        limpiarBorradorCitaLocal(invitacionCodigo);
+        limpiarIdEnvioActivoLocal(invitacionCodigo);
+        setBorradorDisponible(null);
+        setBorradorRetomado(false);
+        setConfirmacion({
+          nombre: nombre.trim() || 'Invitado',
+          clienteExistente: false,
+          codigoCita: '',
+          sesionId: '',
+          guardadoDirecto: false,
+          paqueteExport: paqueteCitaActual,
+        });
+        setResumenCopiado(false);
+        setCodigoCopiado(false);
+        setSesionIdCopiado(false);
+        return;
       }
-      setError(msg);
+      setError(
+        formatearMensajeErrorPublico(
+          err,
+          'No pudimos registrar tu solicitud. Intenta de nuevo.',
+        ),
+      );
     } finally {
       setEnviando(false);
     }
@@ -939,7 +1750,14 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     setCantidadTatuajes('');
     setModificaciones('');
     setEstiloInteres('');
+    setEstiloInteresOtro('');
+    setTamanoIdeal('');
+    setCartaMazoActiva(2);
     setGuardandoFiltro(false);
+    setModoExportRitual(false);
+    setWhatsappRitualEnviado(false);
+    setWhatsappCitaEnviado(false);
+    setResumenCopiado(false);
   };
 
   const sugerenciaConectorActiva: SugerenciaConector | null =
@@ -964,9 +1782,8 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     modo === 'descubrimiento_datos' ||
     modo === 'descubrimiento_bloques' ||
     modo === 'descubrimiento_verbalizacion' ||
-    modo === 'descubrimiento_revelacion' ||
     modo === 'descubrimiento_filtro' ||
-    modo === 'descubrimiento_cedula';
+    modo === 'descubrimiento_revelacion';
 
   const solicitarVolverInicioRitual = () => {
     if (calculandoArquetipo) return;
@@ -1282,7 +2099,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     setConsentimientoArquetipo(true);
     setMensajeDespedida(null);
     setError(null);
-    limpiarBorradorCitaLocal();
+    limpiarBorradorCitaLocal(invitacionCodigo);
     setBorradorDisponible(null);
     setBorradorRetomado(false);
     setConfirmacion(null);
@@ -1294,6 +2111,28 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
   };
 
   const aplicarBorradorCita = (borrador: BorradorCitaLocal) => {
+    setBloqueI(borrador.bloqueI);
+    setBloqueII(borrador.bloqueII);
+    setBloqueIII(borrador.bloqueIII);
+    setMatizIII(borrador.matizIII);
+    setBloqueIV(borrador.bloqueIV);
+    setIntento1(borrador.intento1);
+    setIntento2(borrador.intento2);
+    setCategoriaVerbalizacion(borrador.categoriaVerbalizacion);
+    setOrigenesBloques(borrador.origenesBloques);
+    setNombrePilaRitual(borrador.nombrePilaRitual);
+    setApellidoRitual(borrador.apellidoRitual);
+    setYaTatuado(borrador.yaTatuado);
+    setCantidadTatuajes(borrador.cantidadTatuajes);
+    setModificaciones(borrador.modificaciones);
+    setEstiloInteres(borrador.estiloInteres);
+    setEstiloInteresOtro(borrador.estiloInteresOtro);
+    setTamanoIdeal(borrador.tamanoIdeal);
+    setResultadoDescubrimiento(borrador.resultadoDescubrimiento);
+    setCalidadResultadoRitual(borrador.calidadResultadoRitual);
+    setRitualGuardado(borrador.ritualGuardado);
+    setPasoBloque(borrador.pasoBloque);
+    setPasoVerbalizacion(borrador.pasoVerbalizacion);
     setNombre(borrador.nombre);
     setCorreo(borrador.correo);
     setMayorDeEdad(borrador.mayorDeEdad);
@@ -1332,13 +2171,28 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     setCamposConocidosRecurrente({});
     setEditarDatosConocidos(false);
     setError(null);
+    setErrorDescubrimiento(null);
     setMensajeDespedida(null);
+    if (borrador.idEnvio) {
+      setIdEnvioActual(borrador.idEnvio);
+      guardarIdEnvioActivoLocal(borrador.idEnvio, invitacionCodigo);
+    }
+    if (borrador.whatsappRitualEnviado) {
+      setWhatsappRitualEnviado(true);
+    }
     setBorradorRetomado(true);
-    setModo('cita');
+    setModo(borrador.modoGuardado || 'cita');
   };
 
   const descartarBorradorCita = (reiniciarCampos = false) => {
-    limpiarBorradorCitaLocal();
+    limpiarBorradorCitaLocal(invitacionCodigo);
+    limpiarIdEnvioActivoLocal(invitacionCodigo);
+    hitosSincronizadosRef.current.clear();
+    const nuevoId = generarIdEnvioInvitacion();
+    setIdEnvioActual(nuevoId);
+    guardarIdEnvioActivoLocal(nuevoId, invitacionCodigo);
+    setWhatsappRitualEnviado(false);
+    setWhatsappCitaEnviado(false);
     setBorradorDisponible(null);
     setBorradorRetomado(false);
     if (reiniciarCampos) {
@@ -1380,6 +2234,12 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
   };
 
   const finalizarSalidaSoloDescubrir = () => {
+    limpiarBorradorCitaLocal(invitacionCodigo);
+    limpiarIdEnvioActivoLocal(invitacionCodigo);
+    hitosSincronizadosRef.current.clear();
+    setIdEnvioActual('');
+    setBorradorDisponible(null);
+    setBorradorRetomado(false);
     setNombre('');
     setCorreo('');
     setTelefono('');
@@ -1393,6 +2253,17 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     if (ritualGuardado || correoArquetipoEnviado || !resultadoDescubrimiento) {
       finalizarSalidaSoloDescubrir();
       return;
+    }
+
+    // Registrar arquetipo listo antes de salir sin abrir WhatsApp abruptamente
+    if (resultadoDescubrimiento) {
+      const idRef = asegurarIdEnvio();
+      sincronizarCaptura('arquetipo_listo', {
+        ID_envio: idRef,
+        Arquetipo: resultadoDescubrimiento.Arquetipo,
+        Estilo_recomendado: resultadoDescubrimiento.Estilo_recomendado,
+        WhatsApp_abierto: Boolean(whatsappRitualEnviado),
+      });
     }
 
     const correoExistente =
@@ -1425,14 +2296,39 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         calidadResultado: calidadResultadoRitual || undefined,
         permitirSinContacto: !tieneCorreoValido,
         soloDescubrimiento: true,
+        ...(invitacionActivaCodigo
+          ? {
+              invitacionCodigo: invitacionActivaCodigo,
+              artistaId: invitacionActivaArtistaId || undefined,
+            }
+          : {}),
+        yaTatuado,
+        cantidadTatuajes: yaTatuado === 'Sí' ? cantidadTatuajes : '',
+        modificaciones,
+        estiloInteres,
+        estiloInteresOtro:
+          estiloInteres === 'Otro' ? estiloInteresOtro.trim() : '',
+        tamanoIdeal,
       });
       finalizarSalidaSoloDescubrir();
     } catch (err) {
-      const msg =
-        err instanceof Error && !err.message.startsWith('{')
-          ? err.message
-          : 'No pudimos guardar tu resultado. Intenta de nuevo.';
-      setErrorCorreoArquetipo(msg);
+      if (esErrorPermisoCliente(err)) {
+        if (whatsappRitualEnviado) {
+          finalizarSalidaSoloDescubrir();
+          return;
+        }
+        setModoExportRitual(true);
+        setErrorCorreoArquetipo(
+          `Envía primero tu resumen a ${nombreArtistaDestino} por WhatsApp, correo o descarga el archivo para que no se pierda tu resultado.`,
+        );
+        return;
+      }
+      setErrorCorreoArquetipo(
+        formatearMensajeErrorPublico(
+          err,
+          'No pudimos guardar tu resultado. Intenta de nuevo.',
+        ),
+      );
     } finally {
       setEnviandoCorreoArquetipo(false);
     }
@@ -1542,6 +2438,19 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         sintesisFigura: calcularSintesisPublica({ intento1, intento2 }),
         origenesRitual: construirOrigenesRitualActual(),
         calidadResultado: calidadResultadoRitual || undefined,
+        ...(invitacionActivaCodigo
+          ? {
+              invitacionCodigo: invitacionActivaCodigo,
+              artistaId: invitacionActivaArtistaId || undefined,
+            }
+          : {}),
+        yaTatuado,
+        cantidadTatuajes: yaTatuado === 'Sí' ? cantidadTatuajes : '',
+        modificaciones,
+        estiloInteres,
+        estiloInteresOtro:
+          estiloInteres === 'Otro' ? estiloInteresOtro.trim() : '',
+        tamanoIdeal,
       });
       if (salirDespues) {
         finalizarSalidaSoloDescubrir();
@@ -1554,11 +2463,20 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
       setCorreoArquetipoEnviado(res.correo);
       setMostrarFormCorreoArquetipo(false);
     } catch (err) {
-      const msg =
-        err instanceof Error && !err.message.startsWith('{')
-          ? err.message
-          : 'No pudimos registrar tu solicitud. Intenta de nuevo.';
-      setErrorCorreoArquetipo(msg);
+      if (esErrorPermisoCliente(err)) {
+        setModoExportRitual(true);
+        setMostrarFormCorreoArquetipo(false);
+        setErrorCorreoArquetipo(
+          `No pudimos guardarlo en línea en este momento. Usa los botones de WhatsApp, correo o descarga para enviarlo directo a ${nombreArtistaDestino}.`,
+        );
+        return;
+      }
+      setErrorCorreoArquetipo(
+        formatearMensajeErrorPublico(
+          err,
+          'No pudimos registrar tu solicitud. Intenta de nuevo.',
+        ),
+      );
     } finally {
       setEnviandoCorreoArquetipo(false);
     }
@@ -1605,21 +2523,13 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     setCorreo(correoLimpio);
 
     if (resultadoDescubrimiento && ritualGuardado) {
-      setModo('descubrimiento_revelacion');
+      setModo('descubrimiento_filtro');
       return;
     }
-    void handleRevelarArquetipo({
-      nombreCompleto,
-      telefonoNorm: telNorm,
-      correoLimpio,
-    });
+    void handleRevelarArquetipo();
   };
 
-  const handleRevelarArquetipo = async (contacto?: {
-    nombreCompleto: string;
-    telefonoNorm: string;
-    correoLimpio: string;
-  }) => {
+  const handleRevelarArquetipo = async () => {
     if (!bloqueIV) {
       setErrorDescubrimiento('Elige una opción del bloque 4.');
       return;
@@ -1627,7 +2537,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     const esPrimeraVezEnPantalla = !yaReveloEnSesionRef.current;
     const esRepetido =
       yaReveloEnSesionRef.current || leerRitualCompletadoLocal();
-    const pausaMs = esPrimeraVezEnPantalla ? 2500 : 1200;
+    const pausaMs = esPrimeraVezEnPantalla ? 2200 : 1000;
     setEsPrimeraRevelacionActual(esPrimeraVezEnPantalla);
     setEsRitualRepetido(esRepetido);
     setErrorDescubrimiento(null);
@@ -1653,48 +2563,17 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         categoria: categoriaVerbalizacion,
       });
 
-      const nombreGuardar = (contacto?.nombreCompleto ?? nombre).trim();
-      const telGuardar = (contacto?.telefonoNorm ?? telefono).trim();
-      const correoGuardar = (contacto?.correoLimpio ?? correo).trim().toLowerCase();
-
-      if (correoGuardar && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoGuardar)) {
-        const resGuardado = await guardarArquetipoPendienteSinCita({
-          correo: correoGuardar,
-          nombre: nombreGuardar,
-          telefono: telGuardar,
-          bloqueI,
-          bloqueII,
-          bloqueIII,
-          bloqueIV,
-          rangoPresupuesto,
-          diagnostico: diag,
-          intento1: intento1.trim(),
-          intento2: intento2.trim(),
-          categoriaVerbalizacion,
-          sintesisFigura: calcularSintesisPublica({ intento1, intento2 }),
-          origenesRitual: origenesFinales,
-          calidadResultado: calidadFinal || undefined,
-          soloDescubrimiento: true,
-        });
-        setRitualGuardado({
-          clienteId: resGuardado.clienteId,
-          sesionId: resGuardado.sesionId,
-          codigoCita: resGuardado.codigoCita,
-        });
-        setCorreoArquetipoEnviado(resGuardado.correo);
-      }
-
       yaReveloEnSesionRef.current = true;
       marcarRitualCompletadoLocal();
       setCalidadResultadoRitual(calidadFinal);
       setResultadoDescubrimiento(diag);
-      setModo('descubrimiento_revelacion');
-      reproducirEfecto('reveal');
+      setModo('descubrimiento_filtro');
     } catch (err) {
       setErrorDescubrimiento(
-        err instanceof Error && !err.message.startsWith('{')
-          ? err.message
-          : 'No pudimos guardar tus datos y revelar tu arquetipo. Intenta de nuevo.',
+        formatearMensajeErrorPublico(
+          err,
+          'No pudimos preparar tu resultado. Intenta de nuevo.',
+        ),
       );
     } finally {
       setCalculandoArquetipo(false);
@@ -1703,23 +2582,116 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
 
   const handleGuardarFiltroDemografico = async (saltar: boolean) => {
     setGuardandoFiltro(true);
+    setErrorDescubrimiento(null);
     try {
-      if (!saltar && ritualGuardado?.clienteId) {
-        await guardarFiltroDemograficoCliente({
-          clienteId: ritualGuardado.clienteId,
-          yaTatuado,
-          cantidadTatuajes: yaTatuado === 'Sí' ? cantidadTatuajes : '',
-          modificaciones,
-          estiloInteres,
-        }).catch(() => {});
-      }
       if (saltar) {
         setYaTatuado('');
         setCantidadTatuajes('');
         setModificaciones('');
         setEstiloInteres('');
+        setEstiloInteresOtro('');
+        setTamanoIdeal('');
       }
-      setModo('descubrimiento_cedula');
+      const filtroParaGuardar = saltar
+        ? {
+            yaTatuado: '',
+            cantidadTatuajes: '',
+            modificaciones: '',
+            estiloInteres: '',
+            estiloInteresOtro: '',
+            tamanoIdeal: '',
+          }
+        : {
+            yaTatuado,
+            cantidadTatuajes: yaTatuado === 'Sí' ? cantidadTatuajes : '',
+            modificaciones,
+            estiloInteres,
+            estiloInteresOtro:
+              estiloInteres === 'Otro' ? estiloInteresOtro.trim() : '',
+            tamanoIdeal,
+          };
+
+      const correoGuardar = correo.trim().toLowerCase();
+
+      const idRefRitual = asegurarIdEnvio();
+      // Guardar el arquetipo y datos del invitado automáticamente en la base de datos principal (sin abrir WhatsApp de golpe)
+      if (resultadoDescubrimiento) {
+        sincronizarCaptura('arquetipo_listo', {
+          ID_envio: idRefRitual,
+          Correo: correoGuardar,
+          Ya_tatuado: filtroParaGuardar.yaTatuado,
+          Cantidad_tatuajes: filtroParaGuardar.cantidadTatuajes,
+          Modificaciones: filtroParaGuardar.modificaciones,
+          Estilo_interes: filtroParaGuardar.estiloInteres,
+          Estilo_interes_otro: filtroParaGuardar.estiloInteresOtro,
+          Tamano_ideal: filtroParaGuardar.tamanoIdeal,
+          Arquetipo: resultadoDescubrimiento.Arquetipo,
+          Estilo_recomendado: resultadoDescubrimiento.Estilo_recomendado,
+          WhatsApp_abierto: Boolean(whatsappRitualEnviado),
+        });
+      }
+      if (
+        resultadoDescubrimiento &&
+        !ritualGuardado &&
+        correoGuardar &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoGuardar)
+      ) {
+        const resGuardado = await guardarArquetipoPendienteSinCita({
+          correo: correoGuardar,
+          nombre: nombre.trim(),
+          telefono: telefono.trim(),
+          bloqueI,
+          bloqueII,
+          bloqueIII,
+          bloqueIV,
+          rangoPresupuesto,
+          diagnostico: resultadoDescubrimiento,
+          intento1: intento1.trim(),
+          intento2: intento2.trim(),
+          categoriaVerbalizacion,
+          sintesisFigura: calcularSintesisPublica({ intento1, intento2 }),
+          origenesRitual: construirOrigenesRitualActual(),
+          calidadResultado: calidadResultadoRitual || undefined,
+          soloDescubrimiento: true,
+          ...(invitacionActivaCodigo
+            ? {
+                invitacionCodigo: invitacionActivaCodigo,
+                artistaId: invitacionActivaArtistaId || undefined,
+              }
+            : {}),
+          ...filtroParaGuardar,
+        });
+        setRitualGuardado({
+          clienteId: resGuardado.clienteId,
+          sesionId: resGuardado.sesionId,
+          codigoCita: resGuardado.codigoCita,
+        });
+        setCorreoArquetipoEnviado(resGuardado.correo);
+      } else if (!saltar && ritualGuardado?.clienteId) {
+        await guardarFiltroDemograficoCliente({
+          clienteId: ritualGuardado.clienteId,
+          ...filtroParaGuardar,
+        }).catch(() => {});
+      }
+
+      setCartaMazoActiva(2);
+      setModo('descubrimiento_revelacion');
+      reproducirEfecto('reveal');
+    } catch (err) {
+      if (esErrorPermisoCliente(err) && resultadoDescubrimiento) {
+        setModoExportRitual(true);
+        setErrorDescubrimiento(null);
+        setCartaMazoActiva(2);
+        setModo('descubrimiento_revelacion');
+        reproducirEfecto('reveal');
+        return;
+      }
+      setErrorDescubrimiento(
+        formatearMensajeErrorPublico(
+          err,
+          'No pudimos guardar tus respuestas. Intenta de nuevo.',
+        ),
+      );
     } finally {
       setGuardandoFiltro(false);
     }
@@ -1868,10 +2840,10 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
               ? 'verbalizacion'
               : modo === 'descubrimiento_datos'
                 ? 'datos'
-                : modo === 'descubrimiento_revelacion' ||
-                    modo === 'descubrimiento_filtro' ||
-                    modo === 'descubrimiento_cedula'
-                  ? 'revelacion'
+                : modo === 'descubrimiento_filtro'
+                  ? 'datos'
+                  : modo === 'descubrimiento_revelacion'
+                    ? 'revelacion'
                   : modo === 'cita'
                     ? 'cita'
                     : 'portada';
@@ -1978,6 +2950,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
           variant="dark"
           onIrInicio={solicitarVolverInicioRitual}
           onIrAAccesoTatuador={onIrAAccesoTatuador}
+          ocultarAccesoTatuador={enModoInvitado}
         />
       </div>
 
@@ -1995,100 +2968,468 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                 aria-hidden="true"
               />
               <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-[#181818] leading-snug">
-                {confirmacion.clienteExistente
-                  ? 'Ya tienes una cita registrada con este correo. Hemos creado una nueva sesión pendiente para ti.'
-                  : `Gracias, ${confirmacion.nombre}. Hemos recibido tu solicitud. Nos pondremos en contacto contigo pronto.`}
+                {confirmacion.paqueteExport?.actualizacion
+                  ? `¡Actualizado, ${confirmacion.nombre}! Tu ficha completa se abrió en WhatsApp de ${nombreArtistaDestino}`
+                  : confirmacion.guardadoDirecto === false
+                    ? `¡Listo, ${confirmacion.nombre}! Se abrió WhatsApp hacia ${nombreArtistaDestino}`
+                    : confirmacion.clienteExistente
+                      ? 'Ya tienes una cita registrada con este correo. Hemos creado una nueva sesión pendiente para ti.'
+                      : `Gracias, ${confirmacion.nombre}. Hemos recibido tu solicitud. Nos pondremos en contacto contigo pronto.`}
               </h1>
-              <div className="max-w-md mx-auto p-5 dinky-paper-inset space-y-4">
-                <p className="text-sm font-semibold text-[#181818] leading-relaxed">
-                  Tu código de cita es{' '}
-                  <span className="font-mono text-[#9E2A2B] tracking-wider">
-                    {confirmacion.codigoCita}
-                  </span>
-                  . Guárdalo para consultar o reagendar.
-                </p>
 
-                <div className="space-y-2.5 pt-2 border-t border-[#181818]/15">
-                  <div className="flex items-center justify-between gap-2 bg-[#F4F1EA] border border-[#181818]/15 rounded-[4px] px-3.5 py-2.5">
-                    <div className="text-left">
-                      <div className="text-[11px] text-[#55534D]">
-                        Código de cita
+              {confirmacion.paqueteExport && (
+                <div className="max-w-lg mx-auto p-5 dinky-paper-inset text-left space-y-4">
+                  {/* Bloque del código único para agendar / importar */}
+                  {confirmacion.paqueteExport.idEnvio && (
+                    <div className="p-3.5 bg-white border border-[#181818]/20 rounded-[4px] space-y-2">
+                      <div className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                        Resumen de tu cédula · Código para tu cita
                       </div>
-                      <div className="font-mono text-base font-bold tracking-wider text-[#181818] tabular-nums">
-                        {confirmacion.codigoCita}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono text-base sm:text-lg font-bold tracking-wider text-[#9E2A2B] select-all">
+                          {confirmacion.paqueteExport.idEnvio}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <DinkyMotionButton
+                            type="button"
+                            onClick={() => {
+                              const code = confirmacion.paqueteExport?.idEnvio ?? '';
+                              if (!code) return;
+                              void navigator.clipboard
+                                ?.writeText(code)
+                                .then(() => {
+                                  setCodigoSoloCopiado(true);
+                                  setTimeout(() => setCodigoSoloCopiado(false), 2500);
+                                })
+                                .catch(() => {});
+                            }}
+                            className="px-2.5 py-1.5 bg-[#181818] hover:bg-[#2E2E2B] text-[#F4F1EA] text-[11px] font-semibold rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
+                          >
+                            {codigoSoloCopiado ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-[#4ADE80]" aria-hidden="true" />
+                                Código copiado
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                                Copiar código
+                              </>
+                            )}
+                          </DinkyMotionButton>
+                          <DinkyMotionButton
+                            type="button"
+                            onClick={() => {
+                              if (confirmacion.paqueteExport) {
+                                descargarArchivoExportInvitacion(confirmacion.paqueteExport);
+                              }
+                            }}
+                            className="px-2.5 py-1.5 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-white text-[11px] font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1 whitespace-nowrap"
+                          >
+                            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                            .txt
+                          </DinkyMotionButton>
+                        </div>
                       </div>
+                      <p className="text-[11px] text-[#55534D] leading-relaxed">
+                        Este código identifica tu ficha completa en el estudio. También puedes descargar el archivo o enviarlo cuando estés listo.
+                      </p>
                     </div>
+                  )}
+
+                  {/* Cédula de autor en imagen (2 hojas solo si hizo el ritual de arquetipo; si no, solo comprobante de cita) */}
+                  {(() => {
+                    const arqConf = (confirmacion.paqueteExport?.diagnostico?.arquetipo || '').trim();
+                    const hizoRitualArquetipo = Boolean(arqConf && arqConf !== 'No definido');
+                    return (
+                      <div className="p-3.5 bg-white/80 border border-[#181818]/15 rounded-[4px] space-y-2.5">
+                        <div className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[#9E2A2B]">
+                          {hizoRitualArquetipo
+                            ? 'Tu cédula en imagen · Archivo de 2 hojas'
+                            : 'Comprobante de solicitud en imagen'}
+                        </div>
+                        <p className="text-[11px] text-[#55534D] leading-relaxed">
+                          {hizoRitualArquetipo
+                            ? 'Guarda tu carta estilo papiro de 2 hojas con bocetos de tu arquetipo (Hoja 1: Arquetipo · Hoja 2: Registro histórico y condiciones). Elige el formato para redes o archivo:'
+                            : 'Guarda tu ficha de registro con código de verificación, datos de tu solicitud y condiciones del artista.'}
+                        </p>
+                        <div
+                          role="group"
+                          aria-label="Formato de descarga de la imagen"
+                          className="flex flex-wrap gap-1.5"
+                        >
+                          {LISTA_FORMATOS_CEDULA.map((f) => {
+                            const activo = formatoCedulaImagen === f.id;
+                            return (
+                              <button
+                                key={f.id}
+                                type="button"
+                                aria-pressed={activo}
+                                onClick={() => setFormatoCedulaImagen(f.id)}
+                                className={`px-2.5 py-1 rounded-[4px] border text-[11px] font-medium transition-colors ${
+                                  activo
+                                    ? 'bg-[#181818] border-[#181818] text-[#F5F5F3]'
+                                    : 'bg-[#F4F1EA] border-[#181818]/20 text-[#55534D] hover:text-[#181818]'
+                                }`}
+                              >
+                                {f.etiqueta}{' '}
+                                <span className="opacity-75">· {f.subtitulo}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {hizoRitualArquetipo ? (
+                            <>
+                              <DinkyMotionButton
+                                type="button"
+                                disabled={generandoImagen !== null}
+                                onClick={() =>
+                                  confirmacion.paqueteExport &&
+                                  void handleDescargarHojaCedula(
+                                    confirmacion.paqueteExport,
+                                    'ambas',
+                                    confirmacion.codigoCita,
+                                  )
+                                }
+                                className="px-3 py-2 bg-[#9E2A2B] hover:bg-[#7F2021] text-[#F4F1EA] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60"
+                              >
+                                <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                                {generandoImagen === 'ambas'
+                                  ? 'Generando...'
+                                  : 'Descargar ambas hojas'}
+                              </DinkyMotionButton>
+                              <DinkyMotionButton
+                                type="button"
+                                disabled={generandoImagen !== null}
+                                onClick={() =>
+                                  confirmacion.paqueteExport &&
+                                  void handleDescargarHojaCedula(
+                                    confirmacion.paqueteExport,
+                                    'hoja1',
+                                    confirmacion.codigoCita,
+                                  )
+                                }
+                                className="px-2.5 py-2 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-white text-[11px] font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1 disabled:opacity-60"
+                              >
+                                Hoja 1 · Arquetipo
+                              </DinkyMotionButton>
+                              <DinkyMotionButton
+                                type="button"
+                                disabled={generandoImagen !== null}
+                                onClick={() =>
+                                  confirmacion.paqueteExport &&
+                                  void handleDescargarHojaCedula(
+                                    confirmacion.paqueteExport,
+                                    'hoja2',
+                                    confirmacion.codigoCita,
+                                  )
+                                }
+                                className="px-2.5 py-2 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-white text-[11px] font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1 disabled:opacity-60"
+                              >
+                                Hoja 2 · Registro
+                              </DinkyMotionButton>
+                            </>
+                          ) : (
+                            <DinkyMotionButton
+                              type="button"
+                              disabled={generandoImagen !== null}
+                              onClick={() =>
+                                confirmacion.paqueteExport &&
+                                void handleDescargarHojaCedula(
+                                  confirmacion.paqueteExport,
+                                  'hoja2',
+                                  confirmacion.codigoCita,
+                                )
+                              }
+                              className="px-3 py-2 bg-[#9E2A2B] hover:bg-[#7F2021] text-[#F4F1EA] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60"
+                            >
+                              <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                              {generandoImagen === 'hoja2'
+                                ? 'Generando...'
+                                : 'Descargar comprobante (PNG)'}
+                            </DinkyMotionButton>
+                          )}
+                          <DinkyMotionButton
+                            type="button"
+                            disabled={generandoVistaPrevia}
+                            onClick={() =>
+                              confirmacion.paqueteExport &&
+                              void handleVerVistaPreviaPapiro(
+                                confirmacion.paqueteExport,
+                                hizoRitualArquetipo ? 'hoja1' : 'hoja2',
+                                confirmacion.codigoCita,
+                              )
+                            }
+                            className="px-2.5 py-2 border border-[#181818]/25 bg-white hover:bg-[#F4F1EA] text-[11px] font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1 disabled:opacity-60"
+                          >
+                            {generandoVistaPrevia ? 'Preparando...' : 'Vista previa'}
+                          </DinkyMotionButton>
+                        </div>
+                        {vistaPreviaPapiro && (
+                          <div className="pt-2 space-y-2">
+                            <img
+                              src={vistaPreviaPapiro.url}
+                              alt="Vista previa de tu lámina DINKY"
+                              className="w-full max-w-[300px] mx-auto rounded-[4px] border border-[#181818]/20 shadow-[0_8px_22px_rgba(24,24,24,0.18)] block"
+                            />
+                            <div className="text-center">
+                              <button
+                                type="button"
+                                onClick={() => setVistaPreviaPapiro(null)}
+                                className="text-[11px] text-[#55534D] hover:text-[#181818] underline"
+                              >
+                                Ocultar vista previa
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        {avisoImagen && (
+                          <p className="text-[11px] text-[#166534] font-medium">
+                            {avisoImagen}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[#166534]">
+                      {whatsappCitaEnviado
+                        ? 'Resumen listo en WhatsApp'
+                        : 'Envía tu código y resguardo a tu WhatsApp'}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#181818] leading-relaxed">
+                    El botón abre tu WhatsApp personal prellenado con tu{' '}
+                    <strong>código de verificación</strong>, enlace para consultar tu cita, información de bioseguridad, condiciones de pago y el contacto de{' '}
+                    <strong>{nombreArtistaDestino}</strong>. Solo pulsa <strong>Enviar</strong>.
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <a
+                      href={construirWhatsAppAutoMensajeCliente({
+                        telefonoCliente:
+                          confirmacion.paqueteExport.cliente.telefono || telefono,
+                        nombreCliente: confirmacion.nombre,
+                        codigoCita: confirmacion.codigoCita,
+                        idEnvio: confirmacion.paqueteExport.idEnvio,
+                        sesionId: confirmacion.sesionId,
+                        fechaTentativa:
+                          confirmacion.paqueteExport.cita.fechaTentativa,
+                        zona: confirmacion.paqueteExport.cita.zona,
+                        arquetipo: confirmacion.paqueteExport.diagnostico?.arquetipo,
+                        nombreArtista: nombreArtistaDestino,
+                        whatsappArtista: whatsappArtistaDestino,
+                        instagramArtista: instagramArtistaDestino,
+                        correoArtista: correoArtistaDestino,
+                        ubicacionArtista: ubicacionArtistaDestino,
+                        portafolioUrl: portafolioArtistaDestino,
+                        horariosArtista: horariosArtistaDestino,
+                        modalidadesServicio: modalidadesArtistaDestino,
+                        condicionesPersonalizadas: condicionesArtistaDestino,
+                        urlConsultaCita: construirUrlConsultaCita(
+                          confirmacion.sesionId,
+                          confirmacion.codigoCita,
+                        ),
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-4 py-3 bg-[#181818] hover:bg-[#2E2E2B] text-[#F5F5F3] text-xs sm:text-sm font-semibold rounded-[4px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                    >
+                      <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      Guardar código en mi WhatsApp
+                    </a>
+                    <a
+                      href={construirWhatsAppResumenCortoArtista({
+                        whatsappArtista: whatsappArtistaDestino,
+                        nombreArtista: nombreArtistaDestino,
+                        paquete: confirmacion.paqueteExport,
+                        codigoCita: confirmacion.codigoCita,
+                        modalidadesServicio: modalidadesArtistaDestino,
+                        condicionesPersonalizadas: condicionesArtistaDestino,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        setWhatsappCitaEnviado(true);
+                        if (confirmacion.paqueteExport?.idEnvio) {
+                          sincronizarCaptura('cita_solicitada', {
+                            ID_envio: confirmacion.paqueteExport.idEnvio,
+                            WhatsApp_abierto: true,
+                          });
+                        }
+                      }}
+                      className="px-4 py-3 bg-[#166534] hover:bg-[#14532D] text-[#F5F5F3] text-xs sm:text-sm font-semibold rounded-[4px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                    >
+                      <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      {whatsappCitaEnviado
+                        ? `Reenviar a ${nombreArtistaDestino}`
+                        : `Avisar a ${nombreArtistaDestino}`}
+                    </a>
+                    <a
+                      href={construirEnlaceMailtoExport(
+                        confirmacion.paqueteExport,
+                        correoArtistaDestino,
+                      )}
+                      className="px-4 py-2.5 border border-[#181818]/25 bg-white hover:bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                    >
+                      <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      Enviar por correo
+                    </a>
                     <DinkyMotionButton
                       type="button"
                       onClick={() => {
+                        if (!confirmacion.paqueteExport) return;
                         void navigator.clipboard
-                          ?.writeText(confirmacion.codigoCita)
+                          ?.writeText(
+                            formatearMensajeExportInvitacion(
+                              confirmacion.paqueteExport,
+                            ),
+                          )
                           .then(() => {
-                            setCodigoCopiado(true);
+                            setResumenCopiado(true);
+                            setTimeout(() => setResumenCopiado(false), 2500);
                           })
                           .catch(() => {});
                       }}
-                      className="px-2.5 py-1.5 border border-[#181818]/20 bg-white hover:bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                      className="px-4 py-2.5 border border-[#181818]/25 bg-white hover:bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                     >
-                      {codigoCopiado ? (
+                      {resumenCopiado ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-[#166534]" aria-hidden="true" />
-                          Copiado
+                          <Check className="w-4 h-4 text-[#166534]" aria-hidden="true" />
+                          Resumen copiado
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                          Copiar código
+                          <Copy className="w-4 h-4" aria-hidden="true" />
+                          Copiar datos completos
                         </>
                       )}
                     </DinkyMotionButton>
                   </div>
-
-                  <div className="flex items-center justify-between gap-2 bg-[#F4F1EA] border border-[#181818]/15 rounded-[4px] px-3.5 py-2.5">
-                    <div className="text-left">
-                      <div className="text-[11px] text-[#55534D]">
-                        ID de la sesión
-                      </div>
-                      <div className="font-mono text-base font-bold tracking-wider text-[#181818] tabular-nums">
-                        {confirmacion.sesionId}
-                      </div>
-                    </div>
-                    <DinkyMotionButton
-                      type="button"
-                      onClick={() => {
-                        void navigator.clipboard
-                          ?.writeText(confirmacion.sesionId)
-                          .then(() => {
-                            setSesionIdCopiado(true);
-                          })
-                          .catch(() => {});
-                      }}
-                      className="px-2.5 py-1.5 border border-[#181818]/20 bg-white hover:bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-                    >
-                      {sesionIdCopiado ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-[#166534]" aria-hidden="true" />
-                          Copiado
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                          Copiar ID
-                        </>
-                      )}
-                    </DinkyMotionButton>
-                  </div>
+                  <p className="text-[11px] text-[#55534D] leading-relaxed">
+                    Si tienes alguna duda o quieres seguir con tu procedimiento, escríbele directamente a{' '}
+                    <strong>{nombreArtistaDestino}</strong>
+                    {whatsappArtistaDestino ? ` · WhatsApp ${whatsappArtistaDestino}` : ''}
+                    {instagramArtistaDestino ? ` · IG ${instagramArtistaDestino}` : ''}
+                    {correoArtistaDestino ? ` · ${correoArtistaDestino}` : ''}.
+                  </p>
                 </div>
+              )}
 
-                <CitaQrCard
-                  sesionId={confirmacion.sesionId}
-                  codigoCita={confirmacion.codigoCita}
+              <div className="max-w-lg mx-auto">
+                <TatuadorBannerCard
+                  perfil={invitacionPerfil}
+                  nombreFallback={nombreArtistaDestino}
+                  estudioFallback={perfilEstudioPublico?.nombreTatuador || 'DINKY Estudio de Tatuajes'}
+                  instagramFallback={perfilEstudioPublico?.instagram || ''}
+                  ubicacionFallback={perfilEstudioPublico?.direccion || ''}
+                  arquetipo={confirmacion.paqueteExport?.diagnostico?.arquetipo || ''}
+                  estiloRecomendado={confirmacion.paqueteExport?.diagnostico?.estilo || ''}
+                  tema="papel"
                 />
-
-                <p className="text-xs text-[#55534D] leading-relaxed">
-                  Necesitarás tanto tu <strong className="text-[#181818]">ID de la sesión</strong> como tu <strong className="text-[#181818]">código de cita</strong> para consultar o reagendar en <strong className="text-[#181818]">Mi cita</strong>.
-                </p>
               </div>
+
+              <div className="max-w-lg mx-auto">
+                <PortalPromocionesGrid variante="cliente_agenda" tema="papel" />
+              </div>
+
+              {confirmacion.guardadoDirecto !== false && (
+                <div className="max-w-md mx-auto p-5 dinky-paper-inset space-y-4">
+                  <p className="text-sm font-semibold text-[#181818] leading-relaxed">
+                    Tu código de cita es{' '}
+                    <span className="font-mono text-[#9E2A2B] tracking-wider">
+                      {confirmacion.codigoCita}
+                    </span>
+                    . Guárdalo para consultar o reagendar.
+                  </p>
+
+                  <div className="space-y-2.5 pt-2 border-t border-[#181818]/15">
+                    <div className="flex items-center justify-between gap-2 bg-[#F4F1EA] border border-[#181818]/15 rounded-[4px] px-3.5 py-2.5">
+                      <div className="text-left">
+                        <div className="text-[11px] text-[#55534D]">
+                          Código de cita
+                        </div>
+                        <div className="font-mono text-base font-bold tracking-wider text-[#181818] tabular-nums">
+                          {confirmacion.codigoCita}
+                        </div>
+                      </div>
+                      <DinkyMotionButton
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard
+                            ?.writeText(confirmacion.codigoCita)
+                            .then(() => {
+                              setCodigoCopiado(true);
+                            })
+                            .catch(() => {});
+                        }}
+                        className="px-2.5 py-1.5 border border-[#181818]/20 bg-white hover:bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                      >
+                        {codigoCopiado ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-[#166534]" aria-hidden="true" />
+                            Copiado
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                            Copiar código
+                          </>
+                        )}
+                      </DinkyMotionButton>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 bg-[#F4F1EA] border border-[#181818]/15 rounded-[4px] px-3.5 py-2.5">
+                      <div className="text-left">
+                        <div className="text-[11px] text-[#55534D]">
+                          ID de la sesión
+                        </div>
+                        <div className="font-mono text-base font-bold tracking-wider text-[#181818] tabular-nums">
+                          {confirmacion.sesionId}
+                        </div>
+                      </div>
+                      <DinkyMotionButton
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard
+                            ?.writeText(confirmacion.sesionId)
+                            .then(() => {
+                              setSesionIdCopiado(true);
+                            })
+                            .catch(() => {});
+                        }}
+                        className="px-2.5 py-1.5 border border-[#181818]/20 bg-white hover:bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                      >
+                        {sesionIdCopiado ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-[#166534]" aria-hidden="true" />
+                            Copiado
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                            Copiar ID
+                          </>
+                        )}
+                      </DinkyMotionButton>
+                    </div>
+                  </div>
+
+                  <CitaQrCard
+                    sesionId={confirmacion.sesionId}
+                    codigoCita={confirmacion.codigoCita}
+                    telefonoCliente={telefono}
+                    nombreCliente={confirmacion.nombre}
+                    arquetipo={resultadoDescubrimiento?.Arquetipo}
+                    nombreTatuador={invitacionPerfil?.Nombre_publico}
+                  />
+
+                  <p className="text-xs text-[#55534D] leading-relaxed">
+                    Necesitarás tanto tu <strong className="text-[#181818]">ID de la sesión</strong> como tu <strong className="text-[#181818]">código de cita</strong> para consultar o reagendar en <strong className="text-[#181818]">Mi cita</strong>.
+                  </p>
+                </div>
+              )}
 
               <div className="max-w-lg mx-auto p-5 dinky-paper-inset text-left space-y-2.5">
                 <h2 className="font-heading text-sm font-semibold uppercase tracking-wider text-[#181818]">
@@ -2100,23 +3441,25 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
               </div>
 
               <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-                <DinkyMotionButton
-                  type="button"
-                  onClick={() => {
-                    const sesionGuardada = confirmacion.sesionId;
-                    const codigoGuardado = confirmacion.codigoCita;
-                    setConfirmacion(null);
-                    setMiCitaPrefill({
-                      sesionId: sesionGuardada,
-                      codigo: codigoGuardado,
-                    });
-                    setModo('mi_cita');
-                  }}
-                  className="px-5 py-2.5 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <CalendarSearch className="w-4 h-4" aria-hidden="true" />
-                  Ver en Mi cita
-                </DinkyMotionButton>
+                {confirmacion.guardadoDirecto !== false && (
+                  <DinkyMotionButton
+                    type="button"
+                    onClick={() => {
+                      const sesionGuardada = confirmacion.sesionId;
+                      const codigoGuardado = confirmacion.codigoCita;
+                      setConfirmacion(null);
+                      setMiCitaPrefill({
+                        sesionId: sesionGuardada,
+                        codigo: codigoGuardado,
+                      });
+                      setModo('mi_cita');
+                    }}
+                    className="px-5 py-2.5 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <CalendarSearch className="w-4 h-4" aria-hidden="true" />
+                    Ver en Mi cita
+                  </DinkyMotionButton>
+                )}
                 <DinkyMotionButton
                   type="button"
                   onClick={reiniciar}
@@ -2161,17 +3504,49 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                 </div>
               )}
 
+              {invitacionCodigo && invitacionEstado === 'activa' && invitacionPerfil && (
+                <div
+                  role="status"
+                  className="dinky-paper-sheet px-5 py-3.5 border-l-4 border-l-[#166534] flex flex-wrap items-center justify-between gap-2 text-xs text-[#181818]"
+                >
+                  <span>
+                    Invitación personal de{' '}
+                    <strong>{invitacionPerfil.Nombre_publico}</strong>
+                    {invitacionPerfil.Nombre_estudio
+                      ? ` · ${invitacionPerfil.Nombre_estudio}`
+                      : ''}
+                    . Puedes descubrir tu arquetipo y agendar sin crear cuenta.
+                  </span>
+                </div>
+              )}
+
+              {invitacionCodigo && invitacionEstado === 'inactiva' && (
+                <div
+                  role="status"
+                  className="dinky-paper-sheet px-5 py-3.5 border-l-4 border-l-[#9E2A2B] text-xs text-[#55534D]"
+                >
+                  Este enlace de invitación está pausado por el momento, pero puedes descubrir tu arquetipo y enviar tu solicitud general al estudio.
+                </div>
+              )}
+
               {borradorDisponible && (
                 <div
                   role="status"
                   className="dinky-paper-sheet p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-l-4 border-l-[#9E2A2B]"
                 >
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-semibold text-[#181818]">
-                      Tienes una solicitud en curso. ¿Quieres retomarla?
-                    </p>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-[#181818]">
+                        Tienes una sesión activa
+                      </p>
+                      {(borradorDisponible.idEnvio || idEnvioActual) && (
+                        <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-[4px] bg-[#F4F1EA] border border-[#181818]/15 text-[#9E2A2B]">
+                          Ref. {borradorDisponible.idEnvio || idEnvioActual}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-[#55534D]">
-                      Guardada en la Sección {borradorDisponible.pasoCita} de 3 en este navegador.
+                      {describirProgresoBorrador(borradorDisponible)} Todo se sigue actualizando sobre esta misma sesión.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -2180,7 +3555,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                       onClick={() => descartarBorradorCita(false)}
                       className="px-3.5 py-2 border border-[#181818]/25 bg-[#F4F1EA] text-xs font-medium text-[#55534D] hover:text-[#181818] hover:bg-white rounded-[4px] transition-colors whitespace-nowrap"
                     >
-                      Descartar
+                      Empezar nueva
                     </button>
                     <DinkyMotionButton
                       type="button"
@@ -2188,7 +3563,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                       className="px-4 py-2 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-semibold rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                     >
                       <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                      Retomar
+                      Continuar donde quedaste
                     </DinkyMotionButton>
                   </div>
                 </div>
@@ -2335,13 +3710,35 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                             </div>
                           </div>
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            <button
-                              type="button"
-                              onClick={reiniciarFlujoRecurrentePortada}
-                              className="text-xs font-medium text-[#55534D] hover:text-[#181818] underline underline-offset-4"
-                            >
-                              Usar otro correo
-                            </button>
+                            <div className="flex flex-wrap items-center gap-3">
+                              <button
+                                type="button"
+                                onClick={reiniciarFlujoRecurrentePortada}
+                                className="text-xs font-medium text-[#55534D] hover:text-[#181818] underline underline-offset-4"
+                              >
+                                Usar otro correo
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const correoLimpio = correoPortada.trim().toLowerCase();
+                                  limpiarDescubrimiento();
+                                  setResumenRecurrente(null);
+                                  setCamposConocidosRecurrente({});
+                                  setEditarDatosConocidos(false);
+                                  setBorradorRetomado(false);
+                                  setErrorPortadaRecurrente(null);
+                                  setError(null);
+                                  setCorreo(correoLimpio);
+                                  setPiezasCita([crearPiezaDraftVacia()]);
+                                  setPasoCita(1);
+                                  setModo('cita');
+                                }}
+                                className="text-xs font-semibold text-[#9E2A2B] hover:text-[#822223] underline underline-offset-4"
+                              >
+                                Agendar nueva cita sin resumen
+                              </button>
+                            </div>
                             <DinkyMotionButton
                               type="submit"
                               disabled={cargandoPortadaRecurrente}
@@ -2653,18 +4050,18 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
               <BinderClip align="right" />
               <div className="space-y-2 border-b border-[#181818]/15 pb-4">
                 <div className="font-heading text-xs uppercase tracking-wider text-[#55534D] tabular-nums">
-                  Paso previo a tu revelación
+                  Paso previo a tus preguntas finales
                 </div>
                 <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-[#181818]">
                   Un paso más...
                 </h1>
                 <p className="text-sm text-[#55534D] leading-relaxed">
-                  Necesitamos tus datos básicos para guardar tu resultado y mostrarte tu arquetipo.
+                  Necesitamos tus datos básicos para guardar tu perfil y pasar a unas preguntas rápidas antes de tu resultado.
                 </p>
               </div>
 
               {calculandoArquetipo ? (
-                renderPausaRevelacion('Guardando tu perfil y revelando tu arquetipo...')
+                renderPausaRevelacion('Guardando tus datos para continuar...')
               ) : (
                 <form onSubmit={handleContinuarDatosRitual} className="space-y-5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2807,8 +4204,11 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
             >
               <BinderClip align="right" />
               <div className="space-y-3 border-b border-[#181818]/15 pb-4">
-                <div className="font-heading text-xs uppercase tracking-wider text-[#55534D] tabular-nums">
-                  Bloque {pasoBloque} de 4
+                <div className="flex flex-wrap items-center justify-between gap-2 font-heading text-xs uppercase tracking-wider text-[#55534D] tabular-nums">
+                  <span>Bloque {pasoBloque} de 4</span>
+                  <span className="font-sans normal-case tracking-normal text-[11px] text-[#55534D]/85">
+                    Avance guardado automáticamente
+                  </span>
                 </div>
 
                 <div>
@@ -3814,63 +5214,342 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
               );
             })()}
           </motion.section>
+        ) : modo === 'descubrimiento_filtro' && resultadoDescubrimiento ? (
+          <motion.section
+            key="filtro-demografico"
+            {...screenMotionProps}
+            className="dinky-paper-sheet p-6 sm:p-8 space-y-6"
+          >
+            <BinderClip align="right" />
+            <div className="space-y-2 border-b border-[#181818]/15 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
+                <span className="text-[#9E2A2B]">
+                  Opcional · Último paso antes de tu resultado
+                </span>
+                <span className="font-normal text-[11px] text-[#55534D]/85">
+                  Avance guardado automáticamente
+                </span>
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[#181818] leading-tight">
+                Cuéntanos un poco sobre tu próximo tatuaje
+              </h1>
+              <p className="text-sm text-[#55534D]">
+                Solo unas preguntas rápidas antes de revelar tu arquetipo. Puedes saltarlas si prefieres.
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              <fieldset className="space-y-2.5">
+                <legend className="text-sm font-medium text-[#181818]">
+                  1. ¿Ya te has tatuado?
+                </legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {YA_TATUADO_OPCIONES.map((op) => {
+                    const activo = yaTatuado === op;
+                    return (
+                      <button
+                        key={op}
+                        type="button"
+                        onClick={() => {
+                          setYaTatuado(op);
+                          if (op === 'No') setCantidadTatuajes('');
+                        }}
+                        className={`p-3.5 text-sm border rounded-[4px] transition-colors font-medium ${
+                          activo
+                            ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
+                            : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
+                        }`}
+                      >
+                        {op}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              {yaTatuado === 'Sí' && (
+                <fieldset className="space-y-2.5">
+                  <legend className="text-sm font-medium text-[#181818]">
+                    2. ¿Cuántos aproximadamente?
+                  </legend>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {CANTIDAD_TATUAJES_OPCIONES.map((op) => {
+                      const activo = cantidadTatuajes === op;
+                      return (
+                        <button
+                          key={op}
+                          type="button"
+                          onClick={() => setCantidadTatuajes(op)}
+                          className={`p-3 text-sm border rounded-[4px] transition-colors font-medium ${
+                            activo
+                              ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
+                              : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
+                          }`}
+                        >
+                          {op}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
+
+              <fieldset className="space-y-2.5">
+                <legend className="text-sm font-medium text-[#181818]">
+                  {yaTatuado === 'Sí' ? '3.' : '2.'} ¿Tienes alguna modificación corporal?
+                </legend>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {MODIFICACIONES_OPCIONES.map((op) => {
+                    const activo = modificaciones === op;
+                    return (
+                      <button
+                        key={op}
+                        type="button"
+                        onClick={() => setModificaciones(op)}
+                        className={`p-3 text-sm border rounded-[4px] transition-colors font-medium ${
+                          activo
+                            ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
+                            : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
+                        }`}
+                      >
+                        {op}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-medium text-[#181818]">
+                  {yaTatuado === 'Sí' ? '4.' : '3.'} ¿Qué estilo te interesa más para tu próximo tatuaje?
+                </legend>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {ESTILO_INTERES_OPCIONES.map((op) => {
+                    const activo = estiloInteres === op;
+                    return (
+                      <button
+                        key={op}
+                        type="button"
+                        onClick={() => {
+                          setEstiloInteres(op);
+                          if (op !== 'Otro') setEstiloInteresOtro('');
+                        }}
+                        className={`p-3 text-sm border rounded-[4px] transition-colors font-medium ${
+                          activo
+                            ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
+                            : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
+                        }`}
+                      >
+                        {op}
+                      </button>
+                    );
+                  })}
+                </div>
+                {estiloInteres === 'Otro' && (
+                  <div className="pt-1">
+                    <label
+                      htmlFor="filtro-estilo-otro"
+                      className="block text-xs font-medium text-[#55534D] mb-1.5"
+                    >
+                      ¿Qué otro estilo tienes en mente? (opcional)
+                    </label>
+                    <input
+                      id="filtro-estilo-otro"
+                      type="text"
+                      maxLength={BLUEPRINT_LIMITS.cliente.Estilo_interes_otro}
+                      value={estiloInteresOtro}
+                      onChange={(e) => setEstiloInteresOtro(e.target.value)}
+                      placeholder="Ej. Ignorant, cyber-sigilismo, japonés, tribal moderno..."
+                      className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                )}
+              </fieldset>
+
+              <fieldset className="space-y-2.5">
+                <legend className="text-sm font-medium text-[#181818]">
+                  {yaTatuado === 'Sí' ? '5.' : '4.'} ¿Cuál sería tu tamaño ideal?
+                </legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {TAMANO_IDEAL_OPCIONES.map((op) => {
+                    const activo = tamanoIdeal === op;
+                    return (
+                      <button
+                        key={op}
+                        type="button"
+                        onClick={() => setTamanoIdeal(op)}
+                        className={`p-3 text-sm border rounded-[4px] transition-colors font-medium text-left ${
+                          activo
+                            ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
+                            : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
+                        }`}
+                      >
+                        {op}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </div>
+
+            {errorDescubrimiento && (
+              <div className="p-3.5 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
+                {errorDescubrimiento}
+              </div>
+            )}
+
+            <div className="pt-5 border-t border-[#181818]/15 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+              <DinkyMotionButton
+                type="button"
+                disabled={guardandoFiltro}
+                onClick={() => void handleGuardarFiltroDemografico(true)}
+                className="px-5 py-2.5 border border-[#181818]/25 bg-[#F4F1EA] hover:bg-white text-xs sm:text-sm font-medium text-[#181818] rounded-[4px] transition-colors whitespace-nowrap disabled:opacity-50"
+              >
+                Saltar y ver mi arquetipo
+              </DinkyMotionButton>
+
+              <DinkyMotionButton
+                type="button"
+                disabled={guardandoFiltro}
+                onClick={() => void handleGuardarFiltroDemografico(false)}
+                className="px-6 py-2.5 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50"
+              >
+                {guardandoFiltro ? 'Guardando...' : 'Ver mi arquetipo'}
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </DinkyMotionButton>
+            </div>
+          </motion.section>
         ) : modo === 'descubrimiento_revelacion' && resultadoDescubrimiento ? (
           <motion.section
             key="revelacion"
             {...screenMotionProps}
             className="bg-[#232629]/95 text-[#F5F5F3] border border-[#6E7378] rounded-[4px] shadow-[0_14px_28px_rgba(0,0,0,0.55)] p-8 sm:p-12 space-y-8"
           >
-            <div className="space-y-3 border-b border-white/15 pb-7">
-              <div className="text-xs text-[#B8BCC2] flex items-center gap-2">
-                <span>{nombre.trim() || 'Ritual DINKY'}</span>
-                <span aria-hidden="true">·</span>
-                <span>Resultado de tus cuatro elecciones</span>
-              </div>
-              <motion.h1
-                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(0,290px)_1fr] gap-8 items-start border-b border-white/15 pb-8">
+              <motion.div
+                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
                 transition={{
-                  duration: reducedMotion ? 0.2 : 0.8,
+                  duration: reducedMotion ? 0.2 : 0.75,
                   ease: [0.16, 1, 0.3, 1],
                 }}
-                className="font-display text-3xl sm:text-5xl font-bold uppercase tracking-wide text-[#F5F5F3] leading-tight pt-1"
               >
-                Tu arquetipo es {resultadoDescubrimiento.Arquetipo}
-              </motion.h1>
-            </div>
+                <ArquetipoIlustracion arquetipo={resultadoDescubrimiento.Arquetipo} />
+              </motion.div>
 
-            {resultadoDescubrimiento.Frase_autor && (
-              <motion.blockquote
-                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: reducedMotion ? 0.2 : 0.7,
-                  delay: reducedMotion ? 0 : 0.2,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="text-lg sm:text-2xl italic text-[#F4F1EA] leading-relaxed font-serif"
-              >
-                {resultadoDescubrimiento.Frase_autor}
-              </motion.blockquote>
-            )}
+              <div className="space-y-5">
+                <div className="space-y-2.5">
+                  <div className="text-xs text-[#B8BCC2] flex flex-wrap items-center gap-2">
+                    <span>{nombre.trim() || 'Ritual DINKY'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Resultado de tus elecciones</span>
+                  </div>
+                  <motion.h1
+                    initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: reducedMotion ? 0.2 : 0.7,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    className="font-display text-3xl sm:text-5xl font-bold uppercase tracking-wide text-[#F5F5F3] leading-tight"
+                  >
+                    Tu arquetipo es {resultadoDescubrimiento.Arquetipo}
+                  </motion.h1>
+                </div>
+
+                {resultadoDescubrimiento.Frase_autor && (
+                  <motion.blockquote
+                    initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: reducedMotion ? 0.2 : 0.65,
+                      delay: reducedMotion ? 0 : 0.15,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    className="text-base sm:text-xl italic text-[#F4F1EA] leading-relaxed font-serif"
+                  >
+                    {resultadoDescubrimiento.Frase_autor}
+                  </motion.blockquote>
+                )}
+
+                <div className="pt-2 border-t border-white/15 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <div className="text-xs text-[#B8BCC2]">Estilo recomendado</div>
+                    <div className="text-base sm:text-lg font-semibold text-[#D4A373] mt-1">
+                      {resultadoDescubrimiento.Estilo_recomendado || 'Personalizado en estudio'}
+                    </div>
+                  </div>
+                  {tamanoIdeal && (
+                    <div>
+                      <div className="text-xs text-[#B8BCC2]">Tamaño que elegiste</div>
+                      <div className="text-base font-medium text-[#F5F5F3] mt-1">
+                        {tamanoIdeal}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {(() => {
+                  const cartasElegidas = [
+                    { num: 1 as const, etiqueta: 'I', valor: bloqueI },
+                    { num: 2 as const, etiqueta: 'II', valor: bloqueII },
+                    { num: 3 as const, etiqueta: 'III', valor: bloqueIII },
+                    { num: 4 as const, etiqueta: 'IV', valor: bloqueIV },
+                  ].filter((c) => Boolean(c.valor));
+                  if (cartasElegidas.length === 0) return null;
+                  const activa =
+                    cartasElegidas.find((c) => c.num === cartaMazoActiva) ??
+                    cartasElegidas.find((c) => c.num === 2) ??
+                    cartasElegidas[0];
+                  return (
+                    <div className="pt-4 border-t border-white/15 flex items-center gap-4">
+                      <div className="w-[74px] sm:w-[86px] shrink-0">
+                        <CartaRitualVisual
+                          opcion={activa.valor}
+                          revelada
+                          className="w-full aspect-[385/600]"
+                        />
+                      </div>
+                      <div className="space-y-2 min-w-0 flex-1">
+                        <div className="text-xs text-[#B8BCC2]">
+                          Carta más representativa de tu paso por el mazo
+                        </div>
+                        <div className="text-sm font-semibold text-[#F5F5F3] truncate">
+                          {activa.valor}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {cartasElegidas.map((c) => (
+                            <button
+                              key={c.num}
+                              type="button"
+                              onClick={() => setCartaMazoActiva(c.num)}
+                              className={`px-2.5 py-1 text-[11px] font-medium rounded-[4px] border transition-colors whitespace-nowrap shrink-0 ${
+                                c.num === activa.num
+                                  ? 'border-[#D4A373] bg-[#D4A373]/15 text-[#F5F5F3]'
+                                  : 'border-white/15 bg-[#141517] text-[#B8BCC2] hover:text-[#F5F5F3] hover:border-white/35'
+                              }`}
+                            >
+                              Carta {c.etiqueta}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
 
             <motion.div
               initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{
                 duration: reducedMotion ? 0.2 : 0.6,
-                delay: reducedMotion ? 0 : 0.4,
+                delay: reducedMotion ? 0 : 0.3,
                 ease: [0.16, 1, 0.3, 1],
               }}
-              className="pt-2 border-t border-white/15 space-y-6"
+              className="space-y-6"
             >
-              <div>
-                <div className="text-xs text-[#B8BCC2]">Estilo recomendado</div>
-                <div className="text-lg font-semibold text-[#D4A373] mt-1">
-                  {resultadoDescubrimiento.Estilo_recomendado || 'Personalizado en estudio'}
-                </div>
-              </div>
-
               {(() => {
                 const arquetipoAnteriorSesiones = esArquetipoAnteriorValido(
                   resumenRecurrente?.ultimoArquetipo,
@@ -3889,7 +5568,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                 }
                 if (esRitualRepetido) {
                   return (
-                    <p className="text-xs sm:text-sm text-[#E2B48A] border-t border-white/10 pt-4 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#E2B48A] leading-relaxed">
                       Los arquetipos son fotografías del momento. Si vuelves a hacer el ritual en otro momento, puede salir otro.
                     </p>
                   );
@@ -3955,17 +5634,6 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                         {guiaTatuaje.porQue}
                       </p>
                     </div>
-
-                    {resultadoDescubrimiento.Frase_autor && (
-                      <div className="space-y-1.5 border-t border-white/10 pt-4">
-                        <h3 className="font-heading text-xs uppercase tracking-wider text-[#B8BCC2]">
-                          Una frase para recordar
-                        </h3>
-                        <p className="text-sm sm:text-base italic font-serif text-[#F4F1EA] leading-relaxed">
-                          {resultadoDescubrimiento.Frase_autor}
-                        </p>
-                      </div>
-                    )}
 
                     <div className="space-y-1.5 border-t border-white/10 pt-4">
                       <h3 className="font-heading text-xs uppercase tracking-wider text-[#D4A373]">
@@ -4104,278 +5772,383 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
               })()}
             </motion.div>
 
-            <div className="pt-6 border-t border-white/15 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-              <div className="text-xs text-[#B8BCC2]">
-                Tu arquetipo quedó asociado a{' '}
-                <strong className="text-[#F5F5F3] font-medium">
-                  {correo.trim().toLowerCase() || 'tu perfil'}
-                </strong>
-                . Ahora te entregaremos tu Cédula de Autor.
+            {errorCorreoArquetipo && (
+              <div className="p-3.5 bg-[#9E2A2B]/20 border border-[#9E2A2B]/60 rounded-[4px] text-xs text-[#F5F5F3]">
+                {errorCorreoArquetipo}
               </div>
-              <DinkyMotionButton
-                type="button"
-                onClick={() => {
-                  setErrorDescubrimiento(null);
-                  setModo('descubrimiento_filtro');
-                }}
-                className="px-6 py-3 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
-              >
-                Continuar a mi Cédula de Autor
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </DinkyMotionButton>
-            </div>
-          </motion.section>
-        ) : modo === 'descubrimiento_filtro' && resultadoDescubrimiento ? (
-          <motion.section
-            key="filtro-demografico"
-            {...screenMotionProps}
-            className="dinky-paper-sheet p-6 sm:p-8 space-y-6"
-          >
-            <BinderClip align="right" />
-            <div className="space-y-2 border-b border-[#181818]/15 pb-4">
-              <div className="font-heading text-xs uppercase tracking-wider text-[#9E2A2B]">
-                Opcional · Menos de 10 segundos
-              </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[#181818] leading-tight">
-                Un último paso antes de entregarte tu Cédula
-              </h1>
-              <p className="text-sm text-[#55534D]">
-                Solo 4 preguntas rápidas. Puedes saltarlas si prefieres.
-              </p>
-            </div>
+            )}
 
-            <div className="space-y-6">
-              <fieldset className="space-y-2.5">
-                <legend className="text-sm font-medium text-[#181818]">
-                  1. ¿Ya te has tatuado?
-                </legend>
-                <div className="grid grid-cols-2 gap-3">
-                  {YA_TATUADO_OPCIONES.map((op) => {
-                    const activo = yaTatuado === op;
-                    return (
-                      <button
-                        key={op}
+            {(() => {
+              const paqueteRevelacion = construirPaqueteInvitacion({
+                tipo: 'arquetipo',
+                idEnvio: idEnvioActual || undefined,
+                invitacionCodigo: invitacionActivaCodigo || invitacionCodigo,
+                artistaId: invitacionActivaArtistaId,
+                artistaNombre: nombreArtistaDestino,
+                nombre,
+                correo: correo.trim().toLowerCase(),
+                telefono: telefono.trim(),
+                edad,
+                mayorDeEdad: mayorDeEdad === 'Sí' ? true : mayorDeEdad === 'No' ? false : null,
+                yaTatuado,
+                cantidadTatuajes: yaTatuado === 'Sí' ? cantidadTatuajes : '',
+                modificaciones,
+                estiloInteres,
+                estiloInteresOtro:
+                  estiloInteres === 'Otro' ? estiloInteresOtro.trim() : '',
+                tamanoIdeal,
+                bloqueI,
+                bloqueII,
+                bloqueIII,
+                bloqueIV,
+                matizIII,
+                intento1: intento1.trim(),
+                intento2: intento2.trim(),
+                categoriaVerbalizacion,
+                sintesisFigura: calcularSintesisPublica({ intento1, intento2 }),
+                origenesRitual: construirOrigenesRitualActual(),
+                calidadResultado: calidadResultadoRitual || undefined,
+                diagnostico: resultadoDescubrimiento,
+                rangoPresupuesto,
+              });
+              return (
+                <div className="pt-6 border-t border-white/15 space-y-4">
+                  {/* Banner discreto con el perfil, Instagram, portafolio y últimos trabajos del tatuador */}
+                  <TatuadorBannerCard
+                    perfil={invitacionPerfil}
+                    nombreFallback={nombreArtistaDestino}
+                    estudioFallback={perfilEstudioPublico?.nombreTatuador || 'DINKY Estudio de Tatuajes'}
+                    instagramFallback={perfilEstudioPublico?.instagram || ''}
+                    ubicacionFallback={perfilEstudioPublico?.direccion || ''}
+                    arquetipo={resultadoDescubrimiento?.Arquetipo || ''}
+                    estiloRecomendado={resultadoDescubrimiento?.Estilo_recomendado || ''}
+                    tema="oscuro"
+                  />
+
+                  <div className="bg-[#141517] border border-white/15 rounded-[4px] p-4 sm:p-5 space-y-4">
+                    {/* Bloque del código único para compartir o agendar */}
+                    {paqueteRevelacion.idEnvio && (
+                      <div className="bg-[#1C1E21] border border-[#D4A373]/30 rounded-[4px] p-3.5 space-y-2">
+                        <div className="text-[11px] font-heading uppercase tracking-wider text-[#D4A373]">
+                          Resumen de tu cédula · Código para agendar tu cita
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-base sm:text-lg font-bold tracking-wider text-[#F5F5F3] select-all">
+                            {paqueteRevelacion.idEnvio}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <DinkyMotionButton
+                              type="button"
+                              onClick={() => {
+                                const code = paqueteRevelacion.idEnvio ?? '';
+                                if (!code) return;
+                                void navigator.clipboard
+                                  ?.writeText(code)
+                                  .then(() => {
+                                    setCodigoSoloCopiado(true);
+                                    setTimeout(() => setCodigoSoloCopiado(false), 2500);
+                                  })
+                                  .catch(() => {});
+                              }}
+                              className="px-3 py-1.5 bg-[#D4A373] hover:bg-[#C69362] text-[#141517] text-[11px] font-semibold rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
+                            >
+                              {codigoSoloCopiado ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Código copiado
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Copiar solo el código
+                                </>
+                              )}
+                            </DinkyMotionButton>
+                            <DinkyMotionButton
+                              type="button"
+                              onClick={() =>
+                                descargarArchivoExportInvitacion(paqueteRevelacion)
+                              }
+                              className="px-2.5 py-1.5 border border-white/25 bg-transparent hover:bg-white/10 text-[11px] font-medium text-[#F5F5F3] rounded-[4px] inline-flex items-center gap-1 whitespace-nowrap"
+                            >
+                              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                              .txt
+                            </DinkyMotionButton>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-[#B8BCC2] leading-relaxed">
+                          Este es el resumen de tu cédula. Comparte únicamente este código con {nombreArtistaDestino} para que cargue tu ficha directamente.
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="bg-[#1C1E21] border border-[#D4A373]/30 rounded-[4px] p-3.5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-heading uppercase tracking-wider text-[#D4A373]">
+                          Carta I · Papiro ilustrado de tu arquetipo
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <DinkyMotionButton
+                            type="button"
+                            disabled={generandoVistaPrevia}
+                            onClick={() =>
+                              void handleVerVistaPreviaPapiro(
+                                paqueteRevelacion,
+                                'hoja1',
+                                ritualGuardado?.codigoCita,
+                              )
+                            }
+                            className="px-2.5 py-1.5 border border-[#D4A373]/60 bg-transparent hover:bg-white/10 text-[#F4F1EA] text-[11px] font-medium rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60"
+                          >
+                            {generandoVistaPrevia ? 'Preparando...' : 'Ver vista previa'}
+                          </DinkyMotionButton>
+                          <DinkyMotionButton
+                            type="button"
+                            disabled={generandoImagen !== null}
+                            onClick={() =>
+                              void handleDescargarHojaCedula(
+                                paqueteRevelacion,
+                                'hoja1',
+                                ritualGuardado?.codigoCita,
+                              )
+                            }
+                            className="px-3 py-1.5 bg-[#9E2A2B] hover:bg-[#7F2021] text-[#F5F5F3] text-[11px] font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60"
+                          >
+                            <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                            {generandoImagen === 'hoja1'
+                              ? 'Generando...'
+                              : `Descargar (${FORMATOS_CEDULA_IMAGEN[formatoCedulaImagen].etiqueta})`}
+                          </DinkyMotionButton>
+                        </div>
+                      </div>
+                      <div
+                        role="group"
+                        aria-label="Formato para compartir tu arquetipo"
+                        className="flex flex-wrap gap-1.5"
+                      >
+                        {LISTA_FORMATOS_CEDULA.map((f) => {
+                          const activo = formatoCedulaImagen === f.id;
+                          return (
+                            <button
+                              key={f.id}
+                              type="button"
+                              aria-pressed={activo}
+                              onClick={() => {
+                                setFormatoCedulaImagen(f.id);
+                                if (vistaPreviaPapiro?.tipo === 'hoja1') {
+                                  void handleVerVistaPreviaPapiro(
+                                    paqueteRevelacion,
+                                    'hoja1',
+                                    ritualGuardado?.codigoCita,
+                                    f.id,
+                                  );
+                                }
+                              }}
+                              className={`px-2.5 py-1 rounded-[4px] border text-[10px] font-medium transition-colors ${
+                                activo
+                                  ? 'bg-[#D4A373] border-[#D4A373] text-[#141517]'
+                                  : 'bg-[#141517] border-white/15 text-[#B8BCC2] hover:border-[#D4A373]/60'
+                              }`}
+                            >
+                              {f.etiqueta} ({f.subtitulo})
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[11px] text-[#B8BCC2] leading-relaxed">
+                        Incluye la ilustración de tu arquetipo, las 4 cartas que elegiste, referencia cultural, frase de autor y datos de contacto de {nombreArtistaDestino}. Lista para compartir en redes.
+                      </p>
+                      {vistaPreviaPapiro?.tipo === 'hoja1' && (
+                        <div className="pt-2 space-y-2">
+                          <img
+                            src={vistaPreviaPapiro.url}
+                            alt="Vista previa de tu Cédula de Arquetipo en papiro ilustrado"
+                            className="w-full max-w-[340px] mx-auto rounded-[4px] border border-[#D4A373]/50 shadow-[0_12px_28px_rgba(0,0,0,0.5)] block"
+                          />
+                          <div className="text-center">
+                            <button
+                              type="button"
+                              onClick={() => setVistaPreviaPapiro(null)}
+                              className="text-[11px] text-[#B8BCC2] hover:text-[#F5F5F3] underline"
+                            >
+                              Ocultar vista previa
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      {avisoImagen && (
+                        <p className="text-[11px] text-[#4ADE80] font-medium">
+                          {avisoImagen}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+                        <div className="text-xs font-heading uppercase tracking-wider text-[#D4A373]">
+                          {whatsappRitualEnviado
+                            ? `WhatsApp listo para ${nombreArtistaDestino}`
+                            : 'Envía tu cédula a tu WhatsApp o escríbenos'}
+                        </div>
+                        {ritualGuardado?.codigoCita && (
+                          <div className="text-[11px] text-[#B8BCC2]">
+                            Código de cita: {ritualGuardado.codigoCita}
+                          </div>
+                        )}
+                      </div>
+
+                      <p className="text-xs text-[#F4F1EA]/85 leading-relaxed">
+                        Guarda tu resultado en tu propio WhatsApp junto con el contacto de{' '}
+                        <strong className="text-[#F5F5F3]">{nombreArtistaDestino}</strong>, o escríbele directamente cuando quieras seguir con tu diseño personalizado.
+                        {paqueteRevelacion.idEnvio
+                          ? ` Si luego agendas cita, se actualizará esta misma referencia (${paqueteRevelacion.idEnvio}).`
+                          : ''}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <a
+                        href={construirWhatsAppCedulaSoloArquetipo({
+                          telefonoCliente: telefono,
+                          nombreCliente: nombre.trim() || 'Invitado',
+                          paquete: paqueteRevelacion,
+                          nombreArtista: nombreArtistaDestino,
+                          whatsappArtista: whatsappArtistaDestino,
+                          instagramArtista: instagramArtistaDestino,
+                          correoArtista: correoArtistaDestino,
+                          ubicacionArtista: ubicacionArtistaDestino,
+                          portafolioUrl: portafolioArtistaDestino,
+                          horariosArtista: horariosArtistaDestino,
+                          modalidadesServicio: modalidadesArtistaDestino,
+                          condicionesPersonalizadas: condicionesArtistaDestino,
+                          urlAgenda: construirUrlAgendaActual(),
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-4 py-2.5 bg-[#D4A373] hover:bg-[#C69362] text-[#141517] text-xs font-semibold rounded-[4px] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                      >
+                        <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        Guardar cédula en mi WhatsApp
+                      </a>
+
+                      <a
+                        href={construirWhatsAppResumenCortoArtista({
+                          whatsappArtista: whatsappArtistaDestino,
+                          nombreArtista: nombreArtistaDestino,
+                          paquete: paqueteRevelacion,
+                          codigoCita: ritualGuardado?.codigoCita,
+                          modalidadesServicio: modalidadesArtistaDestino,
+                          condicionesPersonalizadas: condicionesArtistaDestino,
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => {
+                          setWhatsappRitualEnviado(true);
+                          if (paqueteRevelacion.idEnvio) {
+                            sincronizarCaptura('arquetipo_listo', {
+                              ID_envio: paqueteRevelacion.idEnvio,
+                              WhatsApp_abierto: true,
+                            });
+                          }
+                        }}
+                        className="px-4 py-2.5 border border-[#4ADE80]/45 bg-[#14532D]/50 hover:bg-[#14532D]/75 text-xs font-semibold text-[#DCFCE7] rounded-[4px] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                      >
+                        <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        Escribir a {nombreArtistaDestino}
+                      </a>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <a
+                        href={construirEnlaceMailtoExport(
+                          paqueteRevelacion,
+                          correoArtistaDestino,
+                        )}
+                        className="px-4 py-2 border border-white/25 bg-white/10 hover:bg-white/20 text-xs font-semibold text-[#F5F5F3] rounded-[4px] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                      >
+                        <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        Enviar por correo
+                      </a>
+
+                      <DinkyMotionButton
                         type="button"
                         onClick={() => {
-                          setYaTatuado(op);
-                          if (op === 'No') setCantidadTatuajes('');
+                          void navigator.clipboard
+                            ?.writeText(
+                              formatearMensajeExportInvitacion(paqueteRevelacion),
+                            )
+                            .then(() => {
+                              setResumenCopiado(true);
+                              setTimeout(() => setResumenCopiado(false), 2500);
+                            })
+                            .catch(() => {});
                         }}
-                        className={`p-3.5 text-sm border rounded-[4px] transition-colors font-medium ${
-                          activo
-                            ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
-                            : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
-                        }`}
+                        className="px-4 py-2 border border-white/20 bg-transparent hover:bg-white/10 text-xs font-medium text-[#F5F5F3] rounded-[4px] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                       >
-                        {op}
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
+                        {resumenCopiado ? (
+                          <>
+                            <Check className="w-4 h-4 text-[#4ADE80]" aria-hidden="true" />
+                            Copiado
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-4 h-4" aria-hidden="true" />
+                            Copiar resumen
+                          </>
+                        )}
+                      </DinkyMotionButton>
 
-              {yaTatuado === 'Sí' && (
-                <fieldset className="space-y-2.5">
-                  <legend className="text-sm font-medium text-[#181818]">
-                    2. ¿Cuántos aproximadamente?
-                  </legend>
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {CANTIDAD_TATUAJES_OPCIONES.map((op) => {
-                      const activo = cantidadTatuajes === op;
-                      return (
-                        <button
-                          key={op}
-                          type="button"
-                          onClick={() => setCantidadTatuajes(op)}
-                          className={`p-3 text-sm border rounded-[4px] transition-colors font-medium ${
-                            activo
-                              ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
-                              : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
-                          }`}
-                        >
-                          {op}
-                        </button>
-                      );
-                    })}
+                      <DinkyMotionButton
+                        type="button"
+                        onClick={() =>
+                          descargarArchivoExportInvitacion(paqueteRevelacion)
+                        }
+                        className="px-4 py-2 border border-white/20 bg-transparent hover:bg-white/10 text-xs font-medium text-[#F5F5F3] rounded-[4px] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                      >
+                        <Download className="w-4 h-4" aria-hidden="true" />
+                        Descargar .txt
+                      </DinkyMotionButton>
+                    </div>
                   </div>
-                </fieldset>
-              )}
 
-              <fieldset className="space-y-2.5">
-                <legend className="text-sm font-medium text-[#181818]">
-                  {yaTatuado === 'Sí' ? '3.' : '2.'} ¿Tienes alguna modificación corporal?
-                </legend>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {MODIFICACIONES_OPCIONES.map((op) => {
-                    const activo = modificaciones === op;
-                    return (
-                      <button
-                        key={op}
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div className="text-xs text-[#B8BCC2]">
+                      Perfil:{' '}
+                      <strong className="text-[#F5F5F3] font-medium">
+                        {correo.trim().toLowerCase() || 'invitado'}
+                      </strong>
+                      {ritualGuardado?.codigoCita && (
+                        <>
+                          {' '}· Código:{' '}
+                          <span className="font-mono text-[#D4A373] font-semibold">
+                            {ritualGuardado.codigoCita}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-3">
+                      <DinkyMotionButton
                         type="button"
-                        onClick={() => setModificaciones(op)}
-                        className={`p-3 text-sm border rounded-[4px] transition-colors font-medium ${
-                          activo
-                            ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
-                            : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
-                        }`}
+                        disabled={enviandoCorreoArquetipo}
+                        onClick={() => void handleSoloQueriaDescubrir()}
+                        className="px-5 py-3 border border-white/25 text-xs sm:text-sm font-medium text-[#F5F5F3] hover:bg-white/10 rounded-[4px] transition-colors whitespace-nowrap disabled:opacity-60"
                       >
-                        {op}
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
+                        Solo quería descubrir
+                      </DinkyMotionButton>
 
-              <fieldset className="space-y-2.5">
-                <legend className="text-sm font-medium text-[#181818]">
-                  {yaTatuado === 'Sí' ? '4.' : '3.'} ¿Qué te interesa más para tu próximo tatuaje?
-                </legend>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {ESTILO_INTERES_OPCIONES.map((op) => {
-                    const activo = estiloInteres === op;
-                    return (
-                      <button
-                        key={op}
+                      <DinkyMotionButton
                         type="button"
-                        onClick={() => setEstiloInteres(op)}
-                        className={`p-3 text-sm border rounded-[4px] transition-colors font-medium ${
-                          activo
-                            ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_8px_16px_rgba(158,42,43,0.16)]'
-                            : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818]'
-                        }`}
+                        onClick={handleAgendarConArquetipo}
+                        className="px-6 py-3 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
                       >
-                        {op}
-                      </button>
-                    );
-                  })}
+                        Quiero agendar
+                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                      </DinkyMotionButton>
+                    </div>
+                  </div>
                 </div>
-              </fieldset>
-            </div>
-
-            <div className="pt-5 border-t border-[#181818]/15 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
-              <DinkyMotionButton
-                type="button"
-                disabled={guardandoFiltro}
-                onClick={() => void handleGuardarFiltroDemografico(true)}
-                className="px-5 py-2.5 border border-[#181818]/25 bg-[#F4F1EA] hover:bg-white text-xs sm:text-sm font-medium text-[#181818] rounded-[4px] transition-colors whitespace-nowrap disabled:opacity-50"
-              >
-                Prefiero no responder
-              </DinkyMotionButton>
-
-              <DinkyMotionButton
-                type="button"
-                disabled={guardandoFiltro}
-                onClick={() => void handleGuardarFiltroDemografico(false)}
-                className="px-6 py-2.5 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50"
-              >
-                {guardandoFiltro ? 'Guardando...' : 'Ver mi Cédula de Autor'}
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </DinkyMotionButton>
-            </div>
-          </motion.section>
-        ) : modo === 'descubrimiento_cedula' && resultadoDescubrimiento ? (
-          <motion.section
-            key="cedula-autor-publica"
-            {...screenMotionProps}
-            className="space-y-6"
-          >
-            {(() => {
-              const correoLimpioCedula = correo.trim().toLowerCase();
-              const sintesis = calcularSintesisPublica({ intento1, intento2 });
-              const notasPreview = [
-                sintesis ? `Síntesis figura: ${sintesis}` : '',
-                intento1.trim() ? `Intento 1: ${intento1.trim()}` : '',
-                intento2.trim() ? `Intento 2: ${intento2.trim()}` : '',
-                categoriaVerbalizacion ? `Categoría: ${categoriaVerbalizacion}` : '',
-              ]
-                .filter(Boolean)
-                .join('\n');
-              const sesionCedulaPreview: Sesion = {
-                ID_sesion: ritualGuardado?.sesionId || 'RITUAL',
-                Cliente_ID: ritualGuardado?.clienteId || 'CLI-RITUAL',
-                Correo_cliente: correoLimpioCedula,
-                Fecha_sesión: fechaTentativa || new Date().toISOString().slice(0, 10),
-                Bloque_I: bloqueI,
-                Bloque_II: bloqueII,
-                Bloque_III: bloqueIII,
-                Bloque_IV: bloqueIV,
-                Matiz_III: matizIII,
-                Detalle_V: '',
-                Origen_V: '',
-                Transformación_V: '',
-                Nombre_V: sintesis,
-                Notas_sesión: notasPreview,
-                Estilo: resultadoDescubrimiento.Estilo_recomendado,
-                Tamaño: resultadoDescubrimiento.Tamaño_recomendado,
-                Zona: piezasCita[0]?.Zona || zonaCuerpo || 'Por definir',
-                Sesiones_estimadas: resultadoDescubrimiento.Sesiones_recomendadas,
-                Nivel_detalle: '',
-                Cover_up: '',
-                Monto_acordado: '',
-                Tipo_monto: '',
-                Notas_pago: '',
-                Presupuesto_cliente: rangoPresupuesto,
-                Analisis_presupuesto: '',
-                Estado: 'Pendiente',
-                Arquetipo: resultadoDescubrimiento.Arquetipo,
-                Consistencia: resultadoDescubrimiento.Consistencia,
-                Estilo_recomendado: resultadoDescubrimiento.Estilo_recomendado,
-                Tamaño_recomendado: resultadoDescubrimiento.Tamaño_recomendado,
-                Sesiones_recomendadas: resultadoDescubrimiento.Sesiones_recomendadas,
-                Presupuesto_estimado: resultadoDescubrimiento.Presupuesto_estimado,
-                Frase_autor: resultadoDescubrimiento.Frase_autor,
-                Codigo_cita: ritualGuardado?.codigoCita,
-              };
-              const clienteCedulaPreview: Cliente = {
-                ID_cliente: ritualGuardado?.clienteId || 'CLI-RITUAL',
-                Nombre: nombre.trim() || correoLimpioCedula,
-                Correo: correoLimpioCedula,
-                Teléfono: telefono.trim(),
-                Nro_cedula: '',
-                Edad: edadValida,
-                Género: '',
-                Canal_captacion: '',
-                Alergias: '',
-                Consentimiento: true,
-                Timestamp_consentimiento: new Date().toISOString(),
-                Tipo_cliente: 'Nuevo',
-                Notas: '',
-                Estilo_deseado: resultadoDescubrimiento.Estilo_recomendado,
-                Color_deseado: '',
-                Nivel_detalle_deseado: '',
-                Imagen_referencia_url: '',
-                Fecha_registro: new Date().toISOString(),
-                Ya_tatuado: yaTatuado || undefined,
-                Cantidad_tatuajes: yaTatuado === 'Sí' ? cantidadTatuajes || undefined : undefined,
-                Modificaciones: modificaciones || undefined,
-                Estilo_interes: estiloInteres || undefined,
-              };
-              return (
-                <CedulaAutorCard
-                  sesion={sesionCedulaPreview}
-                  cliente={clienteCedulaPreview}
-                />
               );
             })()}
-
-            <div className="bg-[#232629]/95 text-[#F5F5F3] border border-[#6E7378] rounded-[4px] p-5 sm:p-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-              <DinkyMotionButton
-                type="button"
-                disabled={enviandoCorreoArquetipo}
-                onClick={() => void handleSoloQueriaDescubrir()}
-                className="px-5 py-3 border border-white/25 text-xs sm:text-sm font-medium text-[#F5F5F3] hover:bg-white/10 rounded-[4px] transition-colors whitespace-nowrap disabled:opacity-60"
-              >
-                Solo quería descubrir
-              </DinkyMotionButton>
-
-              <DinkyMotionButton
-                type="button"
-                onClick={handleAgendarConArquetipo}
-                className="px-6 py-3 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
-              >
-                Quiero agendar
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </DinkyMotionButton>
-            </div>
           </motion.section>
         ) : (
           <motion.section
@@ -4439,6 +6212,16 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                     <dd className="font-medium text-[#141413] mt-0.5">{bloqueIV}</dd>
                   </div>
                 </dl>
+
+                <div className="pt-3 border-t border-[#181818]/10 flex items-start gap-2 text-xs text-[#166534]">
+                  <MessageCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <p className="leading-relaxed">
+                    <strong>Tus datos y respuestas previas ya están incluidos.</strong>{' '}
+                    Al confirmar tu cita se actualizará tu misma solicitud
+                    {idEnvioActual ? ` (Ref. ${idEnvioActual})` : ''} y tendrás tu resumen listo para compartir con{' '}
+                    <strong>{nombreArtistaDestino}</strong> sin volver a llenar lo que ya completaste.
+                  </p>
+                </div>
               </div>
             )}
 
@@ -4866,12 +6649,12 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                     type="button"
                     onClick={() => {
                       setError(null);
-                      setModo('descubrimiento_cedula');
+                      setModo('descubrimiento_revelacion');
                     }}
                     className="px-4 py-2.5 border border-[#181818]/25 bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] hover:bg-white transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                    Volver a mi Cédula
+                    Volver a mi arquetipo
                   </DinkyMotionButton>
                 ) : (
                   <div />
@@ -4892,7 +6675,13 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                     disabled={enviando}
                     className="px-6 py-3 bg-[#9E2A2B] text-[#F5F5F3] text-sm font-semibold rounded-[4px] hover:bg-[#822223] disabled:opacity-60 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
                   >
-                    {enviando ? 'Enviando solicitud...' : 'Enviar solicitud'}
+                    {enviando
+                      ? 'Confirmando solicitud...'
+                      : whatsappArtistaDestino
+                        ? tieneDescubrimientoPreseleccionado && whatsappRitualEnviado
+                          ? 'Confirmar y actualizar en WhatsApp'
+                          : 'Confirmar y enviar por WhatsApp'
+                        : 'Enviar solicitud'}
                   </DinkyMotionButton>
                 )}
               </div>

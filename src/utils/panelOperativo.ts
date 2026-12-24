@@ -37,6 +37,7 @@ export type DestinoRecordatorio =
       filtroEspecial?: FiltroEspecialSesion;
     }
   | { vista: 'clientes'; filtroRitualRecurrente?: boolean }
+  | { vista: 'inventario' }
   | { vista: 'backup' }
   | { vista: 'errores' };
 

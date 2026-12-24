@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
+  Check,
   CheckCircle2,
   Eraser,
   FileSignature,
@@ -13,16 +14,14 @@ import {
   CANAL_CAPTACION_OTRO_PREFIX,
   CANAL_CAPTACION_PUBLICO_OPCIONES,
   COLOR_DESEADO_OPCIONES,
-  CONDICION_PIEL_OPCIONES,
   CONSENTIMIENTO_TEXTO,
   Cliente,
   ESTILO_DESEADO_OPCIONES,
   GENERO_OPCIONES,
   NIVEL_DETALLE_DESEADO_OPCIONES,
-  SI_NO_NO_SE_OPCIONES,
-  SI_NO_OPCIONES,
   Sesion,
 } from '../types/dinky';
+
 import {
   comprimirFotoCedula,
   detectarEsMenorDeEdad,
@@ -31,6 +30,76 @@ import {
   formatearTamanoAproxKB,
 } from '../utils/imagenConsulta';
 import { BinderClip, DinkyMotionButton } from './DinkyMotifs';
+
+const BIOSEGURIDAD_CASILLAS_OPCIONES = [
+  'Sí',
+  'No',
+  'No lo sé',
+  'No aplica',
+] as const;
+
+interface CasillasBioseguridadProps {
+  label: string;
+  value: string;
+  onChange: (nuevoValor: string) => void;
+  disabled?: boolean;
+}
+
+const CasillasBioseguridad: React.FC<CasillasBioseguridadProps> = ({
+  label,
+  value,
+  onChange,
+  disabled = false,
+}) => {
+  return (
+    <fieldset className="p-3 dinky-paper-inset rounded-[4px] border border-[#181818]/15 space-y-2">
+      <legend className="text-xs font-semibold text-[#181818] px-1">
+        {label}
+      </legend>
+      <div
+        role="group"
+        aria-label={label}
+        className="grid grid-cols-2 sm:grid-cols-4 gap-1.5"
+      >
+        {BIOSEGURIDAD_CASILLAS_OPCIONES.map((op) => {
+          const activo = value === op;
+          const estiloActivo =
+            op === 'Sí'
+              ? 'border-[#9E2A2B] bg-[#9E2A2B] text-[#F5F5F3]'
+              : op === 'No'
+                ? 'border-[#166534] bg-[#166534] text-[#F5F5F3]'
+                : 'border-[#181818] bg-[#E6DEC8] text-[#181818]';
+          return (
+            <button
+              key={op}
+              type="button"
+              disabled={disabled}
+              aria-pressed={activo}
+              onClick={() => onChange(activo ? '' : op)}
+              className={`px-2 py-2 border rounded-[4px] text-xs font-medium transition-colors flex items-center justify-center gap-1.5 select-none disabled:opacity-50 ${
+                activo
+                  ? estiloActivo
+                  : 'border-[#181818]/20 bg-white/80 text-[#55534D] hover:border-[#181818]/50 hover:text-[#181818]'
+              }`}
+            >
+              <span
+                className={`w-3.5 h-3.5 rounded-[2px] border flex items-center justify-center shrink-0 ${
+                  activo
+                    ? 'border-current bg-white/15'
+                    : 'border-[#181818]/35 bg-white'
+                }`}
+                aria-hidden="true"
+              >
+                {activo && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+              </span>
+              <span className="truncate">{op}</span>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+};
 
 interface FotoCedulaCaptureProps {
   id: string;
@@ -748,114 +817,56 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
-                  Anticoagulantes
-                </label>
-                <select
+            <div className="space-y-2.5">
+              <p className="text-[11px] text-[#55534D]">
+                Toca la casilla que aplique en cada pregunta. Puedes volver a tocarla para desmarcarla.
+              </p>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                <CasillasBioseguridad
+                  label="Anticoagulantes"
                   value={anticoagulantes}
-                  onChange={(e) => setAnticoagulantes(e.target.value)}
-                  className="dinky-input-paper w-full px-3 py-2 text-sm"
-                >
-                  <option value="">Selecciona...</option>
-                  {SI_NO_OPCIONES.map((op) => (
-                    <option key={op} value={op}>{op}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
-                  Condición de piel
-                </label>
-                <select
+                  onChange={setAnticoagulantes}
+                  disabled={guardando}
+                />
+                <CasillasBioseguridad
+                  label="Condición de piel"
                   value={condicionPiel}
-                  onChange={(e) => setCondicionPiel(e.target.value)}
-                  className="dinky-input-paper w-full px-3 py-2 text-sm"
-                >
-                  <option value="">Selecciona...</option>
-                  {CONDICION_PIEL_OPCIONES.map((op) => (
-                    <option key={op} value={op}>{op}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
-                  Enfermedad sanguínea
-                </label>
-                <select
+                  onChange={setCondicionPiel}
+                  disabled={guardando}
+                />
+                <CasillasBioseguridad
+                  label="Enfermedad sanguínea"
                   value={enfermedadSanguinea}
-                  onChange={(e) => setEnfermedadSanguinea(e.target.value)}
-                  className="dinky-input-paper w-full px-3 py-2 text-sm"
-                >
-                  <option value="">Selecciona...</option>
-                  {SI_NO_NO_SE_OPCIONES.map((op) => (
-                    <option key={op} value={op}>{op}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
-                  Medicamentos actuales
-                </label>
-                <select
+                  onChange={setEnfermedadSanguinea}
+                  disabled={guardando}
+                />
+                <CasillasBioseguridad
+                  label="Medicamentos actuales"
                   value={medicamentos}
-                  onChange={(e) => setMedicamentos(e.target.value)}
-                  className="dinky-input-paper w-full px-3 py-2 text-sm"
-                >
-                  <option value="">Selecciona...</option>
-                  {SI_NO_OPCIONES.map((op) => (
-                    <option key={op} value={op}>{op}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
-                  Embarazo / lactancia
-                </label>
-                <select
+                  onChange={setMedicamentos}
+                  disabled={guardando}
+                />
+                <CasillasBioseguridad
+                  label="Embarazo / lactancia"
                   value={embarazoLactancia}
-                  onChange={(e) => setEmbarazoLactancia(e.target.value)}
-                  className="dinky-input-paper w-full px-3 py-2 text-sm"
-                >
-                  <option value="">Selecciona...</option>
-                  {SI_NO_NO_SE_OPCIONES.map((op) => (
-                    <option key={op} value={op}>{op}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
-                  Diabetes
-                </label>
-                <select
+                  onChange={setEmbarazoLactancia}
+                  disabled={guardando}
+                />
+                <CasillasBioseguridad
+                  label="Diabetes"
                   value={diabetes}
-                  onChange={(e) => setDiabetes(e.target.value)}
-                  className="dinky-input-paper w-full px-3 py-2 text-sm"
-                >
-                  <option value="">Selecciona...</option>
-                  {SI_NO_NO_SE_OPCIONES.map((op) => (
-                    <option key={op} value={op}>{op}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
-                  Epilepsia / convulsiones
-                </label>
-                <select
+                  onChange={setDiabetes}
+                  disabled={guardando}
+                />
+                <CasillasBioseguridad
+                  label="Epilepsia / convulsiones"
                   value={epilepsia}
-                  onChange={(e) => setEpilepsia(e.target.value)}
-                  className="dinky-input-paper w-full px-3 py-2 text-sm"
-                >
-                  <option value="">Selecciona...</option>
-                  {SI_NO_NO_SE_OPCIONES.map((op) => (
-                    <option key={op} value={op}>{op}</option>
-                  ))}
-                </select>
+                  onChange={setEpilepsia}
+                  disabled={guardando}
+                />
               </div>
               {medicamentos === 'Sí' && (
-                <div className="sm:col-span-2">
+                <div>
                   <label className="block text-xs font-medium text-[#181818] mb-1">
                     ¿Qué medicamento toma?
                   </label>
@@ -863,6 +874,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
                     type="text"
                     value={medicamentosDetalle}
                     onChange={(e) => setMedicamentosDetalle(e.target.value)}
+                    placeholder="Indica el nombre y dosis aproximada"
                     className="dinky-input-paper w-full px-3 py-2 text-sm"
                   />
                 </div>

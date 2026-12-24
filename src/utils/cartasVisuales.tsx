@@ -511,3 +511,117 @@ export const CartaRitualOpcion: React.FC<{
     </div>
   );
 };
+
+export interface IlustracionArquetipoConfig {
+  arquetipo: string;
+  estiloVisual: string;
+  imagenUrl: string;
+  alt: string;
+  descripcionCorta: string;
+}
+
+export const ILUSTRACIONES_ARQUETIPOS: Record<string, IlustracionArquetipoConfig> = {
+  Estructuralista: {
+    arquetipo: 'Estructuralista',
+    estiloVisual: 'Línea fina · Geométrico',
+    imagenUrl: '/arquetipos/estructuralista.jpg',
+    alt: 'Ilustración a tinta fina y geometría sagrada del arquetipo Estructuralista',
+    descripcionCorta: 'Poliedro, brújula y retícula arquitectónica en trazo fino.',
+  },
+  Alquimista: {
+    arquetipo: 'Alquimista',
+    estiloVisual: 'Orgánico · Fluido',
+    imagenUrl: '/arquetipos/alquimista.jpg',
+    alt: 'Ilustración orgánica a tinta fluida del arquetipo Alquimista',
+    descripcionCorta: 'Metamorfosis botánica en tinta fluida y media luna.',
+  },
+  Centinela: {
+    arquetipo: 'Centinela',
+    estiloVisual: 'Blackwork · Alto contraste',
+    imagenUrl: '/arquetipos/centinela.jpg',
+    alt: 'Ilustración blackwork de alto contraste del arquetipo Centinela',
+    descripcionCorta: 'Búho vigilante y escudo con ojo en blackwork saturado.',
+  },
+  'Nómada': {
+    arquetipo: 'Nómada',
+    estiloVisual: 'Línea fina · Espacios abiertos',
+    imagenUrl: '/arquetipos/nomada.jpg',
+    alt: 'Ilustración minimalista a tinta fina del arquetipo Nómada',
+    descripcionCorta: 'Horizonte abierto, golondrina en vuelo y estrella cardinal.',
+  },
+  Ancla: {
+    arquetipo: 'Ancla',
+    estiloVisual: 'Símbolo · Línea fina',
+    imagenUrl: '/arquetipos/ancla.jpg',
+    alt: 'Ilustración simbólica a tinta fina del arquetipo Ancla',
+    descripcionCorta: 'Ancla clásica entrelazada con olivo en puntillismo fino.',
+  },
+  Observador: {
+    arquetipo: 'Observador',
+    estiloVisual: 'Flash clásico · Dotwork',
+    imagenUrl: '/arquetipos/observador.jpg',
+    alt: 'Ilustración flash clásica a tinta y puntillismo del arquetipo Observador',
+    descripcionCorta: 'Reloj de arena y ojo sereno en estilo flash con dotwork.',
+  },
+};
+
+export function obtenerIlustracionArquetipo(
+  arquetipo: string,
+): IlustracionArquetipoConfig | undefined {
+  const limpio = (arquetipo ?? '').trim();
+  if (!limpio) return undefined;
+  return ILUSTRACIONES_ARQUETIPOS[limpio];
+}
+
+export const ArquetipoIlustracion: React.FC<{
+  arquetipo: string;
+  className?: string;
+}> = ({ arquetipo, className = '' }) => {
+  const cfg = obtenerIlustracionArquetipo(arquetipo);
+  const [errorCarga, setErrorCarga] = useState(false);
+
+  useEffect(() => {
+    setErrorCarga(false);
+  }, [cfg?.imagenUrl]);
+
+  if (!cfg || errorCarga) {
+    return (
+      <div
+        className={`relative aspect-[3/4] w-full rounded-[4px] border border-[#D4A373]/40 bg-[#F3EFE6] text-[#181818] flex flex-col items-center justify-center p-6 text-center gap-3 ${className}`}
+      >
+        <svg viewBox="0 0 80 80" className="w-16 h-16 stroke-[#181818]/80" fill="none" aria-hidden="true">
+          <circle cx="40" cy="40" r="28" strokeWidth="1.2" />
+          <polygon points="40,14 64,40 40,66 16,40" strokeWidth="1.2" />
+          <circle cx="40" cy="40" r="4" fill="#9E2A2B" stroke="none" />
+        </svg>
+        <div className="space-y-1">
+          <div className="font-display text-lg font-bold uppercase tracking-wide">
+            {arquetipo}
+          </div>
+          {cfg && (
+            <div className="text-xs text-[#55534D]">{cfg.estiloVisual}</div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <figure className={`space-y-2.5 ${className}`}>
+      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[4px] border border-[#D4A373]/45 bg-[#F3EFE6] shadow-[0_14px_30px_rgba(0,0,0,0.45)]">
+        <img
+          src={cfg.imagenUrl}
+          alt={cfg.alt}
+          referrerPolicy="no-referrer"
+          onError={() => setErrorCarga(true)}
+          className="w-full h-full object-cover block"
+        />
+      </div>
+      <figcaption className="text-[11px] text-[#B8BCC2] leading-snug text-center">
+        <span className="text-[#D4A373] font-medium">{cfg.estiloVisual}</span>
+        <span aria-hidden="true"> · </span>
+        <span>{cfg.descripcionCorta}</span>
+      </figcaption>
+    </figure>
+  );
+};
