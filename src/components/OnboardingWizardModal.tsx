@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,6 +7,10 @@ import {
   CheckCircle2,
   User,
 } from 'lucide-react';
+import {
+  reproducirEfecto,
+  reproducirNotificacionSonora,
+} from '../utils/audioRitual';
 import {
   guardarParametrosEstudio,
   guardarPerfilEstudio,
@@ -50,6 +55,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
   correoDefecto,
   onCompletado,
 }) => {
+  const reducedMotion = useReducedMotion();
   const [paso, setPaso] = useState<0 | 1 | 2 | 3>(0);
   const [saludoBienvenida] = useState<string>(() =>
     obtenerSaludoBienvenidaAleatorio(),
@@ -171,6 +177,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
         guardarPerfilEstudio(perfilAGuardar),
       ]);
 
+      reproducirNotificacionSonora('agendado', { forzar: true });
       onCompletado({
         parametros: paramsGuardados,
         perfil: resPerfil.perfil,
@@ -187,17 +194,33 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
   };
 
   return (
-    <div
+    <motion.div
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-titulo"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: reducedMotion ? 0.15 : 0.35 }}
       className="fixed inset-0 z-50 bg-[#141517]/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
     >
-      <div className="dinky-paper-sheet w-full max-w-2xl p-6 sm:p-8 space-y-6 my-auto">
+      <motion.div
+        initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 18, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: reducedMotion ? 0.15 : 0.45, ease: [0.16, 1, 0.3, 1] }}
+        className="dinky-paper-sheet w-full max-w-2xl p-6 sm:p-8 space-y-6 my-auto"
+      >
         <BinderClip />
 
+        <AnimatePresence mode="wait">
         {paso === 0 ? (
-          <div className="py-6 sm:py-8 text-center space-y-6">
+          <motion.div
+            key="onboarding-paso-0"
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+            transition={{ duration: reducedMotion ? 0.15 : 0.32, ease: [0.16, 1, 0.3, 1] }}
+            className="py-6 sm:py-8 text-center space-y-6"
+          >
             <span className="inline-block text-[11px] font-heading uppercase tracking-[0.22em] text-[#9E2A2B] font-semibold">
               DINKY Estudio de Tatuajes
             </span>
@@ -213,16 +236,26 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             <div className="pt-2">
               <DinkyMotionButton
                 type="button"
-                onClick={() => setPaso(1)}
+                onClick={() => {
+                  reproducirEfecto('papyrus-write', { forzar: true });
+                  setPaso(1);
+                }}
                 className="px-6 py-2.5 bg-[#9E2A2B] hover:bg-[#7F1D1D] text-[#F5F5F3] text-sm font-semibold rounded-[4px] inline-flex items-center gap-2 transition-colors"
               >
                 Comenzar
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </DinkyMotionButton>
             </div>
-          </div>
+          </motion.div>
         ) : (
-        <>
+        <motion.div
+          key={`onboarding-paso-${paso}`}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 14 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -12 }}
+          transition={{ duration: reducedMotion ? 0.15 : 0.28, ease: [0.16, 1, 0.3, 1] }}
+          className="space-y-6"
+        >
         <div className="space-y-2 border-b border-[#181818]/15 pb-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-heading uppercase tracking-[0.16em] text-[#9E2A2B] font-semibold">
@@ -269,8 +302,11 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <button
               type="button"
-              onClick={() => setModo('independiente')}
-              className={`p-5 rounded-[4px] border-2 text-left transition-all space-y-2.5 ${
+              onClick={() => {
+                setModo('independiente');
+                reproducirEfecto('select', { forzar: true });
+              }}
+              className={`p-5 rounded-[4px] border-2 text-left transition-all space-y-2.5 hover:-translate-y-0.5 ${
                 modo === 'independiente'
                   ? 'border-[#9E2A2B] bg-[#FDF8F6] shadow-sm'
                   : 'border-[#181818]/15 bg-white/70 hover:border-[#181818]/35'
@@ -292,8 +328,11 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
 
             <button
               type="button"
-              onClick={() => setModo('estudio')}
-              className={`p-5 rounded-[4px] border-2 text-left transition-all space-y-2.5 ${
+              onClick={() => {
+                setModo('estudio');
+                reproducirEfecto('select', { forzar: true });
+              }}
+              className={`p-5 rounded-[4px] border-2 text-left transition-all space-y-2.5 hover:-translate-y-0.5 ${
                 modo === 'estudio'
                   ? 'border-[#9E2A2B] bg-[#FDF8F6] shadow-sm'
                   : 'border-[#181818]/15 bg-white/70 hover:border-[#181818]/35'
@@ -614,9 +653,10 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             </DinkyMotionButton>
           )}
         </div>
-        </>
+        </motion.div>
         )}
-      </div>
-    </div>
+        </AnimatePresence>
+      </motion.div>
+    </motion.div>
   );
 };

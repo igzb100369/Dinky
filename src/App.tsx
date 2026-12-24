@@ -28,7 +28,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { MotionConfig } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { AgendaView } from './components/AgendaView';
 import { ArtistasView } from './components/ArtistasView';
 import { AuthGate, resolverPerfilPanel } from './components/AuthGate';
@@ -59,10 +59,24 @@ import {
 } from './components/GoogleCalendarConfirmModal';
 import { HoyView } from './components/HoyView';
 import { IntegracionesView } from './components/IntegracionesView';
+import {
+  debeMostrarIntroPrimeraVez,
+  IntroPrimeraVezOverlay,
+} from './components/IntroPrimeraVezOverlay';
 import { InventarioView } from './components/InventarioView';
 import { ManualProcedimientoView } from './components/ManualProcedimientoView';
+import {
+  ControlSonidoEstudio,
+  type NotificacionPortalItem,
+  NotificacionesPortalStack,
+} from './components/NotificacionesPortal';
 import { OnboardingWizardModal } from './components/OnboardingWizardModal';
 import { PerfilEstudioView } from './components/PerfilEstudioView';
+import {
+  desbloquearAudioInteraccion,
+  reproducirNotificacionSonora,
+  type TipoNotificacionSonora,
+} from './utils/audioRitual';
 import {
   esUrlEnModoInvitado,
   leerCodigoInvitacionUrl,
@@ -122,6 +136,8 @@ import {
 } from './types/dinky';
 import {
   type DestinoRecordatorio,
+  esMismaFechaHoy,
+  fechaLocalHoyYYYYMMDD,
   type FiltroEspecialSesion,
 } from './utils/panelOperativo';
 
@@ -383,6 +399,70 @@ function PanelTatuador({
   const [identidadVerificada, setIdentidadVerificada] = useState<
     'verificando' | 'autorizado' | 'denegado'
   >('verificando');
+  const [notificaciones, setNotificaciones] = useState<NotificacionPortalItem[]>([]);
+  const sesionesVistasRef = useRef<Set<string> | null>(null);
+  const recordatorioSesionHechoRef = useRef(false);
+
+  const descartarNotificacion = useCallback((id: string) => {
+    setNotificaciones((prev) => prev.filter((n) => n.id !== id));
+  }, []);
+
+  const agregarNotificacion = useCallback(
+    (
+      item: Omit<NotificacionPortalItem, 'id' | 'creadaEn'>,
+      opts?: { silenciarSonido?: boolean; forzarSonido?: boolean },
+    ) => {
+      const id = `notif-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const nueva: NotificacionPortalItem = {
+        ...item,
+        id,
+        creadaEn: Date.now(),
+      };
+      setNotificaciones((prev) => [nueva, ...prev].slice(0, 4));
+      if (!opts?.silenciarSonido) {
+        reproducirNotificacionSonora(item.tipo, { forzar: opts?.forzarSonido });
+      }
+      window.setTimeout(() => {
+        setNotificaciones((prev) => prev.filter((n) => n.id !== id));
+      }, 8500);
+    },
+    [],
+  );
+
+  const handleTestNotificacion = useCallback(
+    (tipo: TipoNotificacionSonora) => {
+      if (tipo === 'arquetipo_agenda' || tipo === 'arquetipo_listo') {
+        agregarNotificacion(
+          {
+            tipo,
+            titulo: 'Ejemplo: Arquetipo completado y cita solicitada',
+            detalle: 'Sonido de escritura en papiro y sello de lacre.',
+          },
+          { silenciarSonido: true },
+        );
+      } else {
+        agregarNotificacion(
+          {
+            tipo,
+            titulo: 'Ejemplo: Nueva cita o recordatorio',
+            detalle: 'Sonido corto de máquina de bobina de tatuar.',
+          },
+          { silenciarSonido: true },
+        );
+      }
+    },
+    [agregarNotificacion],
+  );
+
+  useEffect(() => {
+    const activarAudio = () => desbloquearAudioInteraccion();
+    window.addEventListener('pointerdown', activarAudio, { once: true });
+    window.addEventListener('keydown', activarAudio, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', activarAudio);
+      window.removeEventListener('keydown', activarAudio);
+    };
+  }, []);
 
   useEffect(() => {
     setPerfilActual(artistaInicial);
@@ -638,6 +718,80 @@ function PanelTatuador({
     sesiones,
     sesionCodigos,
   ]);
+
+  // Avisos en tiempo real: nueva cita (bobina / papiro si hizo arquetipo) y recordatorio del día
+  useEffect(() => {
+    if (identidadVerificada !== 'autorizado' || cargandoSesiones) return;
+
+    if (sesionesVistasRef.current === null) {
+      sesionesVistasRef.current = new Set(sesiones.map((s) => s.ID_sesion));
+      if (!recordatorioSesionHechoRef.current) {
+        recordatorioSesionHechoRef.current = true;
+        try {
+          const key = `dinky_rec_hoy_${fechaLocalHoyYYYYMMDD()}`;
+          if (window.sessionStorage.getItem(key) !== 'true') {
+            const hoyCount = sesiones.filter(
+              (s) =>
+                s.Estado !== 'Cancelada' &&
+                s.Estado !== 'Finalizada' &&
+                esMismaFechaHoy(s.Fecha_sesión),
+            ).length;
+            const pendCount = sesiones.filter((s) => s.Estado === 'Pendiente').length;
+            if (hoyCount > 0 || pendCount > 0) {
+              window.sessionStorage.setItem(key, 'true');
+              const partes: string[] = [];
+              if (hoyCount > 0) {
+                partes.push(`${hoyCount} cita${hoyCount === 1 ? '' : 's'} para hoy`);
+              }
+              if (pendCount > 0) {
+                partes.push(`${pendCount} pendiente${pendCount === 1 ? '' : 's'} por confirmar`);
+              }
+              agregarNotificacion({
+                tipo: 'recordatorio',
+                titulo: 'Recordatorio de agenda',
+                detalle: partes.join(' · '),
+                accionLabel: 'Ver agenda',
+                onAccion: () => setVista('agenda'),
+              });
+            }
+          }
+        } catch {
+          // Ignorar errores de sessionStorage
+        }
+      }
+      return;
+    }
+
+    const prevSet = sesionesVistasRef.current;
+    const nuevas = sesiones.filter((s) => s.ID_sesion && !prevSet.has(s.ID_sesion));
+    if (nuevas.length === 0) return;
+    for (const s of nuevas) {
+      prevSet.add(s.ID_sesion);
+    }
+    const s = nuevas[0];
+    const arq = (s.Arquetipo ?? '').trim();
+    const hizoArquetipo = Boolean(arq && arq !== 'No definido');
+    const clienteMatch = clientes.find(
+      (c) =>
+        c.ID_cliente === s.Cliente_ID ||
+        c.Correo.toLowerCase() === (s.Correo_cliente ?? '').toLowerCase(),
+    );
+    const nombreCli = clienteMatch?.Nombre || s.Correo_cliente || 'Nuevo cliente';
+    agregarNotificacion({
+      tipo: hizoArquetipo ? 'arquetipo_agenda' : 'agendado',
+      titulo: hizoArquetipo
+        ? `${nombreCli} completó ${arq} y agendó`
+        : `Nueva cita de ${nombreCli}`,
+      detalle: [s.Zona, s.Estilo || s.Estilo_recomendado]
+        .filter(Boolean)
+        .join(' · ') || s.ID_sesion,
+      accionLabel: 'Abrir sesión',
+      onAccion: () => {
+        setSesionDetalleId(s.ID_sesion);
+        setVista('sesiones');
+      },
+    });
+  }, [identidadVerificada, cargandoSesiones, sesiones, clientes, agregarNotificacion]);
 
   const handleLogoutConLimpieza = async () => {
     limpiarTokenGoogleCalendar();
@@ -1285,14 +1439,24 @@ function PanelTatuador({
                           if (item.id === 'sesiones') setSesionDetalleId(null);
                           navegar(item.id);
                         }}
-                        className={`w-full px-3.5 py-2 rounded-[4px] text-sm font-medium flex items-center gap-3 transition-colors whitespace-nowrap ${
+                        className={`relative w-full px-3.5 py-2 rounded-[4px] text-sm font-medium flex items-center gap-3 transition-colors whitespace-nowrap ${
                           activo
-                            ? 'bg-[#E6DEC8] text-[#181818] shadow-sm'
+                            ? 'text-[#181818]'
                             : 'text-[#B8BCC2] hover:text-[#F5F5F3] hover:bg-[#141517]/60'
                         }`}
                       >
-                        {item.icon}
-                        <span>{item.label}</span>
+                        {activo && (
+                          <motion.span
+                            layoutId="dinky-sidebar-active"
+                            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded-[4px] bg-[#E6DEC8] shadow-sm -z-0"
+                          />
+                        )}
+                        <span className="relative z-10 inline-flex items-center gap-3">
+                          {item.icon}
+                          <span>{item.label}</span>
+                        </span>
                       </button>
                     );
                   })}
@@ -1324,6 +1488,10 @@ function PanelTatuador({
               />
             </span>
           </button>
+          <ControlSonidoEstudio
+            variante="sidebar"
+            onTestNotificacion={handleTestNotificacion}
+          />
           <div className="space-y-0.5 min-w-0">
             <div className="text-xs font-medium text-[#F5F5F3] truncate">
               {perfilActual.nombre} · {perfilActual.rol}
@@ -1369,7 +1537,8 @@ function PanelTatuador({
             </span>
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <ControlSonidoEstudio variante="compacto" />
             <DinkyMotionButton
               type="button"
               onClick={onVerFormularioPublico}
@@ -1816,6 +1985,14 @@ function PanelTatuador({
             </div>
           )}
 
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${vista}-${sesionDetalle ? sesionDetalle.ID_sesion : 'list'}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            >
           {vista === 'hoy' && (
             <HoyView
               onVerDetalleSesion={abrirDetalleSesion}
@@ -2051,8 +2228,15 @@ function PanelTatuador({
           )}
 
           {esDueno && vista === 'errores' && <ErroresView />}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
+
+      <NotificacionesPortalStack
+        items={notificaciones}
+        onDescartar={descartarNotificacion}
+      />
 
       {mostrarOnboardingInicial && (
         <OnboardingWizardModal
@@ -2145,9 +2329,26 @@ export default function App() {
     setNivel('publico');
   };
 
+  const [mostrarIntroInicial, setMostrarIntroInicial] = useState<boolean>(
+    () => !esUrlEnModoInvitado() && debeMostrarIntroPrimeraVez(),
+  );
+
   return (
     <MotionConfig reducedMotion="user">
       <ErrorBoundary>
+        <AnimatePresence>
+          {mostrarIntroInicial && !modoInvitado && (
+            <IntroPrimeraVezOverlay
+              key="dinky-intro-primera-vez"
+              onEntrar={() => setMostrarIntroInicial(false)}
+              onIrATatuador={() => {
+                setMostrarIntroInicial(false);
+                irATatuador();
+              }}
+            />
+          )}
+        </AnimatePresence>
+
         {nivel === 'publico' || modoInvitado ? (
           <FormularioPublicoView
             onIrAAccesoTatuador={irATatuador}

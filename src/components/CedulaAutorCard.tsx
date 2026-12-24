@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, Download, FileDown, Printer } from 'lucide-react';
+import { ChevronDown, Download, FileDown, Printer, Share2 } from 'lucide-react';
 import { obtenerPerfilArquetipo } from '../engine/archetypeEngine';
 import { Cliente, PerfilEstudio, Sesion } from '../types/dinky';
 import {
@@ -27,6 +27,7 @@ import {
   obtenerPaletaArquetipo,
 } from '../utils/papiroArquetipoCanvas';
 import { obtenerGuiaTatuajeArquetipo } from '../utils/narrativaRitual';
+import { descargarOCompartirImagen } from '../utils/cedulaImagen';
 import { DinkyLogo } from './DinkyLogo';
 import { BinderClip, DinkyMotionButton, MetalBadge } from './DinkyMotifs';
 
@@ -302,7 +303,7 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
       1104,
       canvas.height - 96,
       reversoImg,
-      0.40,
+      0.42,
     );
 
     dibujarMarcoTripleCarta(ctx, 48, 1200, canvas.height, paletaCed);
@@ -683,12 +684,16 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     link.click();
   };
 
-  const handleDescargarSocial = async (formato: 'historia' | 'cuadricula') => {
+  const handleDescargarSocial = async (
+    formato: 'historia' | 'cuadricula' | 'estado_wa',
+  ) => {
     if (document.fonts?.ready) {
       await document.fonts.ready.catch(() => {});
     }
-    const dim = FORMATOS_CEDULA_IMAGEN[formato];
-    const esCuadrado = formato === 'cuadricula';
+    const esWA = formato === 'estado_wa';
+    const formatoBase = esWA ? 'historia' : formato;
+    const dim = FORMATOS_CEDULA_IMAGEN[formatoBase];
+    const esCuadrado = formatoBase === 'cuadricula';
     const [reversoImg, arquetipoImg, imgI, imgII, imgIII, imgIV] = await Promise.all([
       cargarImagenReversoCarta(),
       !esNoDefinido ? cargarImagenArquetipo(sesion.Arquetipo) : Promise.resolve(null),
@@ -698,11 +703,33 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
       cargarImagenCartaRitual(sesion.Bloque_IV),
     ]);
 
+    const ESCALA = 2;
+    const F_DISP = '"Cinzel", Georgia, serif';
+    const F_LBL = '"Oswald", "Inter", system-ui, sans-serif';
+    const F_BODY = '"Inter", system-ui, -apple-system, sans-serif';
+    const F_QUO = 'Georgia, "Times New Roman", serif';
+    const F_MONO = '"IBM Plex Mono", ui-monospace, monospace';
+    const TINTA = '#15110E';
+    const TINTA_SEC = '#332920';
+    const TINTA_MUTED = '#4C3E30';
+    const CREMA = esWA ? 'rgba(252, 247, 236, 0.85)' : 'rgba(252, 247, 236, 0.78)';
+    const FONDO_SI = esWA ? 'rgba(221, 237, 223, 0.86)' : 'rgba(220, 236, 222, 0.78)';
+    const BORDE_SI = 'rgba(72, 112, 80, 0.50)';
+    const TITULO_SI = '#244D2E';
+    const ACENTO_SI = '#3A7448';
+    const FONDO_NO = esWA ? 'rgba(228, 227, 224, 0.87)' : 'rgba(226, 225, 222, 0.80)';
+    const BORDE_NO = 'rgba(98, 96, 92, 0.48)';
+    const TITULO_NO = '#42403C';
+    const ACENTO_NO = '#6E6B66';
+
     const canvas = document.createElement('canvas');
-    canvas.width = dim.ancho;
-    canvas.height = dim.alto;
+    canvas.width = dim.ancho * ESCALA;
+    canvas.height = dim.alto * ESCALA;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    ctx.scale(ESCALA, ESCALA);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     const ancho = dim.ancho;
     const alto = dim.alto;
@@ -710,7 +737,16 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     const paleta = obtenerPaletaArquetipo(sesion.Arquetipo);
     const guia = obtenerGuiaTatuajeArquetipo(sesion.Arquetipo);
 
-    dibujarFondoPapiroCarta(ctx, 0, 0, ancho, alto, reversoImg, 0.44);
+    dibujarFondoPapiroCarta(
+      ctx,
+      0,
+      0,
+      ancho,
+      alto,
+      reversoImg,
+      esWA ? 0.35 : 0.42,
+      esWA,
+    );
     dibujarMarcoTripleCarta(ctx, margen, ancho, alto, paleta);
     dibujarBocetosArquetipo(
       ctx,
@@ -722,21 +758,21 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     );
 
     // Encabezado
-    const yTop = esCuadrado ? 104 : 138;
+    const yTop = esCuadrado ? 88 : 122;
     ctx.textAlign = 'center';
     ctx.fillStyle = paleta.primario;
-    ctx.font = esCuadrado ? '700 16px Georgia, serif' : '700 19px Georgia, serif';
+    ctx.font = `600 ${esCuadrado ? 19 : 22}px ${F_LBL}`;
     ctx.fillText(selloEstudio.titulo.toUpperCase(), ancho / 2, yTop);
 
-    ctx.fillStyle = paleta.tinta;
-    ctx.font = esCuadrado ? '700 34px Georgia, serif' : '700 44px Georgia, serif';
-    ctx.fillText('CÉDULA DE AUTOR', ancho / 2, yTop + (esCuadrado ? 42 : 52));
+    ctx.fillStyle = TINTA;
+    ctx.font = `700 ${esCuadrado ? 40 : 48}px ${F_DISP}`;
+    ctx.fillText('CÉDULA DE AUTOR', ancho / 2, yTop + (esCuadrado ? 44 : 52));
 
-    ctx.fillStyle = '#4C3D2E';
-    ctx.font = esCuadrado ? 'italic 16px Georgia, serif' : 'italic 19px Georgia, serif';
-    ctx.fillText(`Portador: ${nombreCliente}`, ancho / 2, yTop + (esCuadrado ? 68 : 82));
+    ctx.fillStyle = TINTA_SEC;
+    ctx.font = `italic ${esCuadrado ? 19 : 22}px ${F_QUO}`;
+    ctx.fillText(`Portador: ${nombreCliente}`, ancho / 2, yTop + (esCuadrado ? 69 : 82));
 
-    const sepY = yTop + (esCuadrado ? 90 : 108);
+    const sepY = yTop + (esCuadrado ? 84 : 104);
     dibujarOrnamentoDivisor(
       ctx,
       ancho / 2,
@@ -755,251 +791,348 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
       { etiqueta: 'IV · Sombra', valor: sesion.Bloque_IV || '—', img: imgIV, rot: 0.04 },
     ];
 
-    const artW = esCuadrado ? 240 : 326;
+    const dibujarColumnaCualidades = (opts: {
+      titulo: string;
+      items: readonly string[];
+      x: number;
+      yTop: number;
+      w: number;
+      h: number;
+      fondo: string;
+      borde: string;
+      colorTitulo: string;
+      colorMarca: string;
+    }) => {
+      const { titulo, items, x, yTop: yt, w, h, fondo, borde, colorTitulo, colorMarca } = opts;
+      ctx.save();
+      ctx.fillStyle = fondo;
+      ctx.fillRect(x, yt, w, h);
+      ctx.strokeStyle = borde;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(x, yt, w, h);
+
+      const padX = esCuadrado ? 15 : 20;
+      const innerW = w - padX * 2;
+      const anchorX = x + padX;
+      const bullet = '✦';
+      const bulletW = esCuadrado ? 18 : 22;
+      const textX = anchorX + bulletW;
+      const textMaxW = Math.max(60, innerW - bulletW);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = colorTitulo;
+      ctx.font = `700 ${esCuadrado ? 16 : 20}px ${F_LBL}`;
+      ctx.fillText(titulo, anchorX, yt + (esCuadrado ? 28 : 36));
+
+      const ruleY = yt + (esCuadrado ? 39 : 49);
+      ctx.strokeStyle = colorMarca;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(anchorX, ruleY);
+      ctx.lineTo(anchorX + Math.min(130, innerW), ruleY);
+      ctx.stroke();
+
+      const lineH = esCuadrado ? 23 : 28;
+      const gapItem = esCuadrado ? 9 : 14;
+      let cy = ruleY + (esCuadrado ? 27 : 34);
+      const maxY = yt + h - (esCuadrado ? 12 : 16);
+
+      for (const item of items.slice(0, esCuadrado ? 4 : 5)) {
+        ctx.font = `600 ${esCuadrado ? 18 : 22}px ${F_BODY}`;
+        const lineas = envolverTexto(ctx, item, textMaxW).slice(0, 2);
+        if (cy + (lineas.length - 1) * lineH > maxY) break;
+        ctx.fillStyle = colorMarca;
+        ctx.font = `700 ${esCuadrado ? 15 : 18}px ${F_BODY}`;
+        ctx.fillText(bullet, anchorX, cy);
+        ctx.fillStyle = TINTA;
+        ctx.font = `600 ${esCuadrado ? 18 : 22}px ${F_BODY}`;
+        lineas.forEach((ln) => {
+          ctx.fillText(ln, textX, cy);
+          cy += lineH;
+        });
+        cy += gapItem;
+      }
+      ctx.restore();
+    };
+
+    // Cabecera centrada del arquetipo (sin presupuesto ni precios)
+    let cursorY = sepY + (esCuadrado ? 22 : 30);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = paleta.primario;
+    ctx.font = `600 ${esCuadrado ? 16 : 19}px ${F_LBL}`;
+    ctx.fillText('ARQUETIPO REVELADO', ancho / 2, cursorY);
+    cursorY += esCuadrado ? 47 : 58;
+
+    ctx.fillStyle = TINTA;
+    ctx.font = `700 ${esCuadrado ? 52 : 66}px ${F_DISP}`;
+    ctx.fillText(
+      envolverTexto(ctx, sesion.Arquetipo || 'No definido', wUtil - 24)[0] ||
+        sesion.Arquetipo ||
+        'No definido',
+      ancho / 2,
+      cursorY,
+    );
+    cursorY += esCuadrado ? 24 : 32;
+
+    const estiloTxt = sesion.Estilo_recomendado || sesion.Estilo || 'Lectura abierta';
+    const subIdentidad = [
+      estiloTxt,
+      perfil?.Etapa_proceso ? `Etapa: ${perfil.Etapa_proceso}` : '',
+    ]
+      .filter(Boolean)
+      .join('  ·  ');
+    ctx.fillStyle = paleta.primario;
+    ctx.font = `italic ${esCuadrado ? 19 : 24}px ${F_QUO}`;
+    ctx.fillText(
+      envolverTexto(ctx, subIdentidad, wUtil - 20)[0] || subIdentidad,
+      ancho / 2,
+      cursorY,
+    );
+    cursorY += esCuadrado ? 14 : 22;
+
+    // Composición central de 3 columnas
+    const artW = esCuadrado ? 170 : 248;
     const artH = Math.round(artW * 1.33);
-    const heroY = sepY + (esCuadrado ? 28 : 44);
-    const heroX = xPad + 4;
+    const gapCol = esCuadrado ? 16 : 18;
+    const sideW = Math.floor((wUtil - artW - gapCol * 2) / 2);
+    const sideH = esCuadrado ? 246 : 364;
+    const artX = Math.round(ancho / 2 - artW / 2);
+    const sideY = cursorY;
+    const artY = sideY + Math.round((sideH - artH) / 2);
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(166, 120, 63, 0.55)';
+    ctx.lineWidth = 1.5;
+    const midY = artY + artH / 2;
+    ctx.beginPath();
+    ctx.moveTo(xPad + sideW, midY);
+    ctx.lineTo(artX, midY);
+    ctx.moveTo(artX + artW, midY);
+    ctx.lineTo(artX + artW + gapCol, midY);
+    ctx.stroke();
+    ctx.restore();
+
+    dibujarColumnaCualidades({
+      titulo: 'TU ESENCIA',
+      items: guia.cualidadesSi,
+      x: xPad,
+      yTop: sideY,
+      w: sideW,
+      h: sideH,
+      fondo: FONDO_SI,
+      borde: BORDE_SI,
+      colorTitulo: TITULO_SI,
+      colorMarca: ACENTO_SI,
+    });
+
+    dibujarColumnaCualidades({
+      titulo: 'LEJOS DE TU TRAZO',
+      items: guia.cualidadesNo,
+      x: artX + artW + gapCol,
+      yTop: sideY,
+      w: sideW,
+      h: sideH,
+      fondo: FONDO_NO,
+      borde: BORDE_NO,
+      colorTitulo: TITULO_NO,
+      colorMarca: ACENTO_NO,
+    });
 
     if (arquetipoImg) {
-      dibujarImagenEnmarcada(ctx, arquetipoImg, heroX, heroY, artW, artH, {
+      dibujarImagenEnmarcada(ctx, arquetipoImg, artX, artY, artW, artH, {
         radio: 10,
-        colorMarco: paleta.tinta,
+        colorMarco: TINTA,
         colorOro: paleta.oro,
       });
     } else {
-      ctx.fillStyle = 'rgba(255, 250, 238, 0.80)';
-      ctx.fillRect(heroX, heroY, artW, artH);
+      ctx.fillStyle = CREMA;
+      ctx.fillRect(artX, artY, artW, artH);
       ctx.strokeStyle = paleta.oro;
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(heroX, heroY, artW, artH);
+      ctx.strokeRect(artX, artY, artW, artH);
       ctx.fillStyle = paleta.primario;
-      ctx.font = '700 68px Georgia, serif';
-      ctx.fillText(paleta.emblema, heroX + artW / 2, heroY + artH / 2 + 20);
+      ctx.font = `700 ${esCuadrado ? 52 : 76}px ${F_DISP}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(paleta.emblema, artX + artW / 2, artY + artH / 2 + 20);
     }
 
-    const rx = heroX + artW + 34;
-    const rw = wUtil - artW - 44;
-    let ry = heroY + (esCuadrado ? 30 : 42);
-    ctx.textAlign = 'left';
+    cursorY = sideY + sideH + (esCuadrado ? 14 : 24);
 
+    // Bloque principal: «La brújula de tu camino»
+    const altoNorte = esCuadrado ? 122 : 264;
+    ctx.fillStyle = CREMA;
+    ctx.fillRect(xPad, cursorY, wUtil, altoNorte);
+    ctx.strokeStyle = paleta.oro;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(xPad, cursorY, wUtil, altoNorte);
+
+    ctx.textAlign = 'center';
     ctx.fillStyle = paleta.primario;
-    ctx.font = '700 13px monospace';
-    ctx.fillText('ARQUETIPO REVELADO', rx, ry);
-    ry += esCuadrado ? 52 : 58;
+    ctx.font = `700 ${esCuadrado ? 16 : 20}px ${F_LBL}`;
+    ctx.fillText('LA BRÚJULA DE TU CAMINO', ancho / 2, cursorY + (esCuadrado ? 26 : 34));
 
-    ctx.fillStyle = paleta.tinta;
-    ctx.font = esCuadrado ? '700 46px Georgia, serif' : '700 54px Georgia, serif';
-    envolverTexto(ctx, sesion.Arquetipo || 'No definido', rw)
-      .slice(0, 2)
+    ctx.fillStyle = TINTA;
+    ctx.font = `600 ${esCuadrado ? 18 : 23}px ${F_BODY}`;
+    let ny = cursorY + (esCuadrado ? 53 : 70);
+    envolverTexto(ctx, guia.porQue, wUtil - (esCuadrado ? 32 : 48))
+      .slice(0, esCuadrado ? 3 : 4)
       .forEach((l) => {
-        ctx.fillText(l, rx, ry);
-        ry += esCuadrado ? 48 : 56;
+        ctx.fillText(l, ancho / 2, ny);
+        ny += esCuadrado ? 24 : 31;
       });
-    ry += 6;
 
-    const estiloTxt = sesion.Estilo_recomendado || sesion.Estilo || 'Lectura abierta';
-    ctx.fillStyle = paleta.primario;
-    ctx.font = esCuadrado ? 'italic 20px Georgia, serif' : 'italic 24px Georgia, serif';
-    envolverTexto(ctx, estiloTxt, rw)
-      .slice(0, 2)
-      .forEach((l) => {
-        ctx.fillText(l, rx, ry);
-        ry += esCuadrado ? 24 : 28;
-      });
-    ry += 8;
-
-    if (perfil?.Etapa_proceso) {
-      ctx.fillStyle = paleta.oro;
-      ctx.font = '700 13px monospace';
-      ctx.fillText(`ETAPA: ${perfil.Etapa_proceso.toUpperCase()}`, rx, ry);
-      ry += 26;
-    }
-
-    const metaPieza = [
-      sesion.Tamaño_recomendado || sesion.Tamaño,
-      sesion.Sesiones_recomendadas ? `${sesion.Sesiones_recomendadas} ses.` : '',
-      sesion.Presupuesto_estimado,
-    ]
-      .filter(Boolean)
-      .join(' · ');
-    if (metaPieza) {
-      ctx.fillStyle = '#3A2E23';
-      ctx.font = esCuadrado ? '13px monospace' : '15px monospace';
-      envolverTexto(ctx, metaPieza, rw)
+    if (!esCuadrado && perfil?.Respuesta_social && ny + 30 < cursorY + altoNorte - 18) {
+      ctx.fillStyle = TINTA_SEC;
+      ctx.font = `italic 20px ${F_QUO}`;
+      ny += 8;
+      envolverTexto(ctx, perfil.Respuesta_social, wUtil - 52)
         .slice(0, 2)
         .forEach((l) => {
-          ctx.fillText(l, rx, ry);
-          ry += 22;
-        });
-    }
-
-    if (sesion.Frase_autor && esCuadrado) {
-      ry += 8;
-      ctx.fillStyle = '#2B2118';
-      ctx.font = 'italic 17px Georgia, serif';
-      envolverTexto(ctx, `“${sesion.Frase_autor}”`, rw)
-        .slice(0, 3)
-        .forEach((l) => {
-          ctx.fillText(l, rx, ry);
-          ry += 22;
+          if (ny > cursorY + altoNorte - 38) return;
+          ctx.fillText(l, ancho / 2, ny);
+          ny += 26;
         });
     }
 
     if (!esCuadrado && recomendacion?.tradicion) {
-      ry += 10;
-      ctx.fillStyle = '#5A4A3A';
-      ctx.font = 'italic 15px Georgia, serif';
-      envolverTexto(ctx, recomendacion.tradicion, rw)
-        .slice(0, 3)
-        .forEach((l) => {
-          if (ry > heroY + artH) return;
-          ctx.fillText(l, rx, ry);
-          ry += 21;
-        });
+      ctx.fillStyle = TINTA_MUTED;
+      ctx.font = `600 17px ${F_BODY}`;
+      const tradTxt = envolverTexto(ctx, recomendacion.tradicion, wUtil - 48)[0];
+      if (tradTxt) {
+        ctx.fillText(tradTxt, ancho / 2, cursorY + altoNorte - 17);
+      }
     }
 
-    let cursorY = heroY + artH + (esCuadrado ? 28 : 42);
+    cursorY += altoNorte + (esCuadrado ? 14 : 24);
 
+    // Frase de autor en Story
     if (!esCuadrado && sesion.Frase_autor) {
-      const altoF = 160;
-      ctx.fillStyle = 'rgba(255, 250, 238, 0.84)';
+      const altoF = 186;
+      ctx.fillStyle = CREMA;
       ctx.fillRect(xPad, cursorY, wUtil, altoF);
-      ctx.strokeStyle = paleta.oro;
+      ctx.strokeStyle = 'rgba(66, 46, 26, 0.34)';
       ctx.lineWidth = 1.4;
       ctx.strokeRect(xPad, cursorY, wUtil, altoF);
       ctx.textAlign = 'center';
       ctx.fillStyle = paleta.primario;
-      ctx.font = '700 12px monospace';
-      ctx.fillText('FRASE DE AUTOR', ancho / 2, cursorY + 26);
-      ctx.fillStyle = paleta.tinta;
-      ctx.font = 'italic 23px Georgia, serif';
-      let fy = cursorY + 62;
-      envolverTexto(ctx, `“${sesion.Frase_autor}”`, wUtil - 56)
+      ctx.font = `700 18px ${F_LBL}`;
+      ctx.fillText('FRASE DE AUTOR', ancho / 2, cursorY + 31);
+      ctx.fillStyle = TINTA;
+      ctx.font = `italic 27px ${F_QUO}`;
+      let fy = cursorY + 72;
+      envolverTexto(ctx, `“${sesion.Frase_autor}”`, wUtil - 48)
         .slice(0, 3)
         .forEach((l) => {
           ctx.fillText(l, ancho / 2, fy);
-          fy += 30;
+          fy += 34;
         });
-      cursorY += altoF + 38;
+      cursorY += altoF + 28;
     }
 
     // Fila de las 4 cartas del ritual
     ctx.textAlign = 'center';
     ctx.fillStyle = paleta.primario;
-    ctx.font = esCuadrado ? '700 11px monospace' : '700 14px monospace';
-    ctx.fillText('LAS CUATRO CARTAS DEL RITUAL', ancho / 2, cursorY);
-    cursorY += esCuadrado ? 16 : 24;
+    ctx.font = `700 ${esCuadrado ? 16 : 19}px ${F_LBL}`;
+    ctx.fillText('LAS CUATRO CARTAS DE TU LECTURA', ancho / 2, cursorY);
+    cursorY += esCuadrado ? 16 : 22;
 
-    const cardW = esCuadrado ? 120 : 162;
-    const cardH = Math.round(cardW * 1.55);
-    const gapC = esCuadrado ? 34 : 38;
+    const cardW = esCuadrado ? 84 : 148;
+    const cardH = Math.round(cardW * 1.54);
+    const gapC = esCuadrado ? 48 : 46;
     const startX = ancho / 2 - (cardW * 4 + gapC * 3) / 2;
 
     cartasData.forEach((c, idx) => {
       const cx = startX + idx * (cardW + gapC);
-      const liftY = esCuadrado ? 0 : idx === 1 || idx === 2 ? -6 : 6;
+      const liftY = esCuadrado ? 0 : idx === 1 || idx === 2 ? -4 : 4;
       if (c.img) {
         dibujarImagenEnmarcada(ctx, c.img, cx, cursorY + liftY, cardW, cardH, {
-          radio: 7,
-          colorMarco: paleta.tinta,
+          radio: esCuadrado ? 5 : 7,
+          colorMarco: TINTA,
           colorOro: paleta.oro,
-          rotacionRad: esCuadrado ? c.rot * 0.6 : c.rot,
+          rotacionRad: esCuadrado ? c.rot * 0.45 : c.rot * 0.8,
         });
       }
       ctx.textAlign = 'center';
       ctx.fillStyle = paleta.primario;
-      ctx.font = esCuadrado ? '700 10px monospace' : '700 11px monospace';
-      ctx.fillText(c.etiqueta.toUpperCase(), cx + cardW / 2, cursorY + cardH + 22);
-      ctx.fillStyle = paleta.tinta;
-      ctx.font = esCuadrado ? '12px Georgia, serif' : '14px Georgia, serif';
+      ctx.font = `700 ${esCuadrado ? 14 : 16}px ${F_LBL}`;
       ctx.fillText(
-        envolverTexto(ctx, c.valor, cardW + 24)[0] || '—',
+        c.etiqueta.toUpperCase(),
         cx + cardW / 2,
-        cursorY + cardH + (esCuadrado ? 38 : 42),
+        cursorY + cardH + (esCuadrado ? 18 : 26),
+      );
+      ctx.fillStyle = TINTA;
+      ctx.font = `600 ${esCuadrado ? 15 : 17}px ${F_BODY}`;
+      ctx.fillText(
+        envolverTexto(ctx, c.valor, cardW + 44)[0] || '—',
+        cx + cardW / 2,
+        cursorY + cardH + (esCuadrado ? 36 : 48),
       );
     });
 
-    cursorY += cardH + (esCuadrado ? 68 : 78);
-
-    // Esencia en tinta / figura verbalizada en Story
-    if (!esCuadrado && cursorY < alto - 340) {
-      const boxH = Math.min(240, alto - 266 - cursorY);
-      ctx.fillStyle = 'rgba(255, 250, 238, 0.78)';
-      ctx.fillRect(xPad, cursorY, wUtil, boxH);
-      ctx.strokeStyle = 'rgba(66, 46, 26, 0.30)';
-      ctx.lineWidth = 1.25;
-      ctx.strokeRect(xPad, cursorY, wUtil, boxH);
-      ctx.textAlign = 'left';
-      let ey = cursorY + 32;
-      ctx.fillStyle = paleta.primario;
-      ctx.font = '700 13px monospace';
-      ctx.fillText('TU ESENCIA EN TINTA', xPad + 24, ey);
-      ey += 28;
-      ctx.fillStyle = paleta.tinta;
-      ctx.font = '700 17px Georgia, serif';
-      envolverTexto(ctx, guia.cualidadesSi.slice(0, 5).join('  ·  '), wUtil - 48)
-        .slice(0, 2)
-        .forEach((l) => {
-          ctx.fillText(l, xPad + 24, ey);
-          ey += 24;
-        });
-      if (figuraVerbalizada && ey + 34 < cursorY + boxH) {
-        ey += 14;
-        ctx.fillStyle = '#5A4A3A';
-        ctx.font = 'italic 17px Georgia, serif';
-        envolverTexto(ctx, `Figura verbalizada: “${figuraVerbalizada}”`, wUtil - 48)
-          .slice(0, 2)
-          .forEach((l) => {
-            ctx.fillText(l, xPad + 24, ey);
-            ey += 24;
-          });
+    if (figuraVerbalizada && !esCuadrado && cursorY + cardH + 84 < alto - 254) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = TINTA_SEC;
+      ctx.font = `italic 20px ${F_QUO}`;
+      const lv = envolverTexto(
+        ctx,
+        `Tu palabra clave: “${figuraVerbalizada}”`,
+        wUtil - 40,
+      )[0];
+      if (lv) {
+        ctx.fillText(lv, ancho / 2, cursorY + cardH + 84);
       }
     }
 
-    // Pie con contacto del estudio y sello lacre realista
-    const pieY = alto - (esCuadrado ? 176 : 232);
+    // Pie con velo papiro translúcido, contacto del estudio y sello lacre realista
+    const altoPie = esCuadrado ? 188 : 242;
+    const pieY = alto - altoPie;
+    ctx.save();
+    ctx.fillStyle = esWA ? 'rgba(252, 247, 236, 0.80)' : 'rgba(252, 247, 236, 0.70)';
+    ctx.fillRect(margen + 22, pieY, ancho - (margen + 22) * 2, altoPie - margen - 18);
+    ctx.restore();
+
     dibujarOrnamentoDivisor(
       ctx,
       ancho / 2,
       pieY,
       ancho - margen * 2 - 96,
-      'rgba(59, 43, 27, 0.45)',
+      'rgba(59, 43, 27, 0.55)',
       paleta.oro,
     );
 
     dibujarSelloLacre(
       ctx,
-      ancho - 146,
-      alto - (esCuadrado ? 112 : 138),
+      ancho - 142,
+      alto - (esCuadrado ? 120 : 148),
       esCuadrado ? 42 : 52,
       'AUTOR',
     );
 
     ctx.textAlign = 'left';
-    const xIzq = margen + 42;
+    const xIzq = margen + 40;
     const maxPieW = ancho - margen * 2 - 208;
-    let py = pieY + (esCuadrado ? 26 : 32);
+    let py = pieY + (esCuadrado ? 24 : 32);
     ctx.fillStyle = paleta.primario;
-    ctx.font = esCuadrado ? '700 11px monospace' : '700 13px monospace';
+    ctx.font = `600 ${esCuadrado ? 14 : 16}px ${F_LBL}`;
     ctx.fillText('CONTACTO Y REDES DEL ESTUDIO', xIzq, py);
-    py += esCuadrado ? 22 : 26;
-    ctx.fillStyle = paleta.tinta;
-    ctx.font = esCuadrado ? '700 15px Georgia, serif' : '700 19px Georgia, serif';
+    py += esCuadrado ? 23 : 29;
+    ctx.fillStyle = TINTA;
+    ctx.font = `700 ${esCuadrado ? 19 : 23}px ${F_BODY}`;
     ctx.fillText(
       envolverTexto(ctx, selloEstudio.titulo, maxPieW)[0] || selloEstudio.titulo,
       xIzq,
       py,
     );
-    py += esCuadrado ? 20 : 24;
+    py += esCuadrado ? 22 : 28;
 
-    ctx.fillStyle = '#3A2E23';
-    ctx.font = esCuadrado ? '13px Georgia, serif' : '15px Georgia, serif';
+    ctx.fillStyle = TINTA_SEC;
+    ctx.font = `600 ${esCuadrado ? 16 : 19}px ${F_BODY}`;
     if (selloEstudio.contacto) {
       envolverTexto(ctx, selloEstudio.contacto, maxPieW)
         .slice(0, 2)
         .forEach((l) => {
           ctx.fillText(l, xIzq, py);
-          py += esCuadrado ? 17 : 21;
+          py += esCuadrado ? 20 : 26;
         });
     }
     if (selloEstudio.ubicacion) {
@@ -1010,13 +1143,39 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
         });
     }
 
-    ctx.fillStyle = '#5A4A3A';
-    ctx.font = esCuadrado ? '10px monospace' : '12px monospace';
+    ctx.fillStyle = TINTA_MUTED;
+    ctx.font = `600 ${esCuadrado ? 13 : 15}px ${F_MONO}`;
     ctx.fillText(
-      `${sesion.ID_sesion} · ${esCuadrado ? 'POST 1:1' : 'STORY IG 9:16'}`,
+      `${sesion.ID_sesion}${sesion.Fecha_sesión ? `  ·  ${sesion.Fecha_sesión}` : ''}`,
       xIzq,
-      alto - (esCuadrado ? 62 : 68),
+      alto - (esCuadrado ? 71 : 74),
     );
+
+    if (esWA) {
+      const cWa = document.createElement('canvas');
+      cWa.width = ancho;
+      cWa.height = alto;
+      const ctxWa = cWa.getContext('2d');
+      if (ctxWa) {
+        ctxWa.imageSmoothingEnabled = true;
+        ctxWa.imageSmoothingQuality = 'high';
+        ctxWa.fillStyle = '#FBF5E6';
+        ctxWa.fillRect(0, 0, ancho, alto);
+        ctxWa.drawImage(canvas, 0, 0, ancho, alto);
+        const blobWa = await new Promise<Blob | null>((res) =>
+          cWa.toBlob(res, 'image/jpeg', 0.94),
+        );
+        if (blobWa) {
+          await descargarOCompartirImagen(
+            blobWa,
+            `DINKY-Cedula-${sesion.ID_sesion}-estado-wa.jpg`,
+            `Cédula DINKY · ${sesion.Arquetipo || 'Autor'}`,
+            `Mi arquetipo en DINKY: ${sesion.Arquetipo || ''}`.trim(),
+          );
+          return;
+        }
+      }
+    }
 
     const url = canvas.toDataURL('image/png');
     const link = document.createElement('a');
@@ -1114,6 +1273,14 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
           >
             <FileDown className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
             {generandoPdf ? 'Generando PDF...' : 'Descargar PDF'}
+          </DinkyMotionButton>
+          <DinkyMotionButton
+            type="button"
+            onClick={() => void handleDescargarSocial('estado_wa')}
+            className="px-3 py-2 border border-[#3A7448]/75 bg-[#233228] hover:border-[#4D9A5F] text-[#E6F4E9] text-xs font-semibold rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Share2 className="w-3.5 h-3.5 text-[#7FC491]" aria-hidden="true" />
+            Estado WhatsApp
           </DinkyMotionButton>
           <DinkyMotionButton
             type="button"

@@ -13,6 +13,7 @@ import {
   MessageCircle,
   Plus,
   RefreshCw,
+  Share2,
   Shuffle,
   Trash2,
 } from 'lucide-react';
@@ -98,8 +99,10 @@ import {
   MENSAJE_SESION_DIAGNOSTICA_Q2,
 } from '../utils/diagnosticoSesionRegla';
 import {
+  desbloquearAudioInteraccion,
   habilitarAudioRitual,
   reproducirEfecto,
+  reproducirNotificacionSonora,
 } from '../utils/audioRitual';
 import {
   construirUrlInvitacion,
@@ -147,6 +150,7 @@ import {
   descargarOCompartirImagen,
   FORMATOS_CEDULA_IMAGEN,
   type FormatoCedulaImagen,
+  generarImagenEstadoWhatsApp,
   generarImagenHoja1Arquetipo,
   generarImagenHoja2Registro,
   LISTA_FORMATOS_CEDULA,
@@ -962,7 +966,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
   const [codigoCopiado, setCodigoCopiado] = useState(false);
   const [sesionIdCopiado, setSesionIdCopiado] = useState(false);
   const [generandoImagen, setGenerandoImagen] = useState<
-    'hoja1' | 'hoja2' | 'ambas' | null
+    'hoja1' | 'hoja2' | 'ambas' | 'estado_wa' | null
   >(null);
   const [avisoImagen, setAvisoImagen] = useState<string | null>(null);
   const [formatoCedulaImagen, setFormatoCedulaImagen] =
@@ -1018,7 +1022,10 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     const formatoUso = formatoOverride || formatoCedulaImagen;
     setGenerandoVistaPrevia(true);
     setAvisoImagen(null);
+    desbloquearAudioInteraccion();
+    reproducirEfecto('papyrus-write', { forzar: true });
     try {
+      await document.fonts?.ready?.catch(() => {});
       const datos = construirDatosImagenActual(paquete, formatoUso, codigoCita);
       const blob =
         tipo === 'hoja1'
@@ -1033,6 +1040,46 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     }
   };
 
+  const handleCompartirEstadoWhatsApp = async (
+    paquete: PaqueteInvitacionDinky,
+    codigoCita?: string,
+  ) => {
+    setGenerandoImagen('estado_wa');
+    setAvisoImagen(null);
+    desbloquearAudioInteraccion();
+    reproducirEfecto('papyrus-write', { forzar: true });
+    try {
+      await document.fonts?.ready?.catch(() => {});
+      const datos = construirDatosImagenActual(paquete, 'historia', codigoCita);
+      const slug = (paquete.idEnvio || paquete.cliente.nombre || 'dinky')
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .slice(0, 32);
+      const blobWa = await generarImagenEstadoWhatsApp(datos);
+      setVistaPreviaPapiro({
+        url: URL.createObjectURL(blobWa),
+        formato: 'historia',
+        tipo: 'hoja1',
+      });
+      const arqNombre = paquete.diagnostico?.arquetipo || 'DINKY';
+      const resultado = await descargarOCompartirImagen(
+        blobWa,
+        `DINKY-EstadoWA-${slug}.jpg`,
+        `Mi arquetipo DINKY · ${arqNombre}`,
+        `Mi arquetipo revelado en DINKY: ${arqNombre}`,
+      );
+      setAvisoImagen(
+        resultado === 'compartido'
+          ? 'Imagen 1080×1920 nítida enviada al menú para publicar en tu Estado de WhatsApp.'
+          : 'Imagen 1080×1920 optimizada guardada. Súbela directo a tu Estado de WhatsApp para conservar toda su nitidez.',
+      );
+    } catch {
+      setAvisoImagen('No se pudo preparar la imagen para WhatsApp en este dispositivo.');
+    } finally {
+      setGenerandoImagen(null);
+    }
+  };
+
   const handleDescargarHojaCedula = async (
     paquete: PaqueteInvitacionDinky,
     tipo: 'hoja1' | 'hoja2' | 'ambas',
@@ -1043,7 +1090,10 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     const sufijo = FORMATOS_CEDULA_IMAGEN[formatoUso].sufijoArchivo;
     setGenerandoImagen(tipo);
     setAvisoImagen(null);
+    desbloquearAudioInteraccion();
+    reproducirEfecto(tipo === 'hoja2' ? 'wax-seal' : 'papyrus-write', { forzar: true });
     try {
+      await document.fonts?.ready?.catch(() => {});
       const datos = construirDatosImagenActual(paquete, formatoUso, codigoCita);
       const slug = (paquete.idEnvio || paquete.cliente.nombre || 'dinky')
         .toLowerCase()
@@ -1058,8 +1108,8 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         });
         await descargarOCompartirImagen(
           b1,
-          `DINKY-Hoja1-Arquetipo-${slug}-${sufijo}.png`,
-          'Cédula DINKY · Hoja 1 (Arquetipo)',
+          `DINKY-Arquetipo-${slug}-${sufijo}.png`,
+          'Cédula de Arquetipo · DINKY',
         );
       }
       if (tipo === 'hoja2' || tipo === 'ambas') {
@@ -1073,16 +1123,16 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         }
         await descargarOCompartirImagen(
           b2,
-          `DINKY-Hoja2-Registro-${slug}-${sufijo}.png`,
-          'Cédula DINKY · Hoja 2 (Registro histórico)',
+          `DINKY-Registro-${slug}-${sufijo}.png`,
+          'Registro Histórico · DINKY',
         );
       }
       setAvisoImagen(
         tipo === 'ambas'
-          ? 'Se generaron las 2 hojas en imagen. Adjúntalas en tu chat de WhatsApp.'
+          ? 'Tu cédula completa y comprobante están listos en imagen. Puedes adjuntarlos en tu chat de WhatsApp.'
           : tipo === 'hoja1'
-            ? 'Hoja 1 (Arquetipo) lista en imagen.'
-            : 'Hoja 2 (Registro histórico) lista en imagen.',
+            ? 'Tu lámina de arquetipo está lista en imagen.'
+            : 'Tu comprobante de registro está listo en imagen.',
       );
     } catch {
       setAvisoImagen('No se pudo generar la imagen en este dispositivo.');
@@ -1669,6 +1719,14 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
       limpiarIdEnvioActivoLocal(invitacionCodigo);
       setBorradorDisponible(null);
       setBorradorRetomado(false);
+      const hizoArquetipoEnCita = Boolean(
+        (paqueteCitaActual.diagnostico?.arquetipo || '').trim() &&
+          paqueteCitaActual.diagnostico?.arquetipo !== 'No definido',
+      );
+      reproducirNotificacionSonora(
+        hizoArquetipoEnCita ? 'arquetipo_agenda' : 'agendado',
+        { forzar: true },
+      );
       setConfirmacion({
         nombre: res.nombre,
         clienteExistente: res.clienteExistente,
@@ -1686,6 +1744,14 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         limpiarIdEnvioActivoLocal(invitacionCodigo);
         setBorradorDisponible(null);
         setBorradorRetomado(false);
+        const hizoArquetipoEnCita = Boolean(
+          (paqueteCitaActual.diagnostico?.arquetipo || '').trim() &&
+            paqueteCitaActual.diagnostico?.arquetipo !== 'No definido',
+        );
+        reproducirNotificacionSonora(
+          hizoArquetipoEnCita ? 'arquetipo_agenda' : 'agendado',
+          { forzar: true },
+        );
         setConfirmacion({
           nombre: nombre.trim() || 'Invitado',
           clienteExistente: false,
@@ -2677,6 +2743,9 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
       setCartaMazoActiva(2);
       setModo('descubrimiento_revelacion');
       reproducirEfecto('reveal');
+      window.setTimeout(() => {
+        reproducirNotificacionSonora('arquetipo_listo');
+      }, 280);
     } catch (err) {
       if (esErrorPermisoCliente(err) && resultadoDescubrimiento) {
         setModoExportRitual(true);
@@ -2684,6 +2753,9 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         setCartaMazoActiva(2);
         setModo('descubrimiento_revelacion');
         reproducirEfecto('reveal');
+        window.setTimeout(() => {
+          reproducirNotificacionSonora('arquetipo_listo');
+        }, 280);
         return;
       }
       setErrorDescubrimiento(
@@ -2878,31 +2950,62 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
       <div
         role="status"
         aria-live="polite"
-        className="relative overflow-hidden rounded-[4px] bg-[#141517] border border-[#6E7378]/60 text-[#F5F5F3] py-16 px-6 text-center flex flex-col items-center justify-center min-h-[280px]"
+        className="relative overflow-hidden rounded-[4px] bg-[#141517] border border-[#D4A373]/45 text-[#F5F5F3] py-16 px-6 text-center flex flex-col items-center justify-center min-h-[300px]"
       >
         {!reducedMotion && (
-          <motion.div
-            aria-hidden="true"
-            className="pointer-events-none absolute w-56 h-56 rounded-full"
-            style={{
-              background:
-                'radial-gradient(circle, rgba(244,241,234,0.78) 0%, rgba(212,163,115,0.44) 38%, rgba(158,42,43,0.18) 66%, rgba(20,21,23,0) 78%)',
-            }}
-            initial={{ scale: 0.1, opacity: 0.2 }}
-            animate={{ scale: 2.4, opacity: [0.2, 1, 0.8] }}
-            transition={{ duration: duracionLuz, ease: [0.16, 1, 0.3, 1] }}
-          />
+          <>
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute w-64 h-64 rounded-full"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(244,241,234,0.72) 0%, rgba(212,163,115,0.42) 38%, rgba(158,42,43,0.18) 66%, rgba(20,21,23,0) 78%)',
+              }}
+              initial={{ scale: 0.15, opacity: 0.18 }}
+              animate={{ scale: 2.5, opacity: [0.18, 0.95, 0.72] }}
+              transition={{ duration: duracionLuz, ease: [0.16, 1, 0.3, 1] }}
+            />
+            <motion.svg
+              aria-hidden="true"
+              viewBox="0 0 220 220"
+              fill="none"
+              className="pointer-events-none absolute w-56 h-56 opacity-45"
+              animate={{ rotate: 360 }}
+              transition={{ duration: 18, repeat: Infinity, ease: 'linear' }}
+            >
+              <motion.circle
+                cx="110"
+                cy="110"
+                r="96"
+                stroke="#D4A373"
+                strokeWidth="0.9"
+                strokeDasharray="4 7"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: duracionLuz * 0.9, ease: [0.22, 1, 0.36, 1] }}
+              />
+              <motion.polygon
+                points="110,22 198,110 110,198 22,110"
+                stroke="#E6DEC8"
+                strokeWidth="0.7"
+                strokeOpacity="0.6"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: duracionLuz, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </motion.svg>
+          </>
         )}
 
         <div className="relative z-10 mb-5" style={{ perspective: '900px' }}>
           <motion.div
             aria-hidden="true"
-            className="w-16 h-24 rounded-[4px] border border-[#D4A373]/70 bg-gradient-to-b from-[#232629] to-[#141517] shadow-[0_12px_24px_rgba(0,0,0,0.65)] flex items-center justify-center"
-            initial={reducedMotion ? { opacity: 0 } : { rotateY: 0, opacity: 0.85 }}
+            className="w-16 h-24 rounded-[4px] border border-[#D4A373]/80 bg-gradient-to-b from-[#2A2D31] to-[#141517] shadow-[0_14px_28px_rgba(0,0,0,0.68)] flex items-center justify-center dinky-shimmer-card"
+            initial={reducedMotion ? { opacity: 0 } : { rotateY: 0, opacity: 0.85, scale: 0.92 }}
             animate={
               reducedMotion
                 ? { opacity: 1 }
-                : { rotateY: 180, opacity: 1 }
+                : { rotateY: 180, opacity: 1, scale: 1 }
             }
             transition={{
               duration: reducedMotion ? 0.2 : duracionLuz,
@@ -2918,32 +3021,50 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                 rx="2"
                 stroke="#D4A373"
                 strokeWidth="1.2"
-                strokeOpacity="0.65"
+                strokeOpacity="0.7"
               />
               <path
                 d="M20 14L27 28L20 42L13 28L20 14Z"
                 stroke="#F5F5F3"
                 strokeWidth="1.2"
-                strokeOpacity="0.85"
+                strokeOpacity="0.9"
               />
               <circle cx="20" cy="28" r="2.2" fill="#D4A373" />
             </svg>
           </motion.div>
         </div>
 
-        <p className="relative z-10 font-display text-2xl font-bold uppercase tracking-wider text-[#F5F5F3]">
+        <motion.p
+          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-10 font-display text-2xl font-bold uppercase tracking-wider text-[#F5F5F3]"
+        >
           {textoPrincipal}
-        </p>
-        <p className="relative z-10 text-xs text-[#B8BCC2] mt-2">
-          Un instante antes de revelar tu arquetipo.
-        </p>
+        </motion.p>
+        <motion.p
+          initial={reducedMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5, delay: 0.25 }}
+          className="relative z-10 text-xs text-[#D4A373] font-serif italic mt-2.5"
+        >
+          Trazando la silueta de tu arquetipo sobre el papiro…
+        </motion.p>
       </div>
     );
   };
 
   return (
     <div className="relative min-h-screen dinky-bg-slate text-[#F5F5F3] flex flex-col">
-      <RitualEscenaLayer escena={escenaActiva} pasoKey={pasoKey} />
+      <RitualEscenaLayer
+        escena={escenaActiva}
+        pasoKey={pasoKey}
+        arquetipoActivo={
+          modo === 'descubrimiento_revelacion'
+            ? resultadoDescubrimiento?.Arquetipo
+            : confirmacion?.paqueteExport?.diagnostico?.arquetipo || ''
+        }
+      />
 
       <div className="relative z-20">
         <ClientTopBar
@@ -2963,10 +3084,12 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
               className="dinky-paper-sheet p-8 sm:p-10 text-center space-y-5"
             >
               <BinderClip align="right" />
-              <CheckCircle2
-                className="w-10 h-10 text-[#9E2A2B] mx-auto"
-                aria-hidden="true"
-              />
+              <div className="dinky-seal-pop mx-auto w-14 h-14 rounded-full bg-[#9E2A2B] border-2 border-[#C87D55]/85 shadow-[0_8px_20px_rgba(158,42,43,0.4)] flex items-center justify-center">
+                <CheckCircle2
+                  className="w-7 h-7 text-[#F4F1EA]"
+                  aria-hidden="true"
+                />
+              </div>
               <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-[#181818] leading-snug">
                 {confirmacion.paqueteExport?.actualizacion
                   ? `¡Actualizado, ${confirmacion.nombre}! Tu ficha completa se abrió en WhatsApp de ${nombreArtistaDestino}`
@@ -2981,7 +3104,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                 <div className="max-w-lg mx-auto p-5 dinky-paper-inset text-left space-y-4">
                   {/* Bloque del código único para agendar / importar */}
                   {confirmacion.paqueteExport.idEnvio && (
-                    <div className="p-3.5 bg-white border border-[#181818]/20 rounded-[4px] space-y-2">
+                    <div className="p-3.5 bg-white border border-[#181818]/20 rounded-[4px] space-y-2 dinky-shimmer-card">
                       <div className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
                         Resumen de tu cédula · Código para tu cita
                       </div>
@@ -3045,12 +3168,12 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                       <div className="p-3.5 bg-white/80 border border-[#181818]/15 rounded-[4px] space-y-2.5">
                         <div className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[#9E2A2B]">
                           {hizoRitualArquetipo
-                            ? 'Tu cédula en imagen · Archivo de 2 hojas'
+                            ? 'Tu cédula ilustrada en papiro'
                             : 'Comprobante de solicitud en imagen'}
                         </div>
                         <p className="text-[11px] text-[#55534D] leading-relaxed">
                           {hizoRitualArquetipo
-                            ? 'Guarda tu carta estilo papiro de 2 hojas con bocetos de tu arquetipo (Hoja 1: Arquetipo · Hoja 2: Registro histórico y condiciones). Elige el formato para redes o archivo:'
+                            ? 'Guarda tu lámina de arquetipo y tu comprobante de registro con el estilo del reverso de las cartas. Elige el formato para redes o archivo:'
                             : 'Guarda tu ficha de registro con código de verificación, datos de tu solicitud y condiciones del artista.'}
                         </p>
                         <div
@@ -3086,6 +3209,23 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                                 disabled={generandoImagen !== null}
                                 onClick={() =>
                                   confirmacion.paqueteExport &&
+                                  void handleCompartirEstadoWhatsApp(
+                                    confirmacion.paqueteExport,
+                                    confirmacion.codigoCita,
+                                  )
+                                }
+                                className="px-3 py-2 bg-[#2F5E3B] hover:bg-[#244A2E] text-[#F4F1EA] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60"
+                              >
+                                <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                {generandoImagen === 'estado_wa'
+                                  ? 'Optimizando...'
+                                  : 'Estado de WhatsApp'}
+                              </DinkyMotionButton>
+                              <DinkyMotionButton
+                                type="button"
+                                disabled={generandoImagen !== null}
+                                onClick={() =>
+                                  confirmacion.paqueteExport &&
                                   void handleDescargarHojaCedula(
                                     confirmacion.paqueteExport,
                                     'ambas',
@@ -3097,7 +3237,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                                 <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
                                 {generandoImagen === 'ambas'
                                   ? 'Generando...'
-                                  : 'Descargar ambas hojas'}
+                                  : 'Descargar cédula completa'}
                               </DinkyMotionButton>
                               <DinkyMotionButton
                                 type="button"
@@ -3112,7 +3252,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                                 }
                                 className="px-2.5 py-2 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-white text-[11px] font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1 disabled:opacity-60"
                               >
-                                Hoja 1 · Arquetipo
+                                Lámina · Arquetipo
                               </DinkyMotionButton>
                               <DinkyMotionButton
                                 type="button"
@@ -3127,7 +3267,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                                 }
                                 className="px-2.5 py-2 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-white text-[11px] font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1 disabled:opacity-60"
                               >
-                                Hoja 2 · Registro
+                                Comprobante · Registro
                               </DinkyMotionButton>
                             </>
                           ) : (
@@ -3577,7 +3717,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                     src={dinkyMesaInicio}
                     alt="Mazo de cartas DINKY sobre mesa de madera junto a bocetos de tatuaje de distintos estilos"
                     referrerPolicy="no-referrer"
-                    className="w-full aspect-[16/9] object-cover block"
+                    className="w-full aspect-[16/9] object-cover block dinky-ken-burns"
                   />
                 </div>
 
@@ -5427,34 +5567,53 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
           >
             <div className="grid grid-cols-1 md:grid-cols-[minmax(0,290px)_1fr] gap-8 items-start border-b border-white/15 pb-8">
               <motion.div
-                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
+                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
                 transition={{
-                  duration: reducedMotion ? 0.2 : 0.75,
+                  duration: reducedMotion ? 0.2 : 0.85,
                   ease: [0.16, 1, 0.3, 1],
                 }}
+                className="dinky-shimmer-card rounded-[6px]"
               >
                 <ArquetipoIlustracion arquetipo={resultadoDescubrimiento.Arquetipo} />
               </motion.div>
 
               <div className="space-y-5">
                 <div className="space-y-2.5">
-                  <div className="text-xs text-[#B8BCC2] flex flex-wrap items-center gap-2">
+                  <motion.div
+                    initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                    className="text-xs text-[#B8BCC2] flex flex-wrap items-center gap-2"
+                  >
                     <span>{nombre.trim() || 'Ritual DINKY'}</span>
                     <span aria-hidden="true">·</span>
                     <span>Resultado de tus elecciones</span>
-                  </div>
+                  </motion.div>
                   <motion.h1
-                    initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
+                    initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{
-                      duration: reducedMotion ? 0.2 : 0.7,
+                      duration: reducedMotion ? 0.2 : 0.8,
+                      delay: reducedMotion ? 0 : 0.08,
                       ease: [0.16, 1, 0.3, 1],
                     }}
                     className="font-display text-3xl sm:text-5xl font-bold uppercase tracking-wide text-[#F5F5F3] leading-tight"
                   >
                     Tu arquetipo es {resultadoDescubrimiento.Arquetipo}
                   </motion.h1>
+                  <motion.div
+                    aria-hidden="true"
+                    initial={reducedMotion ? { scaleX: 1 } : { scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{
+                      duration: reducedMotion ? 0.1 : 0.9,
+                      delay: reducedMotion ? 0 : 0.24,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    style={{ transformOrigin: 'left center' }}
+                    className="h-px w-36 bg-gradient-to-r from-[#D4A373] via-[#C87D55] to-transparent"
+                  />
                 </div>
 
                 {resultadoDescubrimiento.Frase_autor && (
@@ -5462,8 +5621,8 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                     initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{
-                      duration: reducedMotion ? 0.2 : 0.65,
-                      delay: reducedMotion ? 0 : 0.15,
+                      duration: reducedMotion ? 0.2 : 0.72,
+                      delay: reducedMotion ? 0 : 0.22,
                       ease: [0.16, 1, 0.3, 1],
                     }}
                     className="text-base sm:text-xl italic text-[#F4F1EA] leading-relaxed font-serif"
@@ -5503,12 +5662,23 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                     cartasElegidas[0];
                   return (
                     <div className="pt-4 border-t border-white/15 flex items-center gap-4">
-                      <div className="w-[74px] sm:w-[86px] shrink-0">
-                        <CartaRitualVisual
-                          opcion={activa.valor}
-                          revelada
-                          className="w-full aspect-[385/600]"
-                        />
+                      <div className="w-[78px] sm:w-[92px] shrink-0">
+                        <AnimatePresence mode="wait">
+                          <motion.div
+                            key={`${activa.num}-${activa.valor}`}
+                            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, rotateY: -22, scale: 0.94 }}
+                            animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+                            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, rotateY: 22, scale: 0.94 }}
+                            transition={{ duration: reducedMotion ? 0.12 : 0.32, ease: [0.22, 1, 0.36, 1] }}
+                            style={{ perspective: 700 }}
+                          >
+                            <CartaRitualVisual
+                              opcion={activa.valor}
+                              revelada
+                              className="w-full aspect-[385/600]"
+                            />
+                          </motion.div>
+                        </AnimatePresence>
                       </div>
                       <div className="space-y-2 min-w-0 flex-1">
                         <div className="text-xs text-[#B8BCC2]">
@@ -5522,10 +5692,13 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                             <button
                               key={c.num}
                               type="button"
-                              onClick={() => setCartaMazoActiva(c.num)}
+                              onClick={() => {
+                                setCartaMazoActiva(c.num);
+                                reproducirEfecto('card-flip');
+                              }}
                               className={`px-2.5 py-1 text-[11px] font-medium rounded-[4px] border transition-colors whitespace-nowrap shrink-0 ${
                                 c.num === activa.num
-                                  ? 'border-[#D4A373] bg-[#D4A373]/15 text-[#F5F5F3]'
+                                  ? 'border-[#D4A373] bg-[#D4A373]/18 text-[#F5F5F3]'
                                   : 'border-white/15 bg-[#141517] text-[#B8BCC2] hover:text-[#F5F5F3] hover:border-white/35'
                               }`}
                             >
@@ -5588,47 +5761,49 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                       </h2>
                     </div>
 
-                    <div className="space-y-2">
-                      <h3 className="font-heading text-xs uppercase tracking-wider text-[#D4A373]">
-                        Qué te va a representar (cualidades)
-                      </h3>
-                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-[#F4F1EA]/90 pt-1">
-                        {guiaTatuaje.cualidadesSi.map((cualidad) => (
-                          <li key={cualidad} className="flex items-start gap-2.5 leading-relaxed">
-                            <span
-                              aria-hidden="true"
-                              className="text-[#D4A373] select-none shrink-0"
-                            >
-                              —
-                            </span>
-                            <span>{cualidad}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-2 rounded-[4px] border border-[#5B8C67]/40 bg-[#233228]/55 p-4">
+                        <h3 className="font-heading text-xs uppercase tracking-wider text-[#95CFA2]">
+                          Tu esencia
+                        </h3>
+                        <ul className="space-y-2 text-sm text-[#F4F1EA]/92 pt-1">
+                          {guiaTatuaje.cualidadesSi.map((cualidad) => (
+                            <li key={cualidad} className="flex items-start gap-2.5 leading-relaxed">
+                              <span
+                                aria-hidden="true"
+                                className="text-[#78B987] select-none shrink-0"
+                              >
+                                ✦
+                              </span>
+                              <span>{cualidad}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
 
-                    <div className="space-y-2 border-t border-white/10 pt-4">
-                      <h3 className="font-heading text-xs uppercase tracking-wider text-[#B8BCC2]">
-                        Qué NO te va a representar (cualidades)
-                      </h3>
-                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-[#F4F1EA]/80 pt-1">
-                        {guiaTatuaje.cualidadesNo.map((cualidad) => (
-                          <li key={cualidad} className="flex items-start gap-2.5 leading-relaxed">
-                            <span
-                              aria-hidden="true"
-                              className="text-[#6E7378] select-none shrink-0"
-                            >
-                              —
-                            </span>
-                            <span>{cualidad}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="space-y-2 rounded-[4px] border border-[#8E8C88]/35 bg-[#2A2A2C]/65 p-4">
+                        <h3 className="font-heading text-xs uppercase tracking-wider text-[#C6C5C1]">
+                          Lejos de tu trazo
+                        </h3>
+                        <ul className="space-y-2 text-sm text-[#F4F1EA]/88 pt-1">
+                          {guiaTatuaje.cualidadesNo.map((cualidad) => (
+                            <li key={cualidad} className="flex items-start gap-2.5 leading-relaxed">
+                              <span
+                                aria-hidden="true"
+                                className="text-[#9E9C97] select-none shrink-0"
+                              >
+                                ✦
+                              </span>
+                              <span>{cualidad}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     </div>
 
                     <div className="space-y-1.5 border-t border-white/10 pt-4">
                       <h3 className="font-heading text-xs uppercase tracking-wider text-[#D4A373]">
-                        Por qué
+                        La brújula de tu camino
                       </h3>
                       <p className="text-sm text-[#F4F1EA]/90 leading-relaxed">
                         {guiaTatuaje.porQue}
@@ -5885,9 +6060,25 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                     <div className="bg-[#1C1E21] border border-[#D4A373]/30 rounded-[4px] p-3.5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-heading uppercase tracking-wider text-[#D4A373]">
-                          Carta I · Papiro ilustrado de tu arquetipo
+                          Papiro ilustrado de tu arquetipo
                         </span>
                         <div className="flex flex-wrap items-center gap-2">
+                          <DinkyMotionButton
+                            type="button"
+                            disabled={generandoImagen !== null}
+                            onClick={() =>
+                              void handleCompartirEstadoWhatsApp(
+                                paqueteRevelacion,
+                                ritualGuardado?.codigoCita,
+                              )
+                            }
+                            className="px-3 py-1.5 bg-[#2F5E3B] hover:bg-[#244A2E] text-[#F5F5F3] text-[11px] font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60"
+                          >
+                            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            {generandoImagen === 'estado_wa'
+                              ? 'Optimizando...'
+                              : 'Estado de WhatsApp'}
+                          </DinkyMotionButton>
                           <DinkyMotionButton
                             type="button"
                             disabled={generandoVistaPrevia}

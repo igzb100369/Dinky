@@ -237,11 +237,98 @@
   transform: rotateY(180deg);
 }
 
+/* Animaciones narrativas editoriales (compositor-only: transform / opacity) */
+@keyframes dinkyKenBurns {
+  0%,
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.045) translate3d(-0.6%, -0.4%, 0);
+  }
+}
+
+.dinky-ken-burns {
+  animation: dinkyKenBurns 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes dinkyShimmerSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.45;
+  }
+  42%,
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.dinky-shimmer-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.dinky-shimmer-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(212, 163, 115, 0.28) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  animation: dinkyShimmerSweep 6.5s ease-in-out infinite;
+}
+
+@keyframes dinkySealPop {
+  0% {
+    opacity: 0;
+    transform: scale(1.55) rotate(-14deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.94) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.dinky-seal-pop {
+  animation: dinkySealPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes dinkyAstrolabeSpin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.dinky-astrolabe-spin {
+  animation: dinkyAstrolabeSpin 110s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ritual-screen-fade,
   .ritual-step-next,
   .ritual-step-prev,
-  .carta0-candle-breath {
+  .carta0-candle-breath,
+  .dinky-ken-burns,
+  .dinky-shimmer-card::after,
+  .dinky-seal-pop,
+  .dinky-astrolabe-spin {
     animation: none !important;
   }
 

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -35,6 +36,7 @@ import {
   verificarClaveSeguridadEstudio,
 } from '../services/seguridadEstudio';
 import { type ArtistaSesionActual, STUDIO_OWNER_EMAIL } from '../types/dinky';
+import { reproducirNotificacionSonora } from '../utils/audioRitual';
 import { obtenerMensajeCargaAleatorio } from '../utils/personalidadDinky';
 import { DinkyLogo } from './DinkyLogo';
 import { BinderClip, DinkyMotionButton } from './DinkyMotifs';
@@ -219,6 +221,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   onVolverPublico,
   children,
 }) => {
+  const reducedMotion = useReducedMotion();
   const [authReady, setAuthReady] = useState(false);
   const [verificando, setVerificando] = useState(true);
   const [user, setUser] = useState<User | null>(null);
@@ -463,6 +466,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     try {
       const ok = await verificarClaveSeguridadEstudio(pinInput.trim());
       if (ok) {
+        reproducirNotificacionSonora('sello', { forzar: true });
         setRequiereSegundoPaso(false);
         setPinInput('');
         void testConnection();
@@ -510,7 +514,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   if (user && autorizado && artistaActual && requiereSegundoPaso) {
     return (
       <div className="min-h-screen dinky-bg-slate flex items-center justify-center p-6">
-        <div className="max-w-md w-full dinky-paper-sheet p-8 space-y-5">
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 16, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+          className="max-w-md w-full dinky-paper-sheet p-8 space-y-5"
+        >
           <BinderClip />
           <div className="flex items-center justify-between border-b border-[#181818]/15 pb-4 gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -576,7 +585,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           >
             Cerrar sesión y cambiar cuenta
           </button>
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -584,7 +593,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   if (!user || !autorizado || !artistaActual) {
     return (
       <div className="min-h-screen dinky-bg-slate flex items-center justify-center p-6">
-        <div className="max-w-md w-full dinky-paper-sheet p-7 sm:p-8 space-y-5">
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 18, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
+          className="max-w-md w-full dinky-paper-sheet p-7 sm:p-8 space-y-5"
+        >
           <BinderClip />
           <div className="flex items-center justify-between border-b border-[#181818]/15 pb-4 gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -852,7 +866,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             Volver al portal público
           </DinkyMotionButton>
-        </div>
+        </motion.div>
       </div>
     );
   }

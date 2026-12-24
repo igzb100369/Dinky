@@ -242,6 +242,7 @@ export function dibujarFondoPapiroCarta(
   h: number,
   reversoImg: HTMLImageElement | null,
   opacidadReverso = 0.42,
+  optimizadoParaRedes = false,
 ) {
   ctx.save();
   // Base papiro envejecido con profundidad cálida hacia los bordes
@@ -265,7 +266,7 @@ export function dibujarFondoPapiroCarta(
   ctx.rect(x, y, w, h);
   ctx.clip();
 
-  // Arte real del reverso de la carta con mayor presencia en el perímetro
+  // Arte real del reverso de la carta visible con calidez sobre el papiro claro
   if (reversoImg && reversoImg.width > 0 && reversoImg.height > 0) {
     const scale = Math.max(w / reversoImg.width, h / reversoImg.height);
     const dw = reversoImg.width * scale;
@@ -273,23 +274,32 @@ export function dibujarFondoPapiroCarta(
     const dx = x + (w - dw) / 2;
     const dy = y + (h - dh) / 2;
 
-    ctx.globalAlpha = Math.min(0.62, opacidadReverso + 0.16);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    const alphaTope = optimizadoParaRedes ? 0.36 : 0.46;
+    ctx.globalAlpha = Math.min(alphaTope, Math.max(0.28, opacidadReverso));
     ctx.drawImage(reversoImg, dx, dy, dw, dh);
 
-    // Velo central radial translúcido que deja brillar los grabados exteriores
+    // Velo papiro claro luminoso que deja lucir el reverso de la carta en toda la hoja
     ctx.globalAlpha = 1;
     const veloCentral = ctx.createRadialGradient(
       x + w / 2,
       y + h * 0.46,
-      Math.min(w, h) * 0.12,
+      Math.min(w, h) * 0.14,
       x + w / 2,
       y + h / 2,
-      Math.max(w, h) * 0.62,
+      Math.max(w, h) * 0.68,
     );
-    veloCentral.addColorStop(0, 'rgba(251, 244, 228, 0.90)');
-    veloCentral.addColorStop(0.48, 'rgba(244, 232, 206, 0.80)');
-    veloCentral.addColorStop(0.76, 'rgba(222, 198, 154, 0.48)');
-    veloCentral.addColorStop(1, 'rgba(130, 96, 52, 0.42)');
+    veloCentral.addColorStop(
+      0,
+      optimizadoParaRedes ? 'rgba(252, 246, 232, 0.82)' : 'rgba(252, 246, 232, 0.78)',
+    );
+    veloCentral.addColorStop(
+      0.55,
+      optimizadoParaRedes ? 'rgba(246, 234, 208, 0.70)' : 'rgba(246, 234, 208, 0.66)',
+    );
+    veloCentral.addColorStop(0.82, 'rgba(228, 206, 166, 0.44)');
+    veloCentral.addColorStop(1, 'rgba(156, 118, 68, 0.34)');
     ctx.fillStyle = veloCentral;
     ctx.fillRect(x, y, w, h);
   } else {
@@ -301,67 +311,62 @@ export function dibujarFondoPapiroCarta(
       y + h / 2,
       Math.max(w, h) * 0.72,
     );
-    vineta.addColorStop(0, 'rgba(252, 246, 233, 0.55)');
-    vineta.addColorStop(1, 'rgba(132, 96, 52, 0.36)');
+    vineta.addColorStop(0, 'rgba(252, 246, 232, 0.72)');
+    vineta.addColorStop(1, 'rgba(148, 114, 68, 0.34)');
     ctx.fillStyle = vineta;
     ctx.fillRect(x, y, w, h);
   }
 
-  // Halo astral sutil centrado en la zona superior (dónde habita la ilustración del arquetipo)
+  // Halo dorado cálido detrás del arquetipo
   const halo = ctx.createRadialGradient(
     x + w / 2,
-    y + h * 0.28,
+    y + h * 0.29,
     18,
     x + w / 2,
-    y + h * 0.28,
+    y + h * 0.29,
     Math.min(w, h) * 0.42,
   );
-  halo.addColorStop(0, 'rgba(218, 174, 102, 0.24)');
-  halo.addColorStop(0.55, 'rgba(158, 42, 43, 0.06)');
-  halo.addColorStop(1, 'rgba(218, 174, 102, 0)');
+  halo.addColorStop(0, 'rgba(222, 178, 108, 0.22)');
+  halo.addColorStop(0.6, 'rgba(158, 42, 43, 0.05)');
+  halo.addColorStop(1, 'rgba(222, 178, 108, 0)');
   ctx.fillStyle = halo;
   ctx.fillRect(x, y, w, h);
 
-  // Sombra interior de pergamino quemado en los 4 cantos
-  const sombraBordeTop = ctx.createLinearGradient(x, y, x, y + 110);
-  sombraBordeTop.addColorStop(0, 'rgba(68, 42, 18, 0.30)');
+  // Sombra suave de pergamino en los cantos superior e inferior
+  const sombraBordeTop = ctx.createLinearGradient(x, y, x, y + 86);
+  sombraBordeTop.addColorStop(0, 'rgba(68, 42, 18, 0.24)');
   sombraBordeTop.addColorStop(1, 'rgba(68, 42, 18, 0)');
   ctx.fillStyle = sombraBordeTop;
-  ctx.fillRect(x, y, w, 110);
+  ctx.fillRect(x, y, w, 86);
 
-  const sombraBordeBot = ctx.createLinearGradient(x, y + h, x, y + h - 120);
-  sombraBordeBot.addColorStop(0, 'rgba(68, 42, 18, 0.32)');
+  const sombraBordeBot = ctx.createLinearGradient(x, y + h, x, y + h - 94);
+  sombraBordeBot.addColorStop(0, 'rgba(68, 42, 18, 0.26)');
   sombraBordeBot.addColorStop(1, 'rgba(68, 42, 18, 0)');
   ctx.fillStyle = sombraBordeBot;
-  ctx.fillRect(x, y + h - 120, w, 120);
+  ctx.fillRect(x, y + h - 94, w, 94);
 
-  // Fibras finas cruzadas estilo papel hecho a mano
-  ctx.strokeStyle = 'rgba(84, 56, 28, 0.05)';
-  ctx.lineWidth = 1;
-  for (let ly = y + 14; ly < y + h; ly += 22) {
-    ctx.beginPath();
-    ctx.moveTo(x, ly);
-    ctx.lineTo(x + w, ly);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(84, 56, 28, 0.025)';
-  for (let lx = x + 28; lx < x + w; lx += 48) {
-    ctx.beginPath();
-    ctx.moveTo(lx, y);
-    ctx.lineTo(lx, y + h);
-    ctx.stroke();
+  // Fibras finas de papel artesanal (suavizadas en WhatsApp Status para evitar artifacts JPEG)
+  if (!optimizadoParaRedes) {
+    ctx.strokeStyle = 'rgba(84, 56, 28, 0.04)';
+    ctx.lineWidth = 1;
+    for (let ly = y + 18; ly < y + h; ly += 24) {
+      ctx.beginPath();
+      ctx.moveTo(x, ly);
+      ctx.lineTo(x + w, ly);
+      ctx.stroke();
+    }
   }
 
-  // Motas y motitas doradas/sepia estilo manuscrito antiguo
-  const totalPuntos = 240;
+  // Motas doradas y sepia sutiles estilo papiro antiguo
+  const totalPuntos = optimizadoParaRedes ? 64 : 180;
   for (let i = 0; i < totalPuntos; i += 1) {
     const px = x + ((i * 197 + 41) % Math.max(1, Math.floor(w)));
     const py = y + ((i * 313 + 89) % Math.max(1, Math.floor(h)));
-    const r = i % 7 === 0 ? 2.1 : i % 3 === 0 ? 1.4 : 0.9;
+    const r = i % 7 === 0 ? 1.9 : i % 3 === 0 ? 1.2 : 0.85;
     ctx.fillStyle =
       i % 11 === 0
-        ? 'rgba(182, 134, 62, 0.24)'
-        : 'rgba(88, 56, 24, 0.11)';
+        ? 'rgba(182, 134, 62, 0.20)'
+        : 'rgba(88, 56, 24, 0.06)';
     ctx.beginPath();
     ctx.arc(px, py, r, 0, Math.PI * 2);
     ctx.fill();
@@ -544,9 +549,9 @@ export function dibujarBocetosArquetipo(
     ctx.stroke();
   };
 
-  // Anillo astral sutil en el fondo detrás del encabezado
+  // Anillo astral delicado detrás del encabezado
   ctx.save();
-  ctx.strokeStyle = 'rgba(166, 120, 63, 0.20)';
+  ctx.strokeStyle = 'rgba(166, 120, 63, 0.15)';
   ctx.lineWidth = 1.3;
   ctx.beginPath();
   ctx.arc(cx, y + Math.min(w, h) * 0.24, Math.min(w, h) * 0.24, 0, Math.PI * 2);
@@ -904,10 +909,12 @@ export function dibujarImagenEnmarcada(
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
 
-  // Imagen recortada (cover)
+  // Imagen recortada (cover) con interpolación de alta calidad
   ctx.save();
   trazarRect(rx, ry, w, h, radio);
   ctx.clip();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   const scale = Math.max(w / Math.max(1, img.width), h / Math.max(1, img.height));
   const sw = w / scale;
   const sh = h / scale;
@@ -985,11 +992,11 @@ export function dibujarSelloLacre(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  ctx.fillStyle = '#F7EEDB';
+  ctx.fillStyle = '#FBF4E6';
   ctx.textAlign = 'center';
-  ctx.font = `bold ${Math.round(radio * 0.36)}px Georgia, serif`;
-  ctx.fillText('DINKY', sx, sy - Math.round(radio * 0.04));
-  ctx.font = `bold ${Math.round(radio * 0.18)}px monospace`;
-  ctx.fillText(subtexto, sx, sy + Math.round(radio * 0.25));
+  ctx.font = `700 ${Math.round(radio * 0.36)}px "Cinzel", Georgia, serif`;
+  ctx.fillText('DINKY', sx, sy - Math.round(radio * 0.03));
+  ctx.font = `600 ${Math.round(radio * 0.19)}px "Oswald", "Inter", sans-serif`;
+  ctx.fillText(subtexto, sx, sy + Math.round(radio * 0.27));
   ctx.restore();
 }
