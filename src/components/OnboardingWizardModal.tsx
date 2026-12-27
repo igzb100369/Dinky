@@ -22,6 +22,7 @@ import {
   type ParametrosEstudio,
   type PerfilEstudio,
 } from '../types/dinky';
+import { BRAND_CONFIG } from '../config/marca';
 import {
   obtenerSaludoBienvenidaAleatorio,
   TONO_DINKY,
@@ -64,7 +65,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
     parametrosActuales?.Modo_sistema ?? 'independiente',
   );
   const [nombreEstudio, setNombreEstudio] = useState<string>(
-    parametrosActuales?.Nombre_estudio ?? 'DINKY Estudio de Tatuajes',
+    parametrosActuales?.Nombre_estudio ?? BRAND_CONFIG.nombreEstudio,
   );
   const [cantidadArtistas, setCantidadArtistas] = useState<string>(
     parametrosActuales?.Cantidad_artistas
@@ -72,7 +73,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
       : '2',
   );
   const [nombreTatuador, setNombreTatuador] = useState<string>(
-    perfilActual.nombreTatuador || 'DINKY',
+    perfilActual.nombreTatuador || BRAND_CONFIG.nombreCorto,
   );
   const [telefono, setTelefono] = useState<string>(perfilActual.telefono || '');
   const [correo, setCorreo] = useState<string>(
@@ -222,7 +223,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             className="py-6 sm:py-8 text-center space-y-6"
           >
             <span className="inline-block text-[11px] font-heading uppercase tracking-[0.22em] text-[#9E2A2B] font-semibold">
-              DINKY Estudio de Tatuajes
+              {BRAND_CONFIG.nombreEstudio}
             </span>
             <h2
               id="onboarding-titulo"
@@ -231,7 +232,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               {saludoBienvenida}
             </h2>
             <p className="text-sm sm:text-base text-[#55534D] max-w-md mx-auto leading-relaxed">
-              Bienvenido a DINKY. Tu estudio de tatuajes de autor.
+              {BRAND_CONFIG.bienvenida.saludoInicial}
             </p>
             <div className="pt-2">
               <DinkyMotionButton
@@ -270,7 +271,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             className="font-heading text-xl font-semibold uppercase tracking-wide text-[#181818]"
           >
             {paso === 1
-              ? '¿Cómo planeas trabajar con DINKY?'
+              ? `¿Cómo planeas trabajar con ${BRAND_CONFIG.nombreCorto}?`
               : paso === 2
                 ? modo === 'independiente'
                   ? 'Datos del tatuador'
@@ -358,8 +359,8 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
           <div className="space-y-4">
             <p className="dinky-paper-inset px-4 py-3 rounded-[4px] border border-[#181818]/15 text-xs sm:text-sm text-[#181818] italic">
               {modo === 'independiente'
-                ? 'DINKY se adapta a tu ritmo. Un solo tatuador, un solo estudio, una sola visión.'
-                : 'DINKY se adapta a tu equipo. Varios artistas, varias agendas, una sola visión.'}
+                ? `${BRAND_CONFIG.nombreCorto} se adapta a tu ritmo. Un solo tatuador, un solo estudio, una sola visión.`
+                : `${BRAND_CONFIG.nombreCorto} se adapta a tu equipo. Varios artistas, varias agendas, una sola visión.`}
             </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {modo === 'estudio' && (
@@ -373,7 +374,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                     maxLength={120}
                     value={nombreEstudio}
                     onChange={(e) => setNombreEstudio(e.target.value)}
-                    placeholder="Ej. DINKY Estudio de Tatuajes"
+                    placeholder={`Ej. ${BRAND_CONFIG.nombreEstudio}`}
                     className="dinky-input-paper w-full px-3 py-2 text-sm"
                   />
                 </div>

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import {
   ArrowRight,
   BookOpen,
@@ -911,7 +912,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(14);
       pdf.setTextColor(245, 245, 243);
-      pdf.text('DINKY Estudio de Tatuajes', margin + 6, y + 9);
+      pdf.text(BRAND_CONFIG.nombreEstudio, margin + 6, y + 9);
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(10);
       pdf.setTextColor(212, 163, 115);
@@ -1103,7 +1104,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
       }
       y += altoBloqueContacto + 2;
 
-      pdf.save('manual-dinky-procedimiento.pdf');
+      pdf.save(`manual-${BRAND_CONFIG.prefijoArchivo.toLowerCase()}-procedimiento.pdf`);
       setAvisoPdf('Listo. Manual descargado en PDF.');
     } catch {
       setAvisoPdf(
@@ -1154,7 +1155,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Manual de Operación del Método DINKY — Edición de Autor"
+          aria-label={`Manual de Operación del Método ${BRAND_CONFIG.nombreCorto} — Edición de Autor`}
           className="no-print fixed inset-0 z-50 bg-[#141517]/92 backdrop-blur-sm flex flex-col p-3 sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 bg-[#1D2024] border border-[#C87D55]/50 border-b-0 rounded-t-[4px] px-4 py-3">
@@ -1163,7 +1164,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                 Edición de Autor · 14 capítulos · 21 cartas
               </div>
               <div className="text-sm font-semibold text-[#F5F5F3] truncate">
-                Manual de Operación del Método DINKY
+                Manual de Operación del Método {BRAND_CONFIG.nombreCorto}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1197,7 +1198,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
           <iframe
             ref={editorialIframeRef}
             src="/manual-dinky-edicion-autor.html"
-            title="Manual de Operación del Método DINKY — Edición de Autor"
+            title={`Manual de Operación del Método ${BRAND_CONFIG.nombreCorto} — Edición de Autor`}
             className="flex-1 w-full bg-[#141517] border border-[#C87D55]/50 rounded-b-[4px]"
           />
         </div>
@@ -1233,7 +1234,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
             />
           </div>
           <h2 className="font-heading text-xl sm:text-2xl font-semibold uppercase tracking-wide text-[#181818]">
-            DINKY Estudio de Tatuajes · Flujo paso a paso
+            {BRAND_CONFIG.nombreEstudio} · Flujo paso a paso
           </h2>
           <p className="text-xs text-[#55534D] leading-relaxed">
             Usa el buscador para ir directo a un tema (por ejemplo: alergias, seña o finalizar), expande cada tarjeta para ver el ejemplo práctico y marca cada paso como hecho.
@@ -1755,7 +1756,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
 
         <footer className="pt-3 border-t border-[#181818]/15 text-[11px] text-[#55534D] flex flex-wrap items-center justify-between gap-2">
           <span>
-            DINKY Estudio de Tatuajes · Manual interactivo de procedimiento
+            {BRAND_CONFIG.nombreEstudio} · Manual interactivo de procedimiento
           </span>
           <span className="no-print">
             Los ejemplos usan datos ficticios y el PDF se genera con todo el manual completo.

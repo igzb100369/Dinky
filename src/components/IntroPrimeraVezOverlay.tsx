@@ -6,6 +6,7 @@ import {
   habilitarAudioRitual,
   reproducirNotificacionSonora,
 } from '../utils/audioRitual';
+import { BRAND_CONFIG } from '../config/marca';
 import { DinkyLogo } from './DinkyLogo';
 import { BinderClip } from './DinkyMotifs';
 
@@ -35,7 +36,7 @@ interface IntroPrimeraVezOverlayProps {
 }
 
 const CARTAS_MUESTRA = [
-  { src: '/cartas/reverso.jpg', alt: 'Reverso del mazo DINKY', rot: -7, x: -16 },
+  { src: '/cartas/reverso.jpg', alt: `Reverso del mazo ${BRAND_CONFIG.nombreCorto}`, rot: -7, x: -16 },
   { src: '/cartas/0-el-tratado.jpg', alt: 'El Tratado del Trazo', rot: 0, x: 0 },
   { src: '/cartas/II.C-espejo.jpg', alt: 'Carta Espejo', rot: 7, x: 16 },
 ] as const;
@@ -119,7 +120,7 @@ export const IntroPrimeraVezOverlay: React.FC<IntroPrimeraVezOverlayProps> = ({
           {/* Columna izquierda: bienvenida natural y humana */}
           <div className="md:col-span-7 space-y-5 text-left">
             <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-[3px] overflow-hidden border border-[#C6B99E] bg-[#181818] shrink-0">
+              <div className="w-14 h-14 shrink-0 flex items-center justify-center">
                 <DinkyLogo className="w-full h-full object-contain" />
               </div>
               <div>
@@ -127,10 +128,10 @@ export const IntroPrimeraVezOverlay: React.FC<IntroPrimeraVezOverlayProps> = ({
                   id="dinky-intro-titulo"
                   className="font-display text-3xl sm:text-4xl font-bold uppercase tracking-[0.14em] text-[#181818] leading-none"
                 >
-                  DINKY
+                  {BRAND_CONFIG.nombreCorto}
                 </h1>
                 <p className="font-script text-2xl sm:text-[26px] text-[#9E2A2B] leading-none mt-1">
-                  Tatuajes de Autor
+                  {BRAND_CONFIG.subtitulo}
                 </p>
               </div>
             </div>
@@ -185,7 +186,7 @@ export const IntroPrimeraVezOverlay: React.FC<IntroPrimeraVezOverlayProps> = ({
               <div className="aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-[#1C1E21]">
                 <img
                   src={dinkyMesaInicio}
-                  alt="Mesa de trabajo y bocetos del estudio DINKY"
+                  alt={`Mesa de trabajo y bocetos del estudio ${BRAND_CONFIG.nombreCorto}`}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />

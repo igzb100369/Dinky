@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import { Check, ExternalLink, Instagram, MapPin, X } from 'lucide-react';
 import { type PerfilInvitacion } from '../types/dinky';
 import {
@@ -55,7 +56,7 @@ function formatearHandleInstagram(valor: string): string {
 export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
   perfil,
   nombreFallback,
-  estudioFallback = 'DINKY Estudio de Tatuajes',
+  estudioFallback = BRAND_CONFIG.nombreEstudio,
   instagramFallback = '',
   ubicacionFallback = '',
   arquetipo = '',

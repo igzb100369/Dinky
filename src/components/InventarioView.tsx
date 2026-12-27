@@ -72,7 +72,6 @@ import {
   type UnidadInventario,
 } from '../types/dinky';
 import { formatearMonto } from '../utils/finanzasHelpers';
-import { PortalPromocionesGrid } from './PortalPromocionesGrid';
 import {
   calcularCapacidadPorEstilo,
   type CapacidadEstiloResultado,
@@ -2326,21 +2325,6 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                     )}
                   </div>
                 </div>
-
-                <PortalPromocionesGrid
-                  variante="inventario"
-                  itemsBajoStock={dashboardData.topStockBajo.map((entry) => ({
-                    id: entry.item.ID_item,
-                    nombre: entry.item.Nombre,
-                    categoria: entry.item['Categoría'],
-                    faltante: entry.faltante,
-                    unidad: entry.item.Unidad,
-                    sinStock: entry.sinStock,
-                  }))}
-                  onAccionSecundaria={() => setTab('proveedores')}
-                  etiquetaAccion="Ver proveedores"
-                  tema="papel"
-                />
 
                 {(items.length >= 500 ||
                   recetas.length >= 500 ||

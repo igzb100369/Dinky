@@ -1,3 +1,4 @@
+import { BRAND_CONFIG } from '../config/marca';
 import {
   Artista,
   Cliente,
@@ -41,9 +42,10 @@ export function construirLineasSelloEstudio(
   const p = perfil ?? PERFIL_ESTUDIO_INICIAL;
   const nombreTatuador = (p.nombreTatuador ?? '').trim();
   const titulo =
-    nombreTatuador && nombreTatuador.toUpperCase() !== 'DINKY'
-      ? `DINKY Estudio de Tatuajes · ${nombreTatuador}`
-      : 'DINKY Estudio de Tatuajes';
+    nombreTatuador &&
+    nombreTatuador.toUpperCase() !== BRAND_CONFIG.nombreCorto.toUpperCase()
+      ? `${BRAND_CONFIG.nombreEstudio} · ${nombreTatuador}`
+      : BRAND_CONFIG.nombreEstudio;
 
   const ig = formatearInstagramUsuario(p.instagram);
   const wa = (p.whatsapp ?? '').trim();
@@ -101,7 +103,7 @@ export function construirMensajeEnvioArquetipo(opts: {
   ];
 
   const cuerpo = lineas.join('\n');
-  const asunto = `Tu arquetipo en DINKY: ${sesion.Arquetipo || 'Resultado del ritual'}`;
+  const asunto = `Tu arquetipo en ${BRAND_CONFIG.nombreCorto}: ${sesion.Arquetipo || 'Resultado del ritual'}`;
   const mailtoUrl = `mailto:${encodeURIComponent(sesion.Correo_cliente)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 
   const telCliente = normalizarNumeroWhatsApp(cliente?.Teléfono || '');
@@ -137,7 +139,7 @@ export function construirCorreoEnvioCedula(opts: {
   const lineas = [
     nombreCliente ? `Hola ${nombreCliente},` : 'Hola,',
     '',
-    'Te comparto tu Cédula de Autor de DINKY Estudio de Tatuajes (adjunta en este correo).',
+    `Te comparto tu Cédula de Autor de ${BRAND_CONFIG.nombreEstudio} (adjunta en este correo).`,
     '',
     `• Sesión: ${sesion.ID_sesion}`,
     `• Arquetipo: ${arquetipo}`,
@@ -160,7 +162,7 @@ export function construirCorreoEnvioCedula(opts: {
     ...(sello.ubicacion ? [sello.ubicacion] : []),
   ];
 
-  const asunto = 'Tu Cédula de Autor — DINKY Estudio de Tatuajes';
+  const asunto = `Tu Cédula de Autor — ${BRAND_CONFIG.nombreEstudio}`;
   const cuerpo = lineas.join('\n');
   const mailtoUrl = `mailto:${encodeURIComponent(destinatario)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 
@@ -346,7 +348,7 @@ export function construirMensajeWhatsAppSesion(opts: {
   const estadoTexto = (estadoNuevo || sesion.Estado || 'Pendiente').trim();
   const enlaceLimpio = (enlaceCita ?? '').trim() || 'enlace pendiente';
   const codigoLimpio = (codigoCita ?? '').trim() || 'sin código';
-  const nombreEstudio = 'DINKY Estudio de Tatuajes';
+  const nombreEstudio = BRAND_CONFIG.nombreEstudio;
 
   const plantillasGuardadas = obtenerPlantillasWhatsApp();
   const plantillaActiva = sanitizarPlantilla(

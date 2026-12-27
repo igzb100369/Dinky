@@ -1,4 +1,5 @@
 import React from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import { ArrowRight } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { CARTA_0_NARRATIVA } from '../utils/narrativaRitual';
@@ -118,7 +119,7 @@ export const CartaCeroOverlay: React.FC<CartaCeroOverlayProps> = ({
             <div className="carta0-face absolute inset-0 rounded-[8px] overflow-hidden border border-[#C87D55]/65 shadow-[0_18px_38px_rgba(0,0,0,0.65)]">
               <img
                 src="/cartas/reverso.jpg"
-                alt="Reverso oficial del mazo DINKY"
+                alt={`Reverso oficial del mazo ${BRAND_CONFIG.nombreCorto}`}
                 className="w-full h-full object-fill block"
               />
             </div>

@@ -33,12 +33,14 @@
     color: var(--dinky-text-light);
     -webkit-font-smoothing: antialiased;
     color-scheme: dark;
+    overflow-x: clip;
   }
 
   body {
     background-color: var(--dinky-bg-dark);
     color: var(--dinky-text-light);
     min-height: 100vh;
+    overflow-x: clip;
   }
 
   h1,
@@ -73,6 +75,8 @@
 /* Hoja de papel cálido superpuesta para tarjetas y fichas */
 .dinky-paper-sheet {
   position: relative;
+  max-width: 100%;
+  overflow-wrap: break-word;
   background: linear-gradient(165deg, var(--dinky-paper-bright) 0%, var(--dinky-paper) 100%);
   color: var(--dinky-ink);
   border: 1px solid rgba(110, 115, 120, 0.45);
@@ -81,6 +85,8 @@
 }
 
 .dinky-paper-inset {
+  max-width: 100%;
+  overflow-wrap: break-word;
   background-color: rgba(255, 255, 255, 0.56);
   border: 1px solid rgba(24, 24, 24, 0.14);
   border-radius: var(--dinky-radius-card);
@@ -90,6 +96,8 @@
 /* Carta de baraja para Cédula de Autor */
 .dinky-deck-card {
   position: relative;
+  max-width: 100%;
+  overflow-wrap: break-word;
   background: linear-gradient(160deg, var(--dinky-paper-bright) 0%, var(--dinky-paper) 65%, #DDD3B9 100%);
   color: var(--dinky-ink);
   border: 2px solid #2A2C30;

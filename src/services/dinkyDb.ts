@@ -1,3 +1,4 @@
+import { BRAND_CONFIG } from '../config/marca';
 import {
   collection,
   deleteDoc,
@@ -26,6 +27,12 @@ import {
   type DiagnosticoCalculado,
   normalizarCorreo,
 } from '../engine/archetypeEngine';
+import {
+  type CatalogoServiciosEstudio,
+  clonarCatalogoServiciosDefault,
+  type CondicionesGeneralesServicios,
+  type ServicioEstudioItem,
+} from '../data/serviciosEstudio';
 import {
   auth,
   db,
@@ -5134,7 +5141,7 @@ export async function sincronizarRelojConPerfilInvitacion(params: {
     Artista_ID: existente?.Artista_ID ?? params.artistaIdFallback ?? '',
     Nombre_publico: existente?.Nombre_publico || params.nombrePublicoFallback,
     Nombre_estudio:
-      existente?.Nombre_estudio || params.nombreEstudioFallback || 'DINKY Estudio de Tatuajes',
+      existente?.Nombre_estudio || params.nombreEstudioFallback || BRAND_CONFIG.nombreEstudio,
     WhatsApp_publico: existente?.WhatsApp_publico ?? params.whatsappFallback ?? '',
     Correo_publico: existente?.Correo_publico ?? params.correoFallback ?? '',
     Instagram: existente?.Instagram ?? params.instagramFallback ?? '',
@@ -5194,6 +5201,17 @@ function sanitizarPerfilEstudio(raw: Partial<PerfilEstudio>): PerfilEstudio {
     whatsapp: recortar(raw.whatsapp, 40),
     direccion: recortar(raw.direccion, 260),
     horarios: recortar(raw.horarios, 220),
+    donacionesActivas: raw.donacionesActivas !== false,
+    paypalUrl: sanitizarUrlHttpOpcional(
+      typeof raw.paypalUrl === 'string' ? raw.paypalUrl : undefined,
+      300,
+    ),
+    binanceUrl: sanitizarUrlHttpOpcional(
+      typeof raw.binanceUrl === 'string' ? raw.binanceUrl : undefined,
+      300,
+    ),
+    donacionesNota:
+      recortar(raw.donacionesNota, 260) || PERFIL_ESTUDIO_INICIAL.donacionesNota,
     actualizadoEn: recortar(raw.actualizadoEn, 64) || new Date().toISOString(),
   };
 }
@@ -5618,7 +5636,7 @@ export async function exportarBackupCompletoFirestore(): Promise<BackupExportRes
 
     const fecha = fechaLocalYYYYMMDD();
     const exportadoEn = new Date().toISOString();
-    const nombreArchivo = `dinky-backup-${fecha}.json`;
+    const nombreArchivo = `${BRAND_CONFIG.prefijoArchivo.toLowerCase()}-backup-${fecha}.json`;
 
     const conteos = {
       clientes: clientes.length,
@@ -5642,7 +5660,7 @@ export async function exportarBackupCompletoFirestore(): Promise<BackupExportRes
 
     const payload = {
       metadata: {
-        app: 'DINKY Estudio de Tatuajes',
+        app: BRAND_CONFIG.nombreEstudio,
         exportadoEn,
         fecha,
         exportadoPor: usuarioEmail,
@@ -7826,6 +7844,9 @@ export async function guardarParametrosEstudio(datos: {
       ...(correoEditor ? { Actualizado_por: correoEditor } : {}),
     });
 
+    // Sincronizar únicamente la tasa BCV numérica pública con el catálogo de servicios
+    void sincronizarTasaBcvPublicaServicios(tasaBcv);
+
     return {
       Costo_hora: costoHora,
       Margen_seguridad: margenSeguridad,
@@ -9608,6 +9629,471 @@ export async function eliminarTurnoTrabajo(turnoId: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+// --- Catálogo de servicios, promociones y flyers persistido en Firestore ---
+export const SERVICIOS_ESTUDIO_COL = 'configuracion_servicios';
+export const SERVICIOS_ESTUDIO_PRINCIPAL_ID = 'principal';
+const SERVICIOS_ITEMS_SUBCOL = 'servicios';
+const SERVICIOS_GUIAS_SUBCOL = 'guias';
+const CATEGORIAS_SERVICIO_VALIDAS = new Set([
+  'promocion',
+  'lienzo',
+  'referido',
+  'personalizado',
+]);
+
+function sanitizarImagenServicioUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const limpio = raw.trim();
+  if (!limpio) return undefined;
+  if (limpio.startsWith('/') && !limpio.startsWith('//') && limpio.length <= 500) {
+    return limpio;
+  }
+  if (/^https?:\/\/[^\s]+$/i.test(limpio) && limpio.length <= 500) {
+    return limpio;
+  }
+  if (
+    /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(limpio) &&
+    limpio.length <= 280000
+  ) {
+    return limpio;
+  }
+  return undefined;
+}
+
+function sanitizarListaCorta(raw: unknown, maxItems: number, maxLen: number): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((v): v is string => typeof v === 'string')
+    .map((v) => v.trim().slice(0, maxLen))
+    .filter(Boolean)
+    .slice(0, maxItems);
+}
+
+function sanitizarServicioId(raw: unknown, fallback: string): string {
+  const limpio =
+    typeof raw === 'string'
+      ? raw.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
+      : '';
+  return limpio || fallback;
+}
+
+function sanitizarEstudioId(estudioId?: string): string {
+  const limpio = (estudioId ?? SERVICIOS_ESTUDIO_PRINCIPAL_ID)
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 128);
+  return limpio || SERVICIOS_ESTUDIO_PRINCIPAL_ID;
+}
+
+export async function sincronizarTasaBcvPublicaServicios(
+  tasaBcv: number,
+  estudioId = SERVICIOS_ESTUDIO_PRINCIPAL_ID,
+): Promise<void> {
+  const tasaSegura =
+    Number.isFinite(tasaBcv) && tasaBcv >= 0 ? Math.min(tasaBcv, 100_000_000) : 0;
+  const id = sanitizarEstudioId(estudioId);
+  const docRef = doc(db, SERVICIOS_ESTUDIO_COL, id);
+  try {
+    const snap = await getDoc(docRef);
+    if (!snap.exists()) return;
+    await updateDoc(docRef, {
+      tasaBcvPublica: tasaSegura,
+      actualizadoEn: new Date().toISOString(),
+    });
+  } catch {
+    // Sincronización best-effort: no bloquea el guardado de parámetros
+  }
+}
+
+export async function obtenerCatalogoServiciosEstudio(opciones?: {
+  soloActivos?: boolean;
+  estudioId?: string;
+}): Promise<{
+  catalogo: CatalogoServiciosEstudio;
+  existeEnDb: boolean;
+}> {
+  const soloActivos = opciones?.soloActivos !== false;
+  const estudioId = sanitizarEstudioId(opciones?.estudioId);
+  const headerRef = doc(db, SERVICIOS_ESTUDIO_COL, estudioId);
+  const serviciosRef = collection(
+    db,
+    SERVICIOS_ESTUDIO_COL,
+    estudioId,
+    SERVICIOS_ITEMS_SUBCOL,
+  );
+  const guiasRef = collection(
+    db,
+    SERVICIOS_ESTUDIO_COL,
+    estudioId,
+    SERVICIOS_GUIAS_SUBCOL,
+  );
+
+  const headerSnap = await getDoc(headerRef);
+  const headerExists = headerSnap.exists();
+  const headerData = headerExists
+    ? (headerSnap.data() as Record<string, unknown>)
+    : null;
+
+  const qServicios = soloActivos
+    ? query(serviciosRef, where('activo', '==', true), limit(30))
+    : query(serviciosRef, limit(30));
+
+  const serviciosSnap = await getDocs(qServicios);
+  const guiasMap = new Map<
+    string,
+    { guiaTatuador: string; checklistTatuador: string[] }
+  >();
+
+  if (!soloActivos && auth.currentUser) {
+    try {
+      const guiasSnap = await getDocs(query(guiasRef, limit(30)));
+      for (const gDoc of guiasSnap.docs) {
+        const gData = gDoc.data() as Record<string, unknown>;
+        guiasMap.set(gDoc.id, {
+          guiaTatuador:
+            typeof gData.guiaTatuador === 'string' ? gData.guiaTatuador : '',
+          checklistTatuador: sanitizarListaCorta(
+            gData.checklistTatuador,
+            10,
+            220,
+          ),
+        });
+      }
+    } catch {
+      // Si el usuario no tiene permiso sobre guías internas, continuar sin ellas
+    }
+  }
+
+  let tasaBcvPublica = 0;
+  if (
+    headerData &&
+    typeof headerData.tasaBcvPublica === 'number' &&
+    Number.isFinite(headerData.tasaBcvPublica) &&
+    headerData.tasaBcvPublica >= 0
+  ) {
+    tasaBcvPublica = headerData.tasaBcvPublica;
+  }
+
+  // Para el panel del tatuador, leer la tasa unificada en vivo desde parametros/dinky
+  if (!soloActivos && auth.currentUser) {
+    try {
+      const paramSnap = await getDoc(PARAMETROS_DOC);
+      if (paramSnap.exists()) {
+        const pData = paramSnap.data() as Record<string, unknown>;
+        const tasaParam = Number(pData.Tasa_bcv);
+        if (Number.isFinite(tasaParam) && tasaParam >= 0) {
+          tasaBcvPublica = tasaParam;
+        }
+      }
+    } catch {
+      // Mantener tasaBcvPublica del documento de servicios si no hay lectura de parámetros
+    }
+  }
+
+  if (!headerExists && serviciosSnap.empty) {
+    const base = clonarCatalogoServiciosDefault();
+    base.tasaBcvPublica = tasaBcvPublica;
+    return { catalogo: base, existeEnDb: false };
+  }
+
+  const baseDefault = clonarCatalogoServiciosDefault();
+  const condRaw =
+    headerData?.condicionesGenerales &&
+    typeof headerData.condicionesGenerales === 'object'
+      ? (headerData.condicionesGenerales as Record<string, unknown>)
+      : {};
+
+  const condicionesGenerales: CondicionesGeneralesServicios = {
+    notaPreciosBcv:
+      typeof condRaw.notaPreciosBcv === 'string'
+        ? condRaw.notaPreciosBcv
+        : baseDefault.condicionesGenerales.notaPreciosBcv,
+    notaGarantia:
+      typeof condRaw.notaGarantia === 'string'
+        ? condRaw.notaGarantia
+        : baseDefault.condicionesGenerales.notaGarantia,
+    whatsappPublico:
+      typeof condRaw.whatsappPublico === 'string'
+        ? condRaw.whatsappPublico
+        : baseDefault.condicionesGenerales.whatsappPublico,
+    instagramPublico:
+      typeof condRaw.instagramPublico === 'string'
+        ? condRaw.instagramPublico
+        : baseDefault.condicionesGenerales.instagramPublico,
+    autorHandle:
+      typeof condRaw.autorHandle === 'string'
+        ? condRaw.autorHandle
+        : baseDefault.condicionesGenerales.autorHandle,
+    ciudad:
+      typeof condRaw.ciudad === 'string'
+        ? condRaw.ciudad
+        : baseDefault.condicionesGenerales.ciudad,
+  };
+
+  const ordenados = serviciosSnap.docs
+    .map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }))
+    .sort((a, b) => Number(a.data.orden ?? 0) - Number(b.data.orden ?? 0));
+
+  const servicios: ServicioEstudioItem[] = ordenados.map(({ id, data }) => {
+    const guia = guiasMap.get(id);
+    const catRaw = typeof data.categoria === 'string' ? data.categoria : '';
+    const imagenSegura = sanitizarImagenServicioUrl(data.imagenUrl);
+    const precioUsdRaw =
+      typeof data.precioUsd === 'number' &&
+      Number.isFinite(data.precioUsd) &&
+      data.precioUsd >= 0
+        ? data.precioUsd
+        : undefined;
+    const varsRaw = Array.isArray(data.variables) ? data.variables : [];
+    const variables = varsRaw
+      .filter(
+        (v): v is Record<string, unknown> =>
+          Boolean(v && typeof v === 'object' && !Array.isArray(v)),
+      )
+      .slice(0, 14)
+      .map((v) => ({
+        clave:
+          typeof v.clave === 'string'
+            ? v.clave.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 50) || 'var'
+            : 'var',
+        etiqueta: typeof v.etiqueta === 'string' ? v.etiqueta.slice(0, 80) : '',
+        valor: typeof v.valor === 'string' ? v.valor.slice(0, 220) : '',
+        ...(typeof v.placeholder === 'string' && v.placeholder.trim()
+          ? { placeholder: v.placeholder.slice(0, 80) }
+          : {}),
+      }));
+
+    return {
+      id,
+      categoria: (CATEGORIAS_SERVICIO_VALIDAS.has(catRaw)
+        ? catRaw
+        : 'personalizado') as ServicioEstudioItem['categoria'],
+      codigo: typeof data.codigo === 'string' ? data.codigo : '',
+      titulo: typeof data.titulo === 'string' ? data.titulo : 'Servicio',
+      subtitulo: typeof data.subtitulo === 'string' ? data.subtitulo : '',
+      destacado: Boolean(data.destacado),
+      activo: data.activo !== false,
+      ...(imagenSegura ? { imagenUrl: imagenSegura } : {}),
+      precioEtiqueta:
+        typeof data.precioEtiqueta === 'string' ? data.precioEtiqueta : '',
+      ...(precioUsdRaw !== undefined ? { precioUsd: precioUsdRaw } : {}),
+      explicacionCliente:
+        typeof data.explicacionCliente === 'string'
+          ? data.explicacionCliente
+          : '',
+      incluyeCliente: sanitizarListaCorta(data.incluyeCliente, 10, 200),
+      condicionesCliente:
+        typeof data.condicionesCliente === 'string'
+          ? data.condicionesCliente
+          : '',
+      guiaTatuador: guia?.guiaTatuador ?? '',
+      checklistTatuador: guia?.checklistTatuador ?? [],
+      mensajeWhatsApp:
+        typeof data.mensajeWhatsApp === 'string' ? data.mensajeWhatsApp : '',
+      variables,
+    };
+  });
+
+  return {
+    catalogo: {
+      actualizadoEn:
+        typeof headerData?.actualizadoEn === 'string'
+          ? headerData.actualizadoEn
+          : '',
+      tasaBcvPublica,
+      condicionesGenerales,
+      servicios,
+    },
+    existeEnDb: true,
+  };
+}
+
+export async function guardarCatalogoServiciosEstudio(
+  catalogo: CatalogoServiciosEstudio,
+  estudioId = SERVICIOS_ESTUDIO_PRINCIPAL_ID,
+): Promise<CatalogoServiciosEstudio> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Debes iniciar sesión para guardar el catálogo de servicios.');
+  }
+
+  const idEstudio = sanitizarEstudioId(estudioId);
+  const ahoraIso = new Date().toISOString();
+  const correoEditor = recortar(user.email ?? '', 180).toLowerCase();
+  const headerRef = doc(db, SERVICIOS_ESTUDIO_COL, idEstudio);
+  const serviciosRef = collection(
+    db,
+    SERVICIOS_ESTUDIO_COL,
+    idEstudio,
+    SERVICIOS_ITEMS_SUBCOL,
+  );
+  const guiasRef = collection(
+    db,
+    SERVICIOS_ESTUDIO_COL,
+    idEstudio,
+    SERVICIOS_GUIAS_SUBCOL,
+  );
+
+  // Obtener la tasa BCV numérica unificada desde parametros/dinky
+  let tasaBcvUnificada = 0;
+  try {
+    const paramSnap = await getDoc(PARAMETROS_DOC);
+    if (paramSnap.exists()) {
+      const tasaRaw = Number((paramSnap.data() as Record<string, unknown>).Tasa_bcv);
+      if (Number.isFinite(tasaRaw) && tasaRaw >= 0) {
+        tasaBcvUnificada = Math.min(tasaRaw, 100_000_000);
+      }
+    }
+  } catch {
+    // Usar el valor previo si no se pudo leer parametros/dinky
+    if (
+      typeof catalogo.tasaBcvPublica === 'number' &&
+      Number.isFinite(catalogo.tasaBcvPublica) &&
+      catalogo.tasaBcvPublica >= 0
+    ) {
+      tasaBcvUnificada = Math.min(catalogo.tasaBcvPublica, 100_000_000);
+    }
+  }
+
+  let ownerUidFinal = user.uid;
+  const headerPrevSnap = await getDoc(headerRef);
+  if (headerPrevSnap.exists()) {
+    const prevOwner = (headerPrevSnap.data() as Record<string, unknown>).ownerUid;
+    if (typeof prevOwner === 'string' && prevOwner.trim()) {
+      ownerUidFinal = prevOwner.trim();
+    }
+  }
+
+  const condicionesLimpias: CondicionesGeneralesServicios = {
+    notaPreciosBcv: recortar(catalogo.condicionesGenerales?.notaPreciosBcv, 400),
+    notaGarantia: recortar(catalogo.condicionesGenerales?.notaGarantia, 320),
+    whatsappPublico: recortar(catalogo.condicionesGenerales?.whatsappPublico, 40),
+    instagramPublico: recortar(catalogo.condicionesGenerales?.instagramPublico, 80),
+    autorHandle: recortar(catalogo.condicionesGenerales?.autorHandle, 80),
+    ciudad: recortar(catalogo.condicionesGenerales?.ciudad, 80),
+  };
+
+  const serviciosLimpios: ServicioEstudioItem[] = (catalogo.servicios ?? [])
+    .slice(0, 20)
+    .map((s, idx) => {
+      const id = sanitizarServicioId(s.id, `srv_${idx + 1}`);
+      const imagenSegura = sanitizarImagenServicioUrl(s.imagenUrl);
+      const precioUsdLimpio =
+        typeof s.precioUsd === 'number' &&
+        Number.isFinite(s.precioUsd) &&
+        s.precioUsd >= 0
+          ? Math.min(Math.round(s.precioUsd * 100) / 100, 1_000_000)
+          : undefined;
+      const variables = (Array.isArray(s.variables) ? s.variables : [])
+        .slice(0, 14)
+        .map((v, vIdx) => ({
+          clave:
+            sanitizarServicioId(v.clave, `var_${vIdx + 1}`).slice(0, 50),
+          etiqueta: recortar(v.etiqueta, 80),
+          valor: recortar(v.valor, 220),
+          ...(v.placeholder?.trim()
+            ? { placeholder: recortar(v.placeholder, 80) }
+            : {}),
+        }));
+
+      return {
+        id,
+        categoria: CATEGORIAS_SERVICIO_VALIDAS.has(s.categoria)
+          ? s.categoria
+          : 'personalizado',
+        codigo: recortar(s.codigo, 32),
+        titulo: recortar(s.titulo, 120) || 'Servicio',
+        subtitulo: recortar(s.subtitulo, 180),
+        destacado: Boolean(s.destacado),
+        activo: s.activo !== false,
+        ...(imagenSegura ? { imagenUrl: imagenSegura } : {}),
+        precioEtiqueta: recortar(s.precioEtiqueta, 60),
+        ...(precioUsdLimpio !== undefined ? { precioUsd: precioUsdLimpio } : {}),
+        explicacionCliente: recortar(s.explicacionCliente, 600),
+        incluyeCliente: sanitizarListaCorta(s.incluyeCliente, 10, 200),
+        condicionesCliente: recortar(s.condicionesCliente, 500),
+        guiaTatuador: recortar(s.guiaTatuador, 700),
+        checklistTatuador: sanitizarListaCorta(s.checklistTatuador, 10, 220),
+        mensajeWhatsApp: recortar(s.mensajeWhatsApp, 160),
+        variables,
+      };
+    });
+
+  const idsActuales = new Set(serviciosLimpios.map((s) => s.id));
+  const pathBase = `${SERVICIOS_ESTUDIO_COL}/${idEstudio}`;
+
+  try {
+    const [existingServicios, existingGuias] = await Promise.all([
+      getDocs(query(serviciosRef, limit(50))),
+      getDocs(query(guiasRef, limit(50))),
+    ]);
+
+    const batch = writeBatch(db);
+    batch.set(headerRef, {
+      estudioId: idEstudio,
+      ownerUid: ownerUidFinal,
+      tasaBcvPublica: tasaBcvUnificada,
+      condicionesGenerales: condicionesLimpias,
+      actualizadoEn: ahoraIso,
+      ...(correoEditor ? { actualizadoPor: correoEditor } : {}),
+    });
+
+    for (const oldDoc of existingServicios.docs) {
+      if (!idsActuales.has(oldDoc.id)) {
+        batch.delete(oldDoc.ref);
+      }
+    }
+    for (const oldGuia of existingGuias.docs) {
+      if (!idsActuales.has(oldGuia.id)) {
+        batch.delete(oldGuia.ref);
+      }
+    }
+
+    serviciosLimpios.forEach((s, idx) => {
+      batch.set(doc(serviciosRef, s.id), {
+        id: s.id,
+        estudioId: idEstudio,
+        orden: idx,
+        categoria: s.categoria,
+        codigo: s.codigo,
+        titulo: s.titulo,
+        subtitulo: s.subtitulo,
+        destacado: Boolean(s.destacado),
+        activo: s.activo !== false,
+        ...(s.imagenUrl ? { imagenUrl: s.imagenUrl } : {}),
+        precioEtiqueta: s.precioEtiqueta,
+        ...(s.precioUsd !== undefined ? { precioUsd: s.precioUsd } : {}),
+        explicacionCliente: s.explicacionCliente,
+        incluyeCliente: s.incluyeCliente,
+        condicionesCliente: s.condicionesCliente,
+        mensajeWhatsApp: s.mensajeWhatsApp,
+        variables: s.variables,
+        actualizadoEn: ahoraIso,
+      });
+
+      batch.set(doc(guiasRef, s.id), {
+        id: s.id,
+        estudioId: idEstudio,
+        guiaTatuador: s.guiaTatuador,
+        checklistTatuador: s.checklistTatuador,
+        actualizadoEn: ahoraIso,
+      });
+    });
+
+    await batch.commit();
+
+    return {
+      actualizadoEn: ahoraIso,
+      tasaBcvPublica: tasaBcvUnificada,
+      condicionesGenerales: condicionesLimpias,
+      servicios: serviciosLimpios,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, pathBase);
+  }
+}
+
 
 
 

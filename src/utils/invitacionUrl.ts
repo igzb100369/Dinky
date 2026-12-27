@@ -1,3 +1,5 @@
+import { BRAND_CONFIG } from '../config/marca';
+
 export function normalizarCodigoInvitacion(raw: string): string {
   const limpio = (raw ?? '')
     .trim()
@@ -31,7 +33,7 @@ export function generarCodigoInvitacionParaArtista(
     .slice(-6);
   const candidato = sufijoUid ? `${baseNombre}-${sufijoUid}` : baseNombre;
   const final = candidato.slice(0, 48);
-  return esCodigoInvitacionValido(final) ? final : 'dinky';
+  return esCodigoInvitacionValido(final) ? final : BRAND_CONFIG.prefijoArchivo.toLowerCase();
 }
 
 export function leerCodigoInvitacionUrl(): string {
@@ -78,7 +80,7 @@ export function construirEnlaceWhatsAppInvitacion(opts: {
   telefonoDestino?: string;
 }): string {
   const url = construirUrlInvitacion(opts.codigo);
-  const estudio = (opts.nombreEstudio || 'DINKY Estudio de Tatuajes').trim();
+  const estudio = (opts.nombreEstudio || BRAND_CONFIG.nombreEstudio).trim();
   const nombre = (opts.nombrePublico || estudio).trim();
   const mensaje = [
     `Hola, te comparto mi enlace personal en ${estudio} (${nombre}).`,

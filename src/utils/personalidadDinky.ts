@@ -1,27 +1,10 @@
-export const SALUDOS_BIENVENIDA_DINKY = [
-  'Preparando el transfer...',
-  'Mezclando tintas...',
-  'Alineando las agujas...',
-  'Limpiando la mesa...',
-  'El estudio está listo.',
-] as const;
+import { BRAND_CONFIG } from '../config/marca';
 
-export const MENSAJES_CARGA_DINKY = [
-  'Preparando el transfer...',
-  'Mezclando tintas...',
-  'Alineando las agujas...',
-  'Limpiando la mesa...',
-  'Secando la piel...',
-  'El mazo está listo.',
-] as const;
+export const SALUDOS_BIENVENIDA_DINKY = BRAND_CONFIG.bienvenida.saludos;
 
-export const TONO_DINKY = {
-  guardado: 'Sellado.',
-  errorGenerico: 'Algo no salió. Intenta de nuevo.',
-  cargando: 'Preparando el transfer...',
-  sinDatos: 'El mazo está vacío.',
-  exito: 'Listo.',
-} as const;
+export const MENSAJES_CARGA_DINKY = BRAND_CONFIG.bienvenida.mensajesCarga;
+
+export const TONO_DINKY = BRAND_CONFIG.bienvenida.tono;
 
 export function obtenerSaludoBienvenidaAleatorio(): string {
   const idx = Math.floor(Math.random() * SALUDOS_BIENVENIDA_DINKY.length);

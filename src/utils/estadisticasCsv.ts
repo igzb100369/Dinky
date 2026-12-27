@@ -1,3 +1,4 @@
+import { BRAND_CONFIG } from '../config/marca';
 import {
   MENSAJE_SIN_DATOS_CIERRES,
   type ReporteCierresMensuales,
@@ -89,7 +90,7 @@ export function construirCsvReportesEstadisticas({
   const clavesMesTend = tendencias.meses.map((m) => m.clave);
 
   // Encabezado del archivo
-  lineas.push(filaCsv(['DINKY Estudio de Tatuajes - Reportes de Estadísticas']));
+  lineas.push(filaCsv([`${BRAND_CONFIG.nombreEstudio} - Reportes de Estadísticas`]));
   lineas.push(
     filaCsv(['Fecha de generación', formatearFechaHoraLocal(fechaGeneracion)]),
   );
@@ -265,6 +266,6 @@ export function construirCsvReportesEstadisticas({
   }
 
   const contenido = `\uFEFF${lineas.join('\r\n')}`;
-  const nombreArchivo = `dinky-reportes-${formatearYmdLocal(fechaGeneracion)}.csv`;
+  const nombreArchivo = `${BRAND_CONFIG.prefijoArchivo.toLowerCase()}-reportes-${formatearYmdLocal(fechaGeneracion)}.csv`;
   return { contenido, nombreArchivo };
 }

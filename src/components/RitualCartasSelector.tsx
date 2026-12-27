@@ -263,7 +263,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
           {DEFINICIONES_BLOQUES.map((def) => {
             const valor = bloques[def.campo];
             const origen = origenes?.[def.campo];
@@ -271,9 +271,9 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
             return (
               <div
                 key={def.campo}
-                className="flex flex-col h-full p-3 border border-[#181818]/15 bg-[#F4F1EA] rounded-[6px] gap-2.5"
+                className="flex flex-col h-full p-2 sm:p-3 border border-[#181818]/15 bg-[#F4F1EA] rounded-[6px] gap-1.5 sm:gap-2.5"
               >
-                <div className="flex items-center justify-between gap-1 text-[11px] text-[#55534D]">
+                <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] text-[#55534D]">
                   <span className="font-heading uppercase tracking-wider font-semibold text-[#181818]">
                     {def.etiqueta}
                   </span>
@@ -294,10 +294,10 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
                     <CartaRitualVisual
                       opcion={valor}
                       seleccionado
-                      className="w-full max-w-[168px] mx-auto aspect-[385/600]"
+                      className="w-full max-w-[84px] sm:max-w-[168px] mx-auto aspect-[385/600]"
                     />
                   ) : (
-                    <div className="relative w-full max-w-[168px] mx-auto aspect-[385/600] overflow-hidden rounded-[6px] border border-dashed border-[#9E2A2B]/60 shadow-[0_6px_16px_rgba(24,24,24,0.14)]">
+                    <div className="relative w-full max-w-[84px] sm:max-w-[168px] mx-auto aspect-[385/600] overflow-hidden rounded-[6px] border border-dashed border-[#9E2A2B]/60 shadow-[0_6px_16px_rgba(24,24,24,0.14)]">
                       <img
                         src={REVERSO_CARTA_URL}
                         alt="Carta pendiente por elegir"
@@ -307,11 +307,11 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
                   )}
                 </button>
 
-                <div className="flex-1 space-y-1">
-                  <div className="font-display text-xs sm:text-sm font-bold uppercase tracking-wide text-[#181818] leading-snug">
+                <div className="flex-1 space-y-0.5 sm:space-y-1">
+                  <div className="font-display text-[11px] sm:text-sm font-bold uppercase tracking-wide text-[#181818] leading-tight sm:leading-snug">
                     {valor || 'Sin definir'}
                   </div>
-                  <p className="text-[11px] text-[#55534D] leading-relaxed">
+                  <p className="text-[10px] sm:text-[11px] text-[#55534D] leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
                     {valor
                       ? personalidad || BLOQUE_INTRODUCCIONES[def.numero]
                       : BLOQUE_INTRODUCCIONES[def.numero]}
@@ -342,7 +342,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
   }
 
   return (
-    <div className="space-y-5 p-4 sm:p-6 dinky-paper-inset rounded-[6px]">
+    <div className="space-y-3.5 sm:space-y-5 p-3 sm:p-6 dinky-paper-inset rounded-[6px]">
       {/* Encabezado y navegación directa entre bloques */}
       <div className="space-y-3 border-b border-[#181818]/15 pb-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -453,7 +453,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
           animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
           exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
           transition={{ duration: reducedMotion ? 0.12 : 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4"
         >
           {opcionesVisibles.map((op, idx) => {
             const seleccionado = valorActual === op;

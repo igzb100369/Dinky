@@ -1,3 +1,5 @@
+import { BRAND_CONFIG } from '../config/marca';
+
 export type FormatoCedulaImagen = 'documento' | 'historia' | 'cuadricula';
 
 export interface DimensionesFormatoCedula {
@@ -128,6 +130,58 @@ export function obtenerUrlImagenCarta(opcion?: string): string {
   if (!limpio) return '';
   const codigo = limpio.split(/\s+/)[0]?.toUpperCase() || '';
   return MAPA_IMAGEN_CARTA[codigo] || '';
+}
+
+export const DINKY_LOGO_URL = BRAND_CONFIG.logoUrl;
+
+/** Carga y almacena en caché el emblema oficial sin fondo de DINKY Tatuajes de Autor. */
+export function cargarImagenLogoDinky(): Promise<HTMLImageElement | null> {
+  return cargarImagenPorUrl(DINKY_LOGO_URL);
+}
+
+/**
+ * Dibuja el emblema oficial transparente de DINKY directamente sobre papiro o lienzo oscuro,
+ * conservando su proporción natural y una sombra ambiental suave (sin caja ni borde de calcomanía).
+ */
+export function dibujarLogoDinkyCanvas(
+  ctx: CanvasRenderingContext2D,
+  logoImg: HTMLImageElement,
+  x: number,
+  y: number,
+  size: number,
+  opciones?: {
+    radio?: number;
+    colorOro?: string;
+    conSombra?: boolean;
+  },
+) {
+  const conSombra = opciones?.conSombra ?? true;
+
+  ctx.save();
+  if (conSombra) {
+    ctx.shadowColor = 'rgba(20, 14, 8, 0.32)';
+    ctx.shadowBlur = Math.max(4, Math.round(size * 0.14));
+    ctx.shadowOffsetY = Math.max(1, Math.round(size * 0.04));
+  }
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  const iw = Math.max(1, logoImg.naturalWidth || logoImg.width);
+  const ih = Math.max(1, logoImg.naturalHeight || logoImg.height);
+  const ratio = iw / ih;
+  let drawW = size;
+  let drawH = size;
+  if (ratio > 1) {
+    drawH = size / ratio;
+  } else {
+    drawW = size * ratio;
+  }
+  const dx = x + (size - drawW) / 2;
+  const dy = y + (size - drawH) / 2;
+
+  ctx.drawImage(logoImg, dx, dy, drawW, drawH);
+  ctx.restore();
 }
 
 /** Carga y almacena en caché el arte del reverso de las cartas (/cartas/reverso.jpg). */
@@ -995,7 +1049,7 @@ export function dibujarSelloLacre(
   ctx.fillStyle = '#FBF4E6';
   ctx.textAlign = 'center';
   ctx.font = `700 ${Math.round(radio * 0.36)}px "Cinzel", Georgia, serif`;
-  ctx.fillText('DINKY', sx, sy - Math.round(radio * 0.03));
+  ctx.fillText(BRAND_CONFIG.nombreCorto, sx, sy - Math.round(radio * 0.03));
   ctx.font = `600 ${Math.round(radio * 0.19)}px "Oswald", "Inter", sans-serif`;
   ctx.fillText(subtexto, sx, sy + Math.round(radio * 0.27));
   ctx.restore();

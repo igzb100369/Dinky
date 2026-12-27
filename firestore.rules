@@ -660,7 +660,8 @@ service cloud.firestore {
         'whatsapp', 'direccion', 'horarios', 'actualizadoEn'
       ]) && data.keys().hasOnly([
         'nombreTatuador', 'telefono', 'correo', 'instagram',
-        'whatsapp', 'direccion', 'horarios', 'actualizadoEn'
+        'whatsapp', 'direccion', 'horarios', 'actualizadoEn',
+        'donacionesActivas', 'paypalUrl', 'binanceUrl', 'donacionesNota'
       ]) &&
       data.nombreTatuador is string && data.nombreTatuador.size() >= 1 && data.nombreTatuador.size() <= 120 &&
       isStringWithMax(data.telefono, 40) &&
@@ -669,6 +670,10 @@ service cloud.firestore {
       isStringWithMax(data.whatsapp, 40) &&
       isStringWithMax(data.direccion, 260) &&
       isStringWithMax(data.horarios, 220) &&
+      (!('donacionesActivas' in data) || data.donacionesActivas is bool) &&
+      (!('paypalUrl' in data) || isValidHttpUrlOrEmpty(data.paypalUrl, 300)) &&
+      (!('binanceUrl' in data) || isValidHttpUrlOrEmpty(data.binanceUrl, 300)) &&
+      (!('donacionesNota' in data) || isStringWithMax(data.donacionesNota, 260)) &&
       isStringWithMax(data.actualizadoEn, 64);
     }
 
@@ -2304,6 +2309,173 @@ service cloud.firestore {
         isStudioOwner() ||
         (isActiveArtista() && existing().Artista_ID == request.auth.uid)
       );
+    }
+
+    // --- Validation Blueprint: ConfiguracionServicios / ServicioPublico / GuiaServicioInterna ---
+    function isServiciosEstudioOwner(estudioId) {
+      return isStudioOwner() || (isActiveArtista() && estudioId == request.auth.uid);
+    }
+
+    function isValidImagenServicioUrl(val) {
+      return val is string && (
+        val == '' ||
+        (val.size() <= 500 && val.matches('^/[^/].*$')) ||
+        (val.size() <= 500 && val.matches('^https?://[^\\s]+$')) ||
+        (val.size() >= 30 && val.size() <= 280000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+      );
+    }
+
+    function isValidCondicionesServicios(data) {
+      return data is map &&
+        data.keys().hasOnly([
+          'notaPreciosBcv', 'notaGarantia', 'whatsappPublico',
+          'instagramPublico', 'autorHandle', 'ciudad'
+        ]) &&
+        (!('notaPreciosBcv' in data) || isStringWithMax(data.notaPreciosBcv, 400)) &&
+        (!('notaGarantia' in data) || isStringWithMax(data.notaGarantia, 320)) &&
+        (!('whatsappPublico' in data) || isStringWithMax(data.whatsappPublico, 40)) &&
+        (!('instagramPublico' in data) || isStringWithMax(data.instagramPublico, 80)) &&
+        (!('autorHandle' in data) || isStringWithMax(data.autorHandle, 80)) &&
+        (!('ciudad' in data) || isStringWithMax(data.ciudad, 80));
+    }
+
+    function isValidVariableServicio(v) {
+      return v is map &&
+        v.keys().hasAll(['clave', 'etiqueta', 'valor']) &&
+        v.keys().hasOnly(['clave', 'etiqueta', 'valor', 'placeholder']) &&
+        isStringWithMax(v.clave, 50) &&
+        isStringWithMax(v.etiqueta, 80) &&
+        isStringWithMax(v.valor, 220) &&
+        (!('placeholder' in v) || isStringWithMax(v.placeholder, 80));
+    }
+
+    function isValidVariablesServicioList(lista) {
+      return lista is list &&
+        lista.size() <= 14 &&
+        (lista.size() < 1 || isValidVariableServicio(lista[0])) &&
+        (lista.size() < 2 || isValidVariableServicio(lista[1])) &&
+        (lista.size() < 3 || isValidVariableServicio(lista[2])) &&
+        (lista.size() < 4 || isValidVariableServicio(lista[3])) &&
+        (lista.size() < 5 || isValidVariableServicio(lista[4])) &&
+        (lista.size() < 6 || isValidVariableServicio(lista[5])) &&
+        (lista.size() < 7 || isValidVariableServicio(lista[6])) &&
+        (lista.size() < 8 || isValidVariableServicio(lista[7])) &&
+        (lista.size() < 9 || isValidVariableServicio(lista[8])) &&
+        (lista.size() < 10 || isValidVariableServicio(lista[9])) &&
+        (lista.size() < 11 || isValidVariableServicio(lista[10])) &&
+        (lista.size() < 12 || isValidVariableServicio(lista[11])) &&
+        (lista.size() < 13 || isValidVariableServicio(lista[12])) &&
+        (lista.size() < 14 || isValidVariableServicio(lista[13]));
+    }
+
+    function isValidConfiguracionServicios(data, estudioId) {
+      return data.keys().hasAll([
+        'estudioId', 'ownerUid', 'tasaBcvPublica', 'condicionesGenerales', 'actualizadoEn'
+      ]) && data.keys().hasOnly([
+        'estudioId', 'ownerUid', 'tasaBcvPublica', 'condicionesGenerales',
+        'actualizadoEn', 'actualizadoPor'
+      ]) &&
+      isValidId(estudioId) &&
+      data.estudioId == estudioId &&
+      isValidId(data.ownerUid) &&
+      data.tasaBcvPublica is number && data.tasaBcvPublica >= 0 && data.tasaBcvPublica <= 100000000 &&
+      isValidCondicionesServicios(data.condicionesGenerales) &&
+      isStringWithMax(data.actualizadoEn, 64) &&
+      (!('actualizadoPor' in data) || isStringWithMax(data.actualizadoPor, 180));
+    }
+
+    function isValidServicioPublico(data, estudioId, servicioId) {
+      return data.keys().hasAll([
+        'id', 'estudioId', 'orden', 'categoria', 'codigo', 'titulo', 'subtitulo',
+        'destacado', 'activo', 'precioEtiqueta', 'explicacionCliente',
+        'incluyeCliente', 'condicionesCliente', 'mensajeWhatsApp', 'variables', 'actualizadoEn'
+      ]) && data.keys().hasOnly([
+        'id', 'estudioId', 'orden', 'categoria', 'codigo', 'titulo', 'subtitulo',
+        'destacado', 'activo', 'imagenUrl', 'precioEtiqueta', 'precioUsd',
+        'explicacionCliente', 'incluyeCliente', 'condicionesCliente',
+        'mensajeWhatsApp', 'variables', 'actualizadoEn'
+      ]) &&
+      isValidId(estudioId) &&
+      isValidId(servicioId) &&
+      data.id == servicioId &&
+      data.estudioId == estudioId &&
+      data.orden is number && data.orden >= 0 && data.orden <= 500 &&
+      data.categoria in ['promocion', 'lienzo', 'referido', 'personalizado'] &&
+      isStringWithMax(data.codigo, 32) &&
+      data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 120 &&
+      isStringWithMax(data.subtitulo, 180) &&
+      data.destacado is bool &&
+      data.activo is bool &&
+      (!('imagenUrl' in data) || isValidImagenServicioUrl(data.imagenUrl)) &&
+      isStringWithMax(data.precioEtiqueta, 60) &&
+      (!('precioUsd' in data) || data.precioUsd == null || (data.precioUsd is number && data.precioUsd >= 0 && data.precioUsd <= 1000000)) &&
+      isStringWithMax(data.explicacionCliente, 600) &&
+      isValidTextoCortoLista10(data.incluyeCliente, 200) &&
+      isStringWithMax(data.condicionesCliente, 500) &&
+      isStringWithMax(data.mensajeWhatsApp, 160) &&
+      isValidVariablesServicioList(data.variables) &&
+      isStringWithMax(data.actualizadoEn, 64);
+    }
+
+    function isValidGuiaServicioInterna(data, estudioId, servicioId) {
+      return data.keys().hasAll([
+        'id', 'estudioId', 'guiaTatuador', 'checklistTatuador', 'actualizadoEn'
+      ]) && data.keys().hasOnly([
+        'id', 'estudioId', 'guiaTatuador', 'checklistTatuador', 'actualizadoEn'
+      ]) &&
+      isValidId(estudioId) &&
+      isValidId(servicioId) &&
+      data.id == servicioId &&
+      data.estudioId == estudioId &&
+      isStringWithMax(data.guiaTatuador, 700) &&
+      isValidTextoCortoLista10(data.checklistTatuador, 220) &&
+      isStringWithMax(data.actualizadoEn, 64);
+    }
+
+    match /configuracion_servicios/{estudioId} {
+      allow get: if isValidId(estudioId);
+      allow list: if isStudioOwner();
+      allow create: if isValidId(estudioId) &&
+        isValidConfiguracionServicios(incoming(), estudioId) && (
+          isStudioOwner() ||
+          (isActiveArtista() && estudioId == request.auth.uid && incoming().ownerUid == request.auth.uid)
+        );
+      allow update: if isValidId(estudioId) &&
+        isValidConfiguracionServicios(incoming(), estudioId) &&
+        incoming().estudioId == existing().estudioId && (
+          (isServiciosEstudioOwner(estudioId) && incoming().ownerUid == existing().ownerUid) ||
+          (
+            estudioId == 'principal' &&
+            isPanelStaff() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['tasaBcvPublica', 'actualizadoEn'])
+          )
+        );
+      allow delete: if isValidId(estudioId) && isServiciosEstudioOwner(estudioId);
+
+      match /servicios/{servicioId} {
+        allow get: if isValidId(estudioId) && isValidId(servicioId) && (
+          resource.data.activo == true || isServiciosEstudioOwner(estudioId)
+        );
+        allow list: if isValidId(estudioId) && (
+          isServiciosEstudioOwner(estudioId) || resource.data.activo == true
+        );
+        allow create, update: if isValidId(estudioId) && isValidId(servicioId) &&
+          isServiciosEstudioOwner(estudioId) &&
+          isValidServicioPublico(incoming(), estudioId, servicioId);
+        allow delete: if isValidId(estudioId) && isValidId(servicioId) &&
+          isServiciosEstudioOwner(estudioId);
+      }
+
+      match /guias/{servicioId} {
+        allow get: if isValidId(estudioId) && isValidId(servicioId) &&
+          isServiciosEstudioOwner(estudioId);
+        allow list: if isValidId(estudioId) && isServiciosEstudioOwner(estudioId);
+        allow create, update: if isValidId(estudioId) && isValidId(servicioId) &&
+          isServiciosEstudioOwner(estudioId) &&
+          isValidGuiaServicioInterna(incoming(), estudioId, servicioId);
+        allow delete: if isValidId(estudioId) && isValidId(servicioId) &&
+          isServiciosEstudioOwner(estudioId);
+      }
     }
   }
 }

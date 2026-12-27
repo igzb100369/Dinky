@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import {
   ArrowRight,
   Bell,
@@ -53,7 +54,6 @@ import {
 } from './DinkyMotifs';
 import { HorarioRelojWidget } from './HorarioRelojWidget';
 import { InvitacionQrCard } from './InvitacionQrCard';
-import { PortalPromocionesGrid } from './PortalPromocionesGrid';
 import { RecordatoriosLista } from './RecordatoriosView';
 
 function capitalizarPrimera(texto: string): string {
@@ -187,7 +187,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
   );
 
   const configInvitacion = useMemo(() => {
-    const nombreEstudio = perfilEstudio?.nombreTatuador?.trim() || 'DINKY Estudio de Tatuajes';
+    const nombreEstudio = perfilEstudio?.nombreTatuador?.trim() || BRAND_CONFIG.nombreEstudio;
     if (esDueno) {
       return {
         codigoSugerido: 'dinky',
@@ -942,15 +942,6 @@ export const HoyView: React.FC<HoyViewProps> = ({
           </section>
         </div>
       </div>
-
-      <PortalPromocionesGrid
-        variante="hoy"
-        onAccionSecundaria={() =>
-          onNavegarRecordatorio({ vista: 'inventario' })
-        }
-        etiquetaAccion="Ir a inventario"
-        tema="oscuro"
-      />
     </div>
   );
 };

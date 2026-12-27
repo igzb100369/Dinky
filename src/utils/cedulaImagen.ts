@@ -1,3 +1,4 @@
+import { BRAND_CONFIG } from '../config/marca';
 import { obtenerPerfilArquetipo } from '../engine/archetypeEngine';
 import { type PaqueteInvitacionDinky } from './invitacionExport';
 import {
@@ -8,10 +9,12 @@ import {
 import {
   cargarImagenArquetipo,
   cargarImagenCartaRitual,
+  cargarImagenLogoDinky,
   cargarImagenReversoCarta,
   dibujarBocetosArquetipo,
   dibujarFondoPapiroCarta,
   dibujarImagenEnmarcada,
+  dibujarLogoDinkyCanvas,
   dibujarMarcoTripleCarta,
   dibujarOrnamentoDivisor,
   dibujarSelloLacre,
@@ -178,6 +181,7 @@ function dibujarBasePergamino(
   reversoImg: HTMLImageElement | null,
   esCuadrado: boolean,
   esHistoria: boolean,
+  logoImg: HTMLImageElement | null = null,
 ) {
   const arquetipo = datos.paquete.diagnostico?.arquetipo;
   const paleta = obtenerPaletaArquetipo(arquetipo);
@@ -209,7 +213,21 @@ function dibujarBasePergamino(
 
   // Encabezado
   const yBase = esCuadrado ? 88 : esHistoria ? 122 : 104;
-  const estudio = (datos.nombreEstudio || 'DINKY Estudio de Tatuajes').toUpperCase();
+
+  // Emblema oficial de DINKY en la esquina superior izquierda del encabezado
+  if (logoImg) {
+    const logoSize = esCuadrado ? 66 : 82;
+    dibujarLogoDinkyCanvas(
+      ctx,
+      logoImg,
+      MARGEN + 38,
+      yBase - (esCuadrado ? 14 : 18),
+      logoSize,
+      { colorOro: paleta.oro },
+    );
+  }
+
+  const estudio = (datos.nombreEstudio || BRAND_CONFIG.nombreEstudio).toUpperCase();
   ctx.fillStyle = paleta.primario;
   ctx.font = `600 ${esCuadrado ? 19 : 22}px ${FONT_LABEL}`;
   ctx.textAlign = 'center';
@@ -450,10 +468,11 @@ export async function generarImagenHoja1Arquetipo(
   });
   const fraseSecundaria = obtenerFraseSecundariaArquetipo(arquetipo);
 
-  // Esperar tipografías web y cargar ilustraciones en paralelo
-  const [, reversoImg, arquetipoImg, imgI, imgII, imgIII, imgIV] = await Promise.all([
+  // Esperar tipografías web y cargar ilustraciones + logo oficial en paralelo
+  const [, reversoImg, logoImg, arquetipoImg, imgI, imgII, imgIII, imgIV] = await Promise.all([
     asegurarFuentesCargadas(),
     cargarImagenReversoCarta(),
+    cargarImagenLogoDinky(),
     cargarImagenArquetipo(arquetipo),
     cargarImagenCartaRitual(p.ritual.bloqueI),
     cargarImagenCartaRitual(p.ritual.bloqueII),
@@ -476,6 +495,7 @@ export async function generarImagenHoja1Arquetipo(
     reversoImg,
     esCuadrado,
     esHistoria,
+    logoImg,
   );
 
   const xPad = MARGEN + 42;
@@ -867,9 +887,10 @@ export async function generarImagenHoja2Registro(
   const arqVal = (p.diagnostico?.arquetipo || '').trim();
   const hayArquetipo = Boolean(arqVal && arqVal !== 'No definido');
 
-  const [, reversoImg, arquetipoImg] = await Promise.all([
+  const [, reversoImg, logoImg, arquetipoImg] = await Promise.all([
     asegurarFuentesCargadas(),
     cargarImagenReversoCarta(),
+    cargarImagenLogoDinky(),
     hayArquetipo ? cargarImagenArquetipo(arqVal) : Promise.resolve(null),
   ]);
 
@@ -885,6 +906,7 @@ export async function generarImagenHoja2Registro(
     reversoImg,
     esCuadrado,
     esHistoria,
+    logoImg,
   );
 
   const xPad = MARGEN + 42;
@@ -1101,7 +1123,7 @@ export async function generarImagenHoja2Registro(
 export async function descargarOCompartirImagen(
   blob: Blob,
   nombreArchivo: string,
-  tituloCompartir = 'Cédula DINKY',
+  tituloCompartir = `Cédula ${BRAND_CONFIG.nombreCorto}`,
   textoCompartir?: string,
 ): Promise<'compartido' | 'descargado'> {
   const mime = blob.type || (nombreArchivo.toLowerCase().endsWith('.jpg') ? 'image/jpeg' : 'image/png');
@@ -1295,7 +1317,7 @@ export function construirWhatsAppResumenCortoArtista(params: {
   const modsTxt = params.modalidadesServicio?.filter(Boolean).slice(0, 4).join(' · ');
   const condResumen = (params.condicionesPersonalizadas || '').trim();
   const lineas = [
-    `Hola ${params.nombreArtista}, te escribo desde tu enlace de DINKY.`,
+    `Hola ${params.nombreArtista}, te escribo desde tu enlace de ${BRAND_CONFIG.nombreCorto}.`,
     esSoloArquetipo
       ? `Acabo de descubrir mi arquetipo:`
       : `Ya estoy agendando mi sesión:`,

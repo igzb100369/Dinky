@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -626,7 +627,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
           } catch (err) {
             erroresCount += 1;
             nuevosAvisos.push(
-              `No se pudo actualizar la sesión ${sesion.ID_sesion} en DINKY: ${
+              `No se pudo actualizar la sesión ${sesion.ID_sesion} en ${BRAND_CONFIG.nombreCorto}: ${
                 err instanceof Error ? err.message : 'error al guardar.'
               }`,
             );
@@ -1140,7 +1141,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                   />
                 </div>
                 <p className="text-xs text-[#55534D]">
-                  Consulta manualmente los eventos vinculados en Google Calendar para traer cambios de fecha, hora, título/zona o descripción a DINKY y registrar cada modificación en el Historial de cambios.
+                  Consulta manualmente los eventos vinculados en Google Calendar para traer cambios de fecha, hora, título/zona o descripción a {BRAND_CONFIG.nombreCorto} y registrar cada modificación en el Historial de cambios.
                 </p>
               </div>
               <DinkyMotionButton
@@ -1309,7 +1310,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="p-2.5 rounded-[4px] bg-white/90 border border-[#D97706]/35 space-y-0.5">
                           <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
-                            En la app (DINKY)
+                            En la app ({BRAND_CONFIG.nombreCorto})
                           </div>
                           <div className="font-mono font-semibold text-[#181818]">
                             {formatearHorarioCorto(
@@ -1539,7 +1540,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                 <strong className="text-[#181818]">WhatsApp Web</strong> con el número del estudio.
               </li>
               <li>
-                Desde el <strong className="text-[#181818]">Detalle de Sesión</strong> en DINKY, usa los botones de WhatsApp para abrir el mensaje pre-cargado y presionar <strong className="text-[#181818]">Enviar</strong>.
+                Desde el <strong className="text-[#181818]">Detalle de Sesión</strong> en {BRAND_CONFIG.nombreCorto}, usa los botones de WhatsApp para abrir el mensaje pre-cargado y presionar <strong className="text-[#181818]">Enviar</strong>.
               </li>
             </ol>
           </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import {
   Check,
   ChevronDown,
@@ -26,6 +27,7 @@ import {
   construirUrlInvitacion,
   normalizarCodigoInvitacion,
 } from '../utils/invitacionUrl';
+import { DinkyLogo } from './DinkyLogo';
 import { DinkyMotionButton } from './DinkyMotifs';
 import {
   ARQUETIPOS_PORTAFOLIO_OPCIONES,
@@ -93,7 +95,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
   codigoSugerido,
   artistaId,
   nombrePublico,
-  nombreEstudio = 'DINKY Estudio de Tatuajes',
+  nombreEstudio = BRAND_CONFIG.nombreEstudio,
   whatsappPublico = '',
   correoPublico = '',
   instagram = '',
@@ -332,19 +334,22 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
       }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1 min-w-0">
-          <div className="flex items-center gap-2 text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
-            <Link2 className="w-3.5 h-3.5 text-[#9E2A2B] shrink-0" aria-hidden="true" />
-            <span>
-              {artistaId
-                ? `Enlace y QR de invitación · ${nombrePublico}`
-                : 'Enlace y QR de invitación del estudio'}
-            </span>
-          </div>
+        <div className="flex items-start gap-3 min-w-0">
+          <DinkyLogo className="h-11 w-11 shrink-0 mt-0.5" />
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+              <Link2 className="w-3.5 h-3.5 text-[#9E2A2B] shrink-0" aria-hidden="true" />
+              <span>
+                {artistaId
+                  ? `Enlace y QR de invitación · ${nombrePublico}`
+                  : 'Enlace y QR de invitación del estudio'}
+              </span>
+            </div>
           <p className="text-xs text-[#55534D] leading-relaxed max-w-xl">
             Quien abra este enlace o escanee el QR entra directo en modo invitado para descubrir su arquetipo y agendar{' '}
             {artistaId ? 'contigo ' : ''}sin iniciar sesión ni ver el panel de tatuador.
           </p>
+          </div>
         </div>
 
         <div className="text-xs font-medium shrink-0">
@@ -467,7 +472,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
             {qrDataUrl && !errorQr && (
               <a
                 href={qrDataUrl}
-                download={`DINKY-invitacion-${codigoNormalizado}.png`}
+                download={`${BRAND_CONFIG.prefijoArchivo}-invitacion-${codigoNormalizado}.png`}
                 className="px-3 py-2 border border-[#181818]/20 bg-white/85 hover:bg-white text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />

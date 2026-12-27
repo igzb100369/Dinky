@@ -1,3 +1,5 @@
+import { BRAND_CONFIG } from '../config/marca';
+
 export interface Cliente {
   ID_cliente: string;
   Nombre: string;
@@ -435,6 +437,10 @@ export interface PerfilEstudio {
   whatsapp: string;
   direccion: string;
   horarios: string;
+  donacionesActivas?: boolean;
+  paypalUrl?: string;
+  binanceUrl?: string;
+  donacionesNota?: string;
   actualizadoEn?: string;
 }
 
@@ -710,13 +716,18 @@ export interface BackupExportResult {
 }
 
 export const PERFIL_ESTUDIO_INICIAL: PerfilEstudio = {
-  nombreTatuador: 'DINKY',
+  nombreTatuador: BRAND_CONFIG.nombreCorto,
   telefono: '',
-  correo: 'IbrahimGomez13@gmail.com',
+  correo: BRAND_CONFIG.correoContacto,
   instagram: '',
   whatsapp: '',
   direccion: '',
   horarios: '',
+  donacionesActivas: true,
+  paypalUrl: '',
+  binanceUrl: '',
+  donacionesNota:
+    'Aporte voluntario de agradecimiento; no otorga funciones ni beneficios dentro de la app.',
   actualizadoEn: '',
 };
 
@@ -1021,8 +1032,7 @@ export const ARQUETIPOS_OPCIONES = [
   'No definido',
 ] as const;
 
-export const CONSENTIMIENTO_TEXTO =
-  'Autorizo a DINKY Estudio de Tatuajes a recopilar y tratar mis datos personales (nombre, correo, teléfono, cédula, edad, género, información de bioseguridad y referencias del tatuaje) con la única finalidad de gestionar mi cita, realizar el seguimiento del proyecto y mantener un registro histórico de las sesiones. Los datos se almacenan en una base de datos segura con acceso restringido al personal del estudio y no se comparten con terceros sin mi consentimiento expreso. Puedo solicitar el acceso, rectificación o eliminación de mis datos en cualquier momento escribiendo a IbrahimGomez13@gmail.com. Al marcar esta casilla, confirmo que he leído y acepto esta política.';
+export const CONSENTIMIENTO_TEXTO = BRAND_CONFIG.legal.consentimientoFormulario;
 
 export const CONDICIONES_ABONO_TEXTO = `Abono del 50% del total para reservar tu cita:
 - 30% reserva de espacio (no reembolsable, no transferible).

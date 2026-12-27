@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import {
   AlertCircle,
   ChevronDown,
@@ -95,7 +96,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
   enlaceActivo = null,
   invitacionCodigo = '',
   nombrePublicoFallback = '',
-  nombreEstudioFallback = 'DINKY Estudio de Tatuajes',
+  nombreEstudioFallback = BRAND_CONFIG.nombreEstudio,
   whatsappFallback = '',
   correoFallback = '',
   instagramFallback = '',
@@ -192,7 +193,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
         const perfilSync = await sincronizarRelojConPerfilInvitacion({
           codigo: invitacionCodigo,
           horario: guardado,
-          nombrePublicoFallback: nombrePublicoFallback || 'DINKY',
+          nombrePublicoFallback: nombrePublicoFallback || BRAND_CONFIG.nombreCorto,
           nombreEstudioFallback,
           whatsappFallback,
           correoFallback,

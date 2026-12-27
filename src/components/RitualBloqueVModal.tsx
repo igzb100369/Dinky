@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import { ArrowLeft, ArrowRight, CheckCircle2, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { TRANSFORMACION_V_OPCIONES } from '../types/dinky';
@@ -251,7 +252,7 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                   <div className="carta0-face absolute inset-0 rounded-[4px] overflow-hidden border border-[#C87D55]/60">
                     <img
                       src="/cartas/reverso.jpg"
-                      alt="Reverso oficial DINKY"
+                      alt={`Reverso oficial ${BRAND_CONFIG.nombreCorto}`}
                       className="w-full h-full object-fill block"
                     />
                   </div>

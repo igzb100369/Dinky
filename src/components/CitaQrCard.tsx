@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import { Check, Copy, Download, MessageCircle, QrCode } from 'lucide-react';
 import QRCode from 'qrcode';
 import { DinkyMotionButton } from './DinkyMotifs';
@@ -48,7 +49,7 @@ export const CitaQrCard: React.FC<CitaQrCardProps> = ({
   const digitosTelefono = telefonoCliente.replace(/[^\d]/g, '');
   const lineasWhatsapp = [
     nombreCliente.trim() ? `Hola ${nombreCliente.trim()},` : 'Hola,',
-    `aquí tienes el acceso directo y código de tu cita en DINKY${nombreTatuador.trim() ? ` con ${nombreTatuador.trim()}` : ''}:`,
+    `aquí tienes el acceso directo y código de tu cita en ${BRAND_CONFIG.nombreCorto}${nombreTatuador.trim() ? ` con ${nombreTatuador.trim()}` : ''}:`,
     '',
     `Sesión: ${sesionLimpia}`,
     `Código: ${codigoLimpio}`,
@@ -172,7 +173,7 @@ export const CitaQrCard: React.FC<CitaQrCardProps> = ({
           {qrDataUrl && !errorQr && (
             <a
               href={qrDataUrl}
-              download={`DINKY-${sesionLimpia}-${codigoLimpio}.png`}
+              download={`${BRAND_CONFIG.prefijoArchivo}-${sesionLimpia}-${codigoLimpio}.png`}
               className="px-3 py-1.5 border border-[#181818]/20 bg-white/80 hover:bg-white text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />

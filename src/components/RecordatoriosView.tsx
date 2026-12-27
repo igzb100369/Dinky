@@ -38,7 +38,6 @@ import {
 import { extraerVerbalizacion } from '../utils/verbalizacion';
 import { leerUltimoBackupLocal } from './BackupView';
 import { BinderClip, DinkyMotionButton, MetalBadge } from './DinkyMotifs';
-import { PortalPromocionesGrid } from './PortalPromocionesGrid';
 
 export type SeccionPendienteSesion =
   | 'ritual'
@@ -1079,16 +1078,6 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
           </p>
         )}
       </section>
-
-      <PortalPromocionesGrid
-        variante="recordatorios"
-        totalAlertasActivas={alertas.length}
-        onAccionSecundaria={() =>
-          onNavegarRecordatorio({ vista: 'inventario' })
-        }
-        etiquetaAccion="Ir a inventario"
-        tema="oscuro"
-      />
     </div>
   );
 };

@@ -38,6 +38,7 @@ import {
 import { type ArtistaSesionActual, STUDIO_OWNER_EMAIL } from '../types/dinky';
 import { reproducirNotificacionSonora } from '../utils/audioRitual';
 import { obtenerMensajeCargaAleatorio } from '../utils/personalidadDinky';
+import { BRAND_CONFIG } from '../config/marca';
 import { DinkyLogo } from './DinkyLogo';
 import { BinderClip, DinkyMotionButton } from './DinkyMotifs';
 
@@ -513,12 +514,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   // Pantalla de 2º paso para la cuenta del estudio (dueño)
   if (user && autorizado && artistaActual && requiereSegundoPaso) {
     return (
-      <div className="min-h-screen dinky-bg-slate flex items-center justify-center p-6">
+      <div className="min-h-screen w-full overflow-x-clip dinky-bg-slate flex items-center justify-center p-4 sm:p-6">
         <motion.div
           initial={reducedMotion ? false : { opacity: 0, y: 16, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-          className="max-w-md w-full dinky-paper-sheet p-8 space-y-5"
+          className="max-w-md w-full dinky-paper-sheet p-5 sm:p-8 space-y-5"
         >
           <BinderClip />
           <div className="flex items-center justify-between border-b border-[#181818]/15 pb-4 gap-3">
@@ -592,23 +593,23 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
   if (!user || !autorizado || !artistaActual) {
     return (
-      <div className="min-h-screen dinky-bg-slate flex items-center justify-center p-6">
+      <div className="min-h-screen w-full overflow-x-clip dinky-bg-slate flex items-center justify-center p-4 sm:p-6">
         <motion.div
           initial={reducedMotion ? false : { opacity: 0, y: 18, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
-          className="max-w-md w-full dinky-paper-sheet p-7 sm:p-8 space-y-5"
+          className="max-w-md w-full dinky-paper-sheet p-5 sm:p-8 space-y-5"
         >
           <BinderClip />
           <div className="flex items-center justify-between border-b border-[#181818]/15 pb-4 gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <DinkyLogo className="h-11 w-11 object-contain rounded-[3px] shrink-0" />
+              <DinkyLogo className="h-14 w-14 shrink-0" />
               <div className="min-w-0">
                 <h1 className="font-display text-2xl font-bold uppercase tracking-[0.16em] text-[#181818] leading-none">
-                  DINKY
+                  {BRAND_CONFIG.nombreCorto}
                 </h1>
                 <p className="font-script text-lg text-[#7A4A2E] leading-none mt-1">
-                  Tatuajes de Autor
+                  {BRAND_CONFIG.subtitulo}
                 </p>
                 <p className="text-[11px] font-heading uppercase tracking-wider text-[#55534D] mt-1.5">
                   Acceso privado · Estudio y Tatuadores

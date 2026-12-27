@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import {
   CheckCircle2,
   ChevronDown,
@@ -104,7 +105,7 @@ function construirEnlaceWhatsAppSeguimiento(c: CapturaInvitado): string {
     ? `vi que descubriste tu arquetipo (${c.Arquetipo})`
     : c.Idea
       ? `vi tu idea de tatuaje`
-      : `vi que entraste al enlace de DINKY`;
+      : `vi que entraste al enlace de ${BRAND_CONFIG.nombreCorto}`;
   const texto = `${saludo}, ${contexto} (Ref. ${c.ID_envio}). ¿Te ayudo a continuar o agendar tu consulta?`;
   return `https://wa.me/${digitos}?text=${encodeURIComponent(texto)}`;
 }
@@ -226,7 +227,7 @@ export const CapturasInvitadosPanel: React.FC<CapturasInvitadosPanelProps> = ({
 
   const descargarResumenCapturaTxt = (c: CapturaInvitado) => {
     const lineas = [
-      `DINKY Estudio de Tatuajes · Resumen de cédula`,
+      `${BRAND_CONFIG.nombreEstudio} · Resumen de cédula`,
       `Código de referencia: ${c.ID_envio}`,
       `Estado: ${INFO_ESTADO[c.Estado]?.etiqueta ?? c.Estado}`,
       `Artista destino: ${c.Artista_nombre || 'Estudio general'}`,
@@ -253,7 +254,7 @@ export const CapturasInvitadosPanel: React.FC<CapturasInvitadosPanelProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `DINKY-${c.ID_envio}.txt`;
+    a.download = `${BRAND_CONFIG.prefijoArchivo}-${c.ID_envio}.txt`;
     document.body.appendChild(a);
     a.click();
     a.remove();

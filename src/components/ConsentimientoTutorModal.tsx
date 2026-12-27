@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import { X } from 'lucide-react';
 import {
   CODIGO_PAIS_POR_DEFECTO,
@@ -269,7 +270,7 @@ export const ConsentimientoTutorModal: React.FC<ConsentimientoTutorModalProps> =
                 className="mt-1 w-4 h-4 accent-[#9E2A2B] rounded shrink-0"
               />
               <span className="text-xs sm:text-sm text-[#181818] leading-relaxed">
-                Yo, {nombreTutorTexto}, con cédula {cedulaTutorTexto}, autorizo a {nombreMenorTexto} a realizarse el tatuaje en DINKY Estudio de Tatuajes, acepto las condiciones anteriores y asumo la responsabilidad legal como adulto responsable.
+                Yo, {nombreTutorTexto}, con cédula {cedulaTutorTexto}, autorizo a {nombreMenorTexto} a realizarse el tatuaje en {BRAND_CONFIG.nombreEstudio}, acepto las condiciones anteriores y asumo la responsabilidad legal como adulto responsable.
               </span>
             </label>
           </div>

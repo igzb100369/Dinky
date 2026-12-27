@@ -29,6 +29,7 @@ import {
   calcularDiagnosticoPiezas,
   calcularDiagnosticoSesion,
 } from './src/engine/archetypeEngine.ts';
+import { BRAND_CONFIG } from './src/config/marca.ts';
 import {
   BLOQUE_I_OPCIONES,
   BLOQUE_II_OPCIONES,
@@ -68,7 +69,7 @@ const publicDb = firebaseConfig.firestoreDatabaseId
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   const OPCIONES_VALIDAS_BLOQUE_I = new Set<string>([
     'I.A',
@@ -540,7 +541,7 @@ async function startServer() {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sesión confirmada — DINKY</title>
+    <title>Sesión confirmada — ${escapeHtml(BRAND_CONFIG.nombreCorto)}</title>
   </head>
   <body style="margin: 0; padding: 0; background-color: #F7F6F3; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #141413;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #F7F6F3; padding: 32px 16px;">
@@ -552,7 +553,7 @@ async function startServer() {
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                   <tr>
                     <td>
-                      <div style="font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: #141413;">DINKY</div>
+                      <div style="font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: #141413;">${escapeHtml(BRAND_CONFIG.nombreCorto)}</div>
                       <div style="font-size: 12px; color: #5C5B57; margin-top: 2px;">Estudio de Tatuajes</div>
                     </td>
                     <td align="right" valign="middle">
@@ -568,7 +569,7 @@ async function startServer() {
               <td style="padding: 28px 28px 8px 28px;">
                 <p style="margin: 0 0 10px 0; font-size: 15px; color: #5C5B57;">Hola, <strong style="color: #141413;">${nombre}</strong></p>
                 <h1 style="margin: 0; font-size: 22px; line-height: 1.35; font-weight: 700; color: #141413;">
-                  Tu ritual está confirmado. Te esperamos en DINKY.
+                  Tu ritual está confirmado. Te esperamos en ${escapeHtml(BRAND_CONFIG.nombreCorto)}.
                 </h1>
               </td>
             </tr>
@@ -610,7 +611,7 @@ async function startServer() {
     arquetipo: string;
   }): string => {
     const nombre = escapeHtml(datos.nombreCliente || 'Cliente');
-    const fecha = escapeHtml(datos.fechaSesion || 'Próximamente');
+    const fecha = escapeHtml(datos.fechaSesion || 'Por confirmar');
     const hora = datos.horaSesion ? ` · ${escapeHtml(datos.horaSesion)}` : '';
     const zona = escapeHtml(datos.zona || 'Por definir');
     const tieneArquetipo =
@@ -621,18 +622,18 @@ async function startServer() {
 
     return `<!doctype html>
 <html lang="es">
-  <head><meta charset="UTF-8" /><title>Recordatorio de tu cita — DINKY</title></head>
+  <head><meta charset="UTF-8" /><title>Recordatorio de tu cita — ${escapeHtml(BRAND_CONFIG.nombreCorto)}</title></head>
   <body style="margin: 0; padding: 0; background-color: #F7F6F3; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #141413;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding: 32px 16px;">
       <tr><td align="center">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 580px; background-color: #FFFFFF; border: 1px solid #141413; border-radius: 12px; overflow: hidden;">
           <tr><td style="padding: 22px 28px; border-bottom: 1px solid #E5E3DD;">
-            <div style="font-size: 22px; font-weight: 700; color: #141413;">DINKY</div>
+            <div style="font-size: 22px; font-weight: 700; color: #141413;">${escapeHtml(BRAND_CONFIG.nombreCorto)}</div>
             <div style="font-size: 12px; color: #5C5B57;">Estudio de Tatuajes · Recordatorio de cita</div>
           </td></tr>
           <tr><td style="padding: 26px 28px 8px 28px;">
             <p style="margin: 0 0 10px 0; font-size: 15px; color: #5C5B57;">Hola, <strong style="color: #141413;">${nombre}</strong></p>
-            <h1 style="margin: 0 0 10px 0; font-size: 21px; line-height: 1.35; color: #141413;">Falta muy poco para tu sesión en DINKY.</h1>
+            <h1 style="margin: 0 0 10px 0; font-size: 21px; line-height: 1.35; color: #141413;">Falta muy poco para tu sesión en ${escapeHtml(BRAND_CONFIG.nombreCorto)}.</h1>
             <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #5C5B57;">Nos da mucha ilusión recibirte pronto. Aquí tienes el resumen de tu cita para que vengas con calma, descansado/a y bien hidratado/a.</p>
           </td></tr>
           <tr><td style="padding: 18px 28px 0 28px;">
@@ -644,7 +645,7 @@ async function startServer() {
             </table>
           </td></tr>
           ${bloqueArquetipo}
-          <tr><td style="padding: 22px 28px 28px 28px; font-size: 12px; line-height: 1.6; color: #5C5B57;">Te esperamos en DINKY. Si surge cualquier imprevisto o tienes dudas antes de venir, responde a este correo.</td></tr>
+          <tr><td style="padding: 22px 28px 28px 28px; font-size: 12px; line-height: 1.6; color: #5C5B57;">Te esperamos en ${escapeHtml(BRAND_CONFIG.nombreCorto)}. Si surge cualquier imprevisto o tienes dudas antes de venir, responde a este correo.</td></tr>
         </table>
       </td></tr>
     </table>
@@ -703,7 +704,7 @@ async function startServer() {
       }
 
       const nombreCliente = str('nombreCliente', 160) || 'Cliente';
-      const fechaSesion = str('fechaSesion', 64) || 'Próximamente';
+      const fechaSesion = str('fechaSesion', 64) || 'Por confirmar';
       const horaSesion = str('horaSesion', 10);
       const zona = str('zona', 160) || 'Por definir';
       const arquetipo = str('arquetipo', 60);
@@ -746,24 +747,24 @@ async function startServer() {
       const textoPlano = [
         `Hola, ${nombreCliente}.`,
         '',
-        'Falta muy poco para tu sesión en DINKY. Nos da mucha ilusión recibirte pronto.',
+        `Falta muy poco para tu sesión en ${BRAND_CONFIG.nombreCorto}. Nos da mucha ilusión recibirte pronto.`,
         '',
         `Fecha: ${fechaSesion}${horaSesion ? ` · ${horaSesion}` : ''}`,
         `Zona: ${zona}`,
         ...(tieneArquetipo ? [`Arquetipo: ${arquetipo}`] : []),
         '',
-        'Te esperamos en DINKY. Si tienes alguna duda, responde a este correo.',
+        `Te esperamos en ${BRAND_CONFIG.nombreCorto}. Si tienes alguna duda, responde a este correo.`,
       ].join('\n');
 
       const sgPayload: Record<string, unknown> = {
         personalizations: [
           {
             to: [{ email: toEmail, name: nombreCliente }],
-            subject: 'Recordatorio de tu sesión en DINKY',
+            subject: `Recordatorio de tu sesión en ${BRAND_CONFIG.nombreCorto}`,
             ...(sendAtFinal ? { send_at: sendAtFinal } : {}),
           },
         ],
-        from: { email: fromEmail, name: 'DINKY Estudio de Tatuajes' },
+        from: { email: fromEmail, name: BRAND_CONFIG.nombreEstudio },
         content: [
           { type: 'text/plain', value: textoPlano },
           { type: 'text/html', value: html },
@@ -857,7 +858,7 @@ async function startServer() {
       const textoPlano = [
         `Hola, ${nombreCliente}.`,
         '',
-        'Tu ritual está confirmado. Te esperamos en DINKY.',
+        `Tu ritual está confirmado. Te esperamos en ${BRAND_CONFIG.nombreCorto}.`,
         '',
         `Fecha de la sesión: ${fechaSesion}`,
         `Zona del cuerpo: ${zona}`,
@@ -879,10 +880,10 @@ async function startServer() {
           personalizations: [
             {
               to: [{ email: toEmail, name: nombreCliente }],
-              subject: 'Tu ritual en DINKY está confirmado',
+              subject: `Tu ritual en ${BRAND_CONFIG.nombreCorto} está confirmado`,
             },
           ],
-          from: { email: fromEmail, name: 'DINKY Estudio de Tatuajes' },
+          from: { email: fromEmail, name: BRAND_CONFIG.nombreEstudio },
           content: [
             { type: 'text/plain', value: textoPlano },
             { type: 'text/html', value: html },
@@ -1007,11 +1008,11 @@ async function startServer() {
           body: JSON.stringify({
             personalizations: [
               {
-                to: [{ email: STUDIO_OWNER_EMAIL, name: 'DINKY Estudio' }],
+                to: [{ email: STUDIO_OWNER_EMAIL, name: BRAND_CONFIG.nombreEstudio }],
                 subject: `Nueva consulta de servicios — ${nombre}`,
               },
             ],
-            from: { email: fromEmail, name: 'DINKY Estudio de Tatuajes' },
+            from: { email: fromEmail, name: BRAND_CONFIG.nombreEstudio },
             reply_to: { email: correo, name: nombre },
             content: [
               {
@@ -1029,7 +1030,7 @@ async function startServer() {
               {
                 type: 'text/html',
                 value: `<div style="font-family: sans-serif; color: #141413; line-height: 1.6;">
-                  <h2 style="margin-bottom: 12px;">Nueva consulta de servicios — DINKY</h2>
+                  <h2 style="margin-bottom: 12px;">Nueva consulta de servicios — ${escapeHtml(BRAND_CONFIG.nombreCorto)}</h2>
                   <p><strong>Nombre:</strong> ${escapeHtml(nombre)}</p>
                   <p><strong>Correo:</strong> ${escapeHtml(correo)}</p>
                   <p><strong>¿Qué te interesa?:</strong></p>
@@ -1114,21 +1115,37 @@ async function startServer() {
     whatsapp: string;
     direccion: string;
     horarios: string;
+    donacionesActivas: boolean;
+    paypalUrl: string;
+    binanceUrl: string;
+    donacionesNota: string;
     actualizadoEn: string;
   }
 
   const PERFIL_ESTUDIO_DEFAULT: PerfilEstudioPayload = {
-    nombreTatuador: 'DINKY',
+    nombreTatuador: BRAND_CONFIG.nombreCorto,
     telefono: '',
     correo: 'IbrahimGomez13@gmail.com',
     instagram: '',
     whatsapp: '',
     direccion: '',
     horarios: '',
+    donacionesActivas: true,
+    paypalUrl: '',
+    binanceUrl: '',
+    donacionesNota:
+      'Aporte voluntario de agradecimiento; no otorga funciones ni beneficios dentro de la app.',
     actualizadoEn: '',
   };
 
   const PERFIL_TMP_PATH = '/tmp/dinky-perfil-estudio.json';
+
+  const sanitizarHttpOpcional = (val: unknown, max: number): string => {
+    if (typeof val !== 'string') return '';
+    const limpio = val.trim().slice(0, max);
+    if (!limpio) return '';
+    return /^https?:\/\/[^\s]+$/i.test(limpio) ? limpio : '';
+  };
 
   const sanitizarPerfilPayload = (
     raw: Record<string, unknown>,
@@ -1136,13 +1153,18 @@ async function startServer() {
     const leer = (key: string, max: number) =>
       typeof raw[key] === 'string' ? raw[key].trim().slice(0, max) : '';
     return {
-      nombreTatuador: leer('nombreTatuador', 120) || 'DINKY',
+      nombreTatuador: leer('nombreTatuador', 120) || BRAND_CONFIG.nombreCorto,
       telefono: leer('telefono', 40),
       correo: leer('correo', 180),
       instagram: leer('instagram', 80),
       whatsapp: leer('whatsapp', 40),
       direccion: leer('direccion', 260),
       horarios: leer('horarios', 220),
+      donacionesActivas: raw.donacionesActivas !== false,
+      paypalUrl: sanitizarHttpOpcional(raw.paypalUrl, 300),
+      binanceUrl: sanitizarHttpOpcional(raw.binanceUrl, 300),
+      donacionesNota:
+        leer('donacionesNota', 260) || PERFIL_ESTUDIO_DEFAULT.donacionesNota,
       actualizadoEn:
         leer('actualizadoEn', 64) || new Date().toISOString(),
     };
@@ -1230,6 +1252,62 @@ async function startServer() {
       console.error('Error guardando perfil del estudio:', err);
       res.status(401).json({ error: 'Sesión inválida o expirada.' });
     }
+  });
+
+  // Catálogo de promociones, Se Busca Lienzo y servicios (persistido directamente en Firestore)
+  app.get('/api/servicios-estudio', async (_req, res) => {
+    try {
+      const estudioId = 'principal';
+      const headerSnap = await adminDb
+        .collection('configuracion_servicios')
+        .doc(estudioId)
+        .get();
+      if (!headerSnap.exists) {
+        res.json({ catalogo: null });
+        return;
+      }
+      const headerData = (headerSnap.data() ?? {}) as Record<string, unknown>;
+      const itemsSnap = await adminDb
+        .collection('configuracion_servicios')
+        .doc(estudioId)
+        .collection('servicios')
+        .where('activo', '==', true)
+        .limit(30)
+        .get();
+      const servicios = itemsSnap.docs
+        .map(
+          (d) =>
+            ({ id: d.id, ...(d.data() as Record<string, unknown>) }) as Record<
+              string,
+              unknown
+            >,
+        )
+        .sort((a, b) => Number(a.orden ?? 0) - Number(b.orden ?? 0));
+      res.json({
+        catalogo: {
+          actualizadoEn:
+            typeof headerData.actualizadoEn === 'string'
+              ? headerData.actualizadoEn
+              : '',
+          tasaBcvPublica:
+            typeof headerData.tasaBcvPublica === 'number'
+              ? headerData.tasaBcvPublica
+              : 0,
+          condicionesGenerales: headerData.condicionesGenerales ?? {},
+          servicios,
+        },
+      });
+    } catch {
+      // Sin Admin SDK: el cliente lee directamente desde Firestore con las reglas de seguridad
+      res.json({ catalogo: null });
+    }
+  });
+
+  app.put('/api/servicios-estudio', async (_req, res) => {
+    res.status(410).json({
+      error:
+        'El catálogo de servicios y flyers ahora se guarda directamente en Firestore.',
+    });
   });
 
   // --- Verificación de 2º paso para la cuenta del estudio (Dueño) ---
@@ -1638,7 +1716,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`DINKY servidor activo en http://0.0.0.0:${PORT}`);
+    console.log(`${BRAND_CONFIG.nombreCorto} servidor activo en http://0.0.0.0:${PORT}`);
   });
 }
 

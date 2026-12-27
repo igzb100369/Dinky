@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import {
   AlertTriangle,
   Calendar,
@@ -193,7 +194,7 @@ export const MiCitaView: React.FC<MiCitaViewProps> = ({
     '',
   );
   const textoCancelacion = cita
-    ? `Hola DINKY, deseo solicitar la cancelación de mi cita ${cita.Sesion_ID} (código ${cita.Codigo_cita}, fecha ${cita.Fecha_sesión || 'por coordinar'}).`
+    ? `Hola ${BRAND_CONFIG.nombreCorto}, deseo solicitar la cancelación de mi cita ${cita.Sesion_ID} (código ${cita.Codigo_cita}, fecha ${cita.Fecha_sesión || 'por coordinar'}).`
     : '';
   const urlWhatsappCancelar = whatsappLimpio
     ? `https://wa.me/${whatsappLimpio}?text=${encodeURIComponent(textoCancelacion)}`
@@ -204,7 +205,7 @@ export const MiCitaView: React.FC<MiCitaViewProps> = ({
     : null;
 
   return (
-    <section className="dinky-paper-sheet p-6 sm:p-8 space-y-6">
+    <section className="dinky-paper-sheet p-4 sm:p-8 space-y-5 sm:space-y-6">
       <BinderClip align="right" />
 
       <div className="border-b border-[#181818]/18 pb-5">

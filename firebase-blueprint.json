@@ -716,6 +716,25 @@
           "type": "string",
           "maxLength": 220
         },
+        "donacionesActivas": {
+          "type": "boolean",
+          "description": "Controla si la sección de apoyo voluntario se muestra en el portal público y pie de página."
+        },
+        "paypalUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Enlace público https:// de PayPal.me configurable desde el perfil del estudio."
+        },
+        "binanceUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Enlace público https:// de Binance Pay configurable desde el perfil del estudio."
+        },
+        "donacionesNota": {
+          "type": "string",
+          "maxLength": 260,
+          "description": "Mensaje breve de agradecimiento mostrado junto a los botones de apoyo voluntario."
+        },
         "actualizadoEn": {
           "type": "string",
           "maxLength": 64
@@ -1949,6 +1968,69 @@
         }
       },
       "required": ["Correo", "Nombre", "Rol", "Estado", "Creado_en", "Actualizado_en"]
+    },
+    "ConfiguracionServicios": {
+      "title": "ConfiguracionServicios",
+      "description": "Configuración pública de marca, condiciones y tasa BCV unificada espejo para el catálogo de servicios de un estudio.",
+      "type": "object",
+      "properties": {
+        "estudioId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tasaBcvPublica": { "type": "number", "description": "Espejo público numérico sincronizado desde parametros/dinky.Tasa_bcv (0 a 100000000)." },
+        "condicionesGenerales": {
+          "type": "object",
+          "properties": {
+            "notaPreciosBcv": { "type": "string", "maxLength": 400 },
+            "notaGarantia": { "type": "string", "maxLength": 320 },
+            "whatsappPublico": { "type": "string", "maxLength": 40 },
+            "instagramPublico": { "type": "string", "maxLength": 80 },
+            "autorHandle": { "type": "string", "maxLength": 80 },
+            "ciudad": { "type": "string", "maxLength": 80 }
+          }
+        },
+        "actualizadoEn": { "type": "string", "maxLength": 64 },
+        "actualizadoPor": { "type": "string", "maxLength": 180 }
+      },
+      "required": ["estudioId", "ownerUid", "tasaBcvPublica", "condicionesGenerales", "actualizadoEn"]
+    },
+    "ServicioPublico": {
+      "title": "ServicioPublico",
+      "description": "Documento individual por servicio, promoción o convocatoria de lienzo con su flyer optimizado.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "estudioId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orden": { "type": "number" },
+        "categoria": { "type": "string", "enum": ["promocion", "lienzo", "referido", "personalizado"] },
+        "codigo": { "type": "string", "maxLength": 32 },
+        "titulo": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitulo": { "type": "string", "maxLength": 180 },
+        "destacado": { "type": "boolean" },
+        "activo": { "type": "boolean" },
+        "imagenUrl": { "type": "string", "maxLength": 280000 },
+        "precioEtiqueta": { "type": "string", "maxLength": 60 },
+        "precioUsd": { "type": "number" },
+        "explicacionCliente": { "type": "string", "maxLength": 600 },
+        "incluyeCliente": { "type": "array", "maxItems": 10 },
+        "condicionesCliente": { "type": "string", "maxLength": 500 },
+        "mensajeWhatsApp": { "type": "string", "maxLength": 160 },
+        "variables": { "type": "array", "maxItems": 14 },
+        "actualizadoEn": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "estudioId", "orden", "categoria", "codigo", "titulo", "subtitulo", "destacado", "activo", "precioEtiqueta", "explicacionCliente", "incluyeCliente", "condicionesCliente", "mensajeWhatsApp", "variables", "actualizadoEn"]
+    },
+    "GuiaServicioInterna": {
+      "title": "GuiaServicioInterna",
+      "description": "Guía y checklist interno privado del tatuador por cada servicio o promoción.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "estudioId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guiaTatuador": { "type": "string", "maxLength": 700 },
+        "checklistTatuador": { "type": "array", "maxItems": 10 },
+        "actualizadoEn": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "estudioId", "guiaTatuador", "checklistTatuador", "actualizadoEn"]
     }
   },
   "firestore": {
@@ -2059,6 +2141,18 @@
     "/turnos_trabajo/{turnoId}": {
       "schema": { "$ref": "#/entities/TurnoTrabajo" },
       "description": "Registro privado de turnos de trabajo reales por tatuador."
+    },
+    "/configuracion_servicios/{estudioId}": {
+      "schema": { "$ref": "#/entities/ConfiguracionServicios" },
+      "description": "Cabecera pública de marca, condiciones y tasa BCV espejo por estudio."
+    },
+    "/configuracion_servicios/{estudioId}/servicios/{servicioId}": {
+      "schema": { "$ref": "#/entities/ServicioPublico" },
+      "description": "Servicios, promociones y convocatorias de lienzo individuales con flyers optimizados."
+    },
+    "/configuracion_servicios/{estudioId}/guias/{servicioId}": {
+      "schema": { "$ref": "#/entities/GuiaServicioInterna" },
+      "description": "Guías y checklists internos privados de cada estudio."
     }
   }
 }

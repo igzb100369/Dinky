@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 
 export interface CartaVisualConfig {
   opcion: string;
@@ -407,7 +408,7 @@ export const CartaRitualVisual: React.FC<{
         >
           <img
             src={REVERSO_CARTA_URL}
-            alt="Reverso de carta DINKY"
+            alt={`Reverso de carta ${BRAND_CONFIG.nombreCorto}`}
             className="w-full h-full object-fill block"
           />
         </div>
@@ -451,15 +452,15 @@ export const CartaRitualOpcion: React.FC<{
 }) => {
   return (
     <div
-      className={`w-full h-full flex flex-col justify-between text-left border rounded-[6px] p-2.5 sm:p-3.5 gap-2.5 sm:gap-3 transition-shadow select-none ${
+      className={`w-full h-full flex flex-col justify-between text-left border rounded-[6px] p-2 sm:p-3.5 gap-1.5 sm:gap-3 transition-shadow select-none ${
         seleccionado
           ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_14px_28px_rgba(158,42,43,0.22),0_0_20px_rgba(212,163,115,0.36)]'
           : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818] hover:shadow-[0_10px_24px_rgba(200,125,85,0.28)]'
       }`}
     >
-      <div className="space-y-2.5 sm:space-y-3">
+      <div className="space-y-1.5 sm:space-y-3">
         {indicadorSuperior && (
-          <div className="flex items-center justify-between gap-1 text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
             <span className="truncate">{indicadorSuperior}</span>
             {seleccionado && (
               <span className="text-[#9E2A2B] font-semibold shrink-0">Elegida</span>
@@ -471,26 +472,27 @@ export const CartaRitualOpcion: React.FC<{
           seleccionado={seleccionado}
           revelada={revelada}
           delayVolteoMs={delayVolteoMs}
+          className="w-full max-w-[88px] sm:max-w-none mx-auto aspect-[385/600]"
         />
         <div
           style={{
             opacity: revelada ? 1 : 0.14,
             transition: `opacity 0.85s ease ${delayVolteoMs + 520}ms`,
           }}
-          className="space-y-1"
+          className="space-y-0.5 sm:space-y-1"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-display font-bold uppercase tracking-wide text-xs sm:text-sm text-[#181818] leading-snug">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="font-display font-bold uppercase tracking-wide text-[11px] sm:text-sm text-[#181818] leading-tight sm:leading-snug">
               {opcion}
             </span>
             {!indicadorSuperior && seleccionado && (
-              <span className="text-[10px] font-heading uppercase tracking-wider text-[#9E2A2B] font-semibold shrink-0">
+              <span className="text-[9px] sm:text-[10px] font-heading uppercase tracking-wider text-[#9E2A2B] font-semibold shrink-0">
                 Elegida
               </span>
             )}
           </div>
           {descripcion && (
-            <p className="text-[11px] sm:text-xs text-[#55534D] leading-relaxed">
+            <p className="text-[10px] sm:text-xs text-[#55534D] leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
               {descripcion}
             </p>
           )}
@@ -502,7 +504,7 @@ export const CartaRitualOpcion: React.FC<{
             opacity: revelada ? 1 : 0.14,
             transition: `opacity 0.85s ease ${delayVolteoMs + 600}ms`,
           }}
-          className="pt-2 border-t border-[#181818]/10 text-[11px] text-[#55534D]"
+          className="pt-1 sm:pt-2 border-t border-[#181818]/10 text-[10px] sm:text-[11px] text-[#55534D]"
         >
           {pieContenido}
           {children}

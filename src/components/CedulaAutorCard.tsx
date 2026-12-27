@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import { ChevronDown, Download, FileDown, Printer, Share2 } from 'lucide-react';
 import { obtenerPerfilArquetipo } from '../engine/archetypeEngine';
 import { Cliente, PerfilEstudio, Sesion } from '../types/dinky';
@@ -16,10 +17,12 @@ import {
 import {
   cargarImagenArquetipo,
   cargarImagenCartaRitual,
+  cargarImagenLogoDinky,
   cargarImagenReversoCarta,
   dibujarBocetosArquetipo,
   dibujarFondoPapiroCarta,
   dibujarImagenEnmarcada,
+  dibujarLogoDinkyCanvas,
   dibujarMarcoTripleCarta,
   dibujarOrnamentoDivisor,
   dibujarSelloLacre,
@@ -320,11 +323,11 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     // Emblema DINKY + firma Tatuajes de Autor
     ctx.fillStyle = '#181818';
     ctx.font = '700 38px "Cinzel", Georgia, serif';
-    ctx.fillText('DINKY', 96, 126);
+    ctx.fillText(BRAND_CONFIG.nombreCorto, 96, 126);
 
     ctx.fillStyle = '#9E2A2B';
     ctx.font = 'italic 30px "Alex Brush", Georgia, cursive';
-    ctx.fillText('Tatuajes de Autor', 96, 160);
+    ctx.fillText(BRAND_CONFIG.subtitulo, 96, 160);
 
     ctx.fillStyle = '#55534D';
     ctx.font = '500 16px monospace';
@@ -573,8 +576,8 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     ctx.stroke();
     ctx.fillStyle = '#F5F5F3';
     ctx.font = '700 11px "Cinzel", Georgia, serif';
-    const dinkySealW = ctx.measureText('DINKY').width;
-    ctx.fillText('DINKY', sealX - dinkySealW / 2, sealY + 4);
+    const dinkySealW = ctx.measureText(BRAND_CONFIG.nombreCorto).width;
+    ctx.fillText(BRAND_CONFIG.nombreCorto, sealX - dinkySealW / 2, sealY + 4);
 
     return canvas;
   };
@@ -597,19 +600,10 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Logo opcional en la cabecera (junto al emblema DINKY, sin solapar carta Bloque II)
-    const logoImg =
-      (await cargarImagenOpcional('/logo.png')) ??
-      (await cargarImagenOpcional('/logo.svg'));
+    // Logo oficial de DINKY en la cabecera (junto al emblema DINKY, sin solapar carta Bloque II)
+    const logoImg = await cargarImagenLogoDinky();
     if (logoImg) {
-      const box = 58;
-      const ratio = Math.min(
-        box / Math.max(logoImg.width, 1),
-        box / Math.max(logoImg.height, 1),
-      );
-      const dw = logoImg.width * ratio;
-      const dh = logoImg.height * ratio;
-      ctx.drawImage(logoImg, 352 + (box - dw) / 2, 102 + (box - dh) / 2, dw, dh);
+      dibujarLogoDinkyCanvas(ctx, logoImg, 342, 92, 74, { radio: 8 });
     }
 
     // Carta del Bloque II opcional en la zona derecha superior de la tarjeta (sin marcos negros)
@@ -680,7 +674,7 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     const url = canvas.toDataURL('image/png');
     const link = document.createElement('a');
     link.href = url;
-    link.download = `DINKY-Cedula-${sesion.ID_sesion}.png`;
+    link.download = `${BRAND_CONFIG.prefijoArchivo}-Cedula-${sesion.ID_sesion}.png`;
     link.click();
   };
 
@@ -694,8 +688,9 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     const formatoBase = esWA ? 'historia' : formato;
     const dim = FORMATOS_CEDULA_IMAGEN[formatoBase];
     const esCuadrado = formatoBase === 'cuadricula';
-    const [reversoImg, arquetipoImg, imgI, imgII, imgIII, imgIV] = await Promise.all([
+    const [reversoImg, logoImg, arquetipoImg, imgI, imgII, imgIII, imgIV] = await Promise.all([
       cargarImagenReversoCarta(),
+      cargarImagenLogoDinky(),
       !esNoDefinido ? cargarImagenArquetipo(sesion.Arquetipo) : Promise.resolve(null),
       cargarImagenCartaRitual(sesion.Bloque_I),
       cargarImagenCartaRitual(sesion.Bloque_II),
@@ -759,6 +754,17 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
 
     // Encabezado
     const yTop = esCuadrado ? 88 : 122;
+    if (logoImg) {
+      const logoSize = esCuadrado ? 66 : 82;
+      dibujarLogoDinkyCanvas(
+        ctx,
+        logoImg,
+        margen + 38,
+        yTop - (esCuadrado ? 14 : 18),
+        logoSize,
+        { colorOro: paleta.oro },
+      );
+    }
     ctx.textAlign = 'center';
     ctx.fillStyle = paleta.primario;
     ctx.font = `600 ${esCuadrado ? 19 : 22}px ${F_LBL}`;
@@ -1168,9 +1174,9 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
         if (blobWa) {
           await descargarOCompartirImagen(
             blobWa,
-            `DINKY-Cedula-${sesion.ID_sesion}-estado-wa.jpg`,
-            `Cédula DINKY · ${sesion.Arquetipo || 'Autor'}`,
-            `Mi arquetipo en DINKY: ${sesion.Arquetipo || ''}`.trim(),
+            `${BRAND_CONFIG.prefijoArchivo}-Cedula-${sesion.ID_sesion}-estado-wa.jpg`,
+            `Cédula ${BRAND_CONFIG.nombreCorto} · ${sesion.Arquetipo || 'Autor'}`,
+            `Mi arquetipo en ${BRAND_CONFIG.nombreCorto}: ${sesion.Arquetipo || ''}`.trim(),
           );
           return;
         }
@@ -1180,7 +1186,7 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     const url = canvas.toDataURL('image/png');
     const link = document.createElement('a');
     link.href = url;
-    link.download = `DINKY-Cedula-${sesion.ID_sesion}-${dim.sufijoArchivo}.png`;
+    link.download = `${BRAND_CONFIG.prefijoArchivo}-Cedula-${sesion.ID_sesion}-${dim.sufijoArchivo}.png`;
     link.click();
   };
 
@@ -1214,12 +1220,12 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
         compress: true,
       });
       pdf.setProperties({
-        title: `DINKY Cédula de Autor — ${sesion.ID_sesion}`,
+        title: `${BRAND_CONFIG.nombreCorto} Cédula de Autor — ${sesion.ID_sesion}`,
       });
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
       pdf.addImage(imgData, 'PNG', 0, 0, pageWidth, pageHeight, undefined, 'FAST');
-      pdf.save(`DINKY-Cedula-${sesion.ID_sesion}.pdf`);
+      pdf.save(`${BRAND_CONFIG.prefijoArchivo}-Cedula-${sesion.ID_sesion}.pdf`);
     } catch {
       setErrorPdf('No pudimos generar el PDF. Intenta de nuevo.');
     } finally {
@@ -1361,13 +1367,13 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
         {/* Cabecera de carta de baraja */}
         <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[#181818]/18 pb-5">
           <div className="flex items-center gap-3.5">
-            <DinkyLogo className="h-12 w-12 sm:h-14 sm:w-14 object-contain rounded-[3px] shrink-0" />
+            <DinkyLogo className="h-14 w-14 sm:h-16 sm:w-16 shrink-0" />
             <div>
               <div className="font-display text-3xl sm:text-4xl font-bold tracking-[0.12em] uppercase text-[#181818] leading-none">
-                DINKY
+                {BRAND_CONFIG.nombreCorto}
               </div>
               <div className="font-script text-2xl sm:text-3xl text-[#9E2A2B] leading-tight mt-0.5">
-                Tatuajes de Autor
+                {BRAND_CONFIG.subtitulo}
               </div>
             </div>
           </div>
@@ -1599,7 +1605,7 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
                 </div>
               ) : (
                 <div className="font-script text-2xl sm:text-3xl text-[#181818] leading-none">
-                  {selloEstudio.titulo || 'Dinky'}
+                  {selloEstudio.titulo || BRAND_CONFIG.nombreCorto}
                 </div>
               )}
               <div className="text-[10px] font-heading uppercase tracking-[0.18em] text-[#55534D] mt-1">
@@ -1613,7 +1619,7 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
             >
               <div className="w-11 h-11 rounded-full border border-[#D4A373]/70 flex flex-col items-center justify-center text-center">
                 <span className="font-display text-[9px] font-bold tracking-[0.14em] text-[#F5F5F3] leading-none">
-                  DINKY
+                  {BRAND_CONFIG.nombreCorto}
                 </span>
                 <span className="text-[7px] font-mono text-[#D4A373] mt-0.5 leading-none">
                   AUTOR

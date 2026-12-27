@@ -43,9 +43,12 @@ import { ClientesRecurrentesView } from './components/ClientesRecurrentesView';
 import { ClientesView } from './components/ClientesView';
 import { ConsultasServiciosPanelView } from './components/ConsultasServiciosPanelView';
 import { DetalleSesionView } from './components/DetalleSesionView';
+import { BRAND_CONFIG } from './config/marca';
+import { DinkyFooter } from './components/DinkyFooter';
 import { DinkyLogo } from './components/DinkyLogo';
 import { BinderClip, DinkyMotionButton } from './components/DinkyMotifs';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { LegalPagesView } from './components/LegalPagesView';
 import { ErroresView } from './components/ErroresView';
 import { EstadisticasView } from './components/EstadisticasView';
 import { FinanzasView } from './components/FinanzasView';
@@ -141,7 +144,7 @@ import {
   type FiltroEspecialSesion,
 } from './utils/panelOperativo';
 
-type NivelApp = 'publico' | 'tatuador';
+type NivelApp = 'publico' | 'tatuador' | 'privacidad' | 'terminos';
 type VistaTatuador =
   | 'hoy'
   | 'agenda'
@@ -197,7 +200,7 @@ const TITULOS_VISTA: Record<VistaTatuador, string> = {
   diagnostico: 'Diagnóstico · Cédula de Autor',
   integraciones: 'Integraciones',
   estadisticas: 'Estadísticas',
-  consultas: 'Consultas de servicios',
+  consultas: 'Servicios y consultas',
   perfil: 'Perfil del estudio',
   artistas: 'Artistas y roles',
   manual: 'Manual de procedimiento',
@@ -297,11 +300,13 @@ function PanelTatuador({
   artistaInicial,
   onLogout,
   onVerFormularioPublico,
+  onPerfilActualizado,
 }: {
   userEmail: string;
   artistaInicial: ArtistaSesionActual;
   onLogout: () => Promise<void>;
   onVerFormularioPublico: () => void;
+  onPerfilActualizado?: (perfil: PerfilEstudio) => void;
 }) {
   const [vista, setVista] = useState<VistaTatuador>('hoy');
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
@@ -601,7 +606,10 @@ function PanelTatuador({
     setCargandoPerfil(true);
     void obtenerPerfilEstudio()
       .then((perfil) => {
-        if (!perfilCancelado) setPerfilEstudio(perfil);
+        if (!perfilCancelado) {
+          setPerfilEstudio(perfil);
+          onPerfilActualizado?.(perfil);
+        }
       })
       .finally(() => {
         if (!perfilCancelado) setCargandoPerfil(false);
@@ -1216,7 +1224,7 @@ function PanelTatuador({
         },
         {
           id: 'consultas',
-          label: 'Consultas',
+          label: 'Servicios y consultas',
           icon: <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />,
           soloDueno: true,
         },
@@ -1301,7 +1309,7 @@ function PanelTatuador({
   }
 
   return (
-    <div className="min-h-screen dinky-bg-slate flex flex-col md:flex-row">
+    <div className="min-h-screen w-full overflow-x-clip dinky-bg-slate flex flex-col md:flex-row">
       {/* Sidebar fija en escritorio */}
       <aside className="no-print hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[#232629] border-r border-[#6E7378]/40">
         <div className="px-6 py-5 border-b border-[#6E7378]/35">
@@ -1314,10 +1322,10 @@ function PanelTatuador({
             <DinkyLogo className="h-9 w-9 object-contain rounded-[3px] shrink-0" />
             <div className="min-w-0">
               <div className="font-display text-2xl font-bold uppercase tracking-[0.16em] text-[#F5F5F3] group-hover:opacity-80 transition-opacity leading-none">
-                DINKY
+                {BRAND_CONFIG.nombreCorto}
               </div>
               <div className="font-script text-lg text-[#D4A373] leading-none mt-1">
-                Tatuajes de Autor
+                {BRAND_CONFIG.subtitulo}
               </div>
               <div className="text-[11px] font-heading uppercase tracking-wider text-[#B8BCC2] mt-1.5">
                 Panel del Tatuador
@@ -1520,40 +1528,44 @@ function PanelTatuador({
       </aside>
 
       {/* Barra superior fija en móvil */}
-      <header className="no-print md:hidden sticky top-0 z-30 bg-[#232629]/95 backdrop-blur-sm border-b border-[#6E7378]/40">
-        <div className="h-12 px-4 flex items-center justify-between gap-3">
+      <header className="no-print md:hidden sticky top-0 z-30 bg-[#232629]/95 backdrop-blur-sm border-b border-[#6E7378]/40 w-full overflow-x-clip">
+        <div className="h-12 px-3 sm:px-4 flex items-center justify-between gap-2 min-w-0">
           <button
             type="button"
             onClick={irADashboard}
             title="Ir al dashboard principal"
-            className="flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 sm:gap-2 min-w-0"
           >
             <DinkyLogo className="h-6 w-6 object-contain rounded-[2px] shrink-0" />
-            <span className="font-display text-lg font-bold uppercase tracking-[0.14em] text-[#F5F5F3]">
-              DINKY
+            <span className="font-display text-base sm:text-lg font-bold uppercase tracking-[0.1em] sm:tracking-[0.14em] text-[#F5F5F3] truncate">
+              {BRAND_CONFIG.nombreCorto}
             </span>
-            <span className="font-script text-sm text-[#D4A373]">
-              Tatuajes de Autor
+            <span className="hidden sm:inline font-script text-sm text-[#D4A373] whitespace-nowrap">
+              {BRAND_CONFIG.subtitulo}
             </span>
           </button>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <ControlSonidoEstudio variante="compacto" />
             <DinkyMotionButton
               type="button"
               onClick={onVerFormularioPublico}
-              className="px-2.5 py-1.5 text-xs font-medium text-[#B8BCC2] hover:text-[#F5F5F3] rounded-[4px] inline-flex items-center gap-1 whitespace-nowrap"
+              title="Abrir portal público"
+              aria-label="Abrir portal público"
+              className="px-2 py-1.5 text-[11px] font-medium text-[#B8BCC2] hover:text-[#F5F5F3] rounded-[4px] inline-flex items-center gap-1 whitespace-nowrap"
             >
-              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              Portal
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Portal</span>
             </DinkyMotionButton>
             <DinkyMotionButton
               type="button"
               onClick={() => void handleLogoutConLimpieza()}
-              className="px-2.5 py-1.5 text-xs font-medium text-[#B8BCC2] hover:text-[#F5F5F3] rounded-[4px] inline-flex items-center gap-1 whitespace-nowrap"
+              title="Cerrar sesión"
+              aria-label="Cerrar sesión"
+              className="px-2 py-1.5 text-[11px] font-medium text-[#B8BCC2] hover:text-[#F5F5F3] rounded-[4px] inline-flex items-center gap-1 whitespace-nowrap"
             >
-              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-              Cerrar sesión
+              <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Cerrar sesión</span>
             </DinkyMotionButton>
           </div>
         </div>
@@ -1815,7 +1827,7 @@ function PanelTatuador({
             cargando={cargandoClientes || cargandoSesiones}
             onSeleccionarCliente={abrirFichaCliente}
             onSeleccionarSesion={(id) => abrirDetalleSesion(id)}
-            className="flex-1 max-w-md min-w-[220px]"
+            className="flex-1 max-w-md min-w-0 w-full"
           />
 
           <div className="flex items-center gap-3 shrink-0">
@@ -1830,7 +1842,7 @@ function PanelTatuador({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 min-w-0 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {esDueno && mostrarAvisoBackup && (
             <div
               role="region"
@@ -2183,13 +2195,21 @@ function PanelTatuador({
             <EstadisticasView onIrASesiones={() => navegar('sesiones')} />
           )}
 
-          {esDueno && vista === 'consultas' && <ConsultasServiciosPanelView />}
+          {esDueno && vista === 'consultas' && (
+            <ConsultasServiciosPanelView
+              tasaBcvActual={parametrosEstudio?.Tasa_bcv ?? 0}
+              onIrAParametros={() => navegar('inventario')}
+            />
+          )}
 
           {esDueno && vista === 'perfil' && (
             <PerfilEstudioView
               perfilActual={perfilEstudio}
               cargando={cargandoPerfil}
-              onPerfilGuardado={(nuevo) => setPerfilEstudio(nuevo)}
+              onPerfilGuardado={(nuevo) => {
+                setPerfilEstudio(nuevo);
+                onPerfilActualizado?.(nuevo);
+              }}
               codigoPais={parametrosEstudio?.Codigo_pais ?? 'VE'}
               artistaUid={perfilActual.uid}
               onIrAHoy={() => navegar('hoy')}
@@ -2246,6 +2266,7 @@ function PanelTatuador({
           onCompletado={({ parametros, perfil }) => {
             setParametrosEstudio(parametros);
             setPerfilEstudio(perfil);
+            onPerfilActualizado?.(perfil);
             if (parametros.Modo_sistema === 'independiente' && vista === 'artistas') {
               setVista('hoy');
             }
@@ -2285,10 +2306,35 @@ export default function App() {
   const [modoInvitado, setModoInvitado] = useState<boolean>(() =>
     esUrlEnModoInvitado(),
   );
-  const [nivel, setNivel] = useState<NivelApp>(() => {
-    if (esUrlEnModoInvitado()) return 'publico';
-    return window.location.hash === '#tatuador' ? 'tatuador' : 'publico';
-  });
+  const leerNivelDesdeHash = (invitado: boolean): NivelApp => {
+    const hash = window.location.hash;
+    if (hash === '#privacidad') return 'privacidad';
+    if (hash === '#terminos') return 'terminos';
+    if (invitado) return 'publico';
+    return hash === '#tatuador' ? 'tatuador' : 'publico';
+  };
+
+  const [nivel, setNivel] = useState<NivelApp>(() =>
+    leerNivelDesdeHash(esUrlEnModoInvitado()),
+  );
+  const [perfilFooter, setPerfilFooter] = useState<PerfilEstudio>(
+    PERFIL_ESTUDIO_INICIAL,
+  );
+  const nivelAnteriorRef = useRef<'publico' | 'tatuador'>('publico');
+
+  useEffect(() => {
+    let cancelado = false;
+    void obtenerPerfilEstudio()
+      .then((perfil) => {
+        if (!cancelado) setPerfilFooter(perfil);
+      })
+      .catch(() => {
+        // Mantener valores por defecto si aún no hay conexión
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, []);
 
   useEffect(() => {
     const sincronizarUrl = () => {
@@ -2296,18 +2342,16 @@ export default function App() {
       const codigo = leerCodigoInvitacionUrl();
       setModoInvitado(invitado);
       setInvitacionCodigo(codigo);
-      if (invitado) {
-        if (window.location.hash === '#tatuador') {
-          window.history.replaceState(
-            {},
-            '',
-            `${window.location.pathname}${window.location.search}`,
-          );
-        }
+      if (invitado && window.location.hash === '#tatuador') {
+        window.history.replaceState(
+          {},
+          '',
+          `${window.location.pathname}${window.location.search}`,
+        );
         setNivel('publico');
         return;
       }
-      setNivel(window.location.hash === '#tatuador' ? 'tatuador' : 'publico');
+      setNivel(leerNivelDesdeHash(invitado));
     };
     sincronizarUrl();
     window.addEventListener('hashchange', sincronizarUrl);
@@ -2320,53 +2364,96 @@ export default function App() {
 
   const irATatuador = () => {
     if (modoInvitado) return;
+    nivelAnteriorRef.current = 'tatuador';
     window.location.hash = '#tatuador';
     setNivel('tatuador');
   };
 
   const irAPublico = () => {
+    nivelAnteriorRef.current = 'publico';
     window.location.hash = '';
     setNivel('publico');
   };
 
+  const irALegal = (tipo: 'privacidad' | 'terminos') => {
+    if (nivel === 'publico' || nivel === 'tatuador') {
+      nivelAnteriorRef.current = nivel;
+    }
+    window.location.hash = `#${tipo}`;
+    setNivel(tipo);
+  };
+
+  const volverDeLegal = () => {
+    if (nivelAnteriorRef.current === 'tatuador' && !modoInvitado) {
+      irATatuador();
+    } else {
+      irAPublico();
+    }
+  };
+
   const [mostrarIntroInicial, setMostrarIntroInicial] = useState<boolean>(
-    () => !esUrlEnModoInvitado() && debeMostrarIntroPrimeraVez(),
+    () =>
+      !esUrlEnModoInvitado() &&
+      window.location.hash !== '#privacidad' &&
+      window.location.hash !== '#terminos' &&
+      debeMostrarIntroPrimeraVez(),
   );
 
   return (
     <MotionConfig reducedMotion="user">
       <ErrorBoundary>
         <AnimatePresence>
-          {mostrarIntroInicial && !modoInvitado && (
-            <IntroPrimeraVezOverlay
-              key="dinky-intro-primera-vez"
-              onEntrar={() => setMostrarIntroInicial(false)}
-              onIrATatuador={() => {
-                setMostrarIntroInicial(false);
-                irATatuador();
-              }}
-            />
-          )}
-        </AnimatePresence>
-
-        {nivel === 'publico' || modoInvitado ? (
-          <FormularioPublicoView
-            onIrAAccesoTatuador={irATatuador}
-            invitacionCodigoInicial={invitacionCodigo}
-            esModoInvitado={modoInvitado}
-          />
-        ) : (
-          <AuthGate onVolverPublico={irAPublico}>
-            {(user, onLogout, artistaActual) => (
-              <PanelTatuador
-                userEmail={user.email ?? 'Tatuador'}
-                artistaInicial={artistaActual}
-                onLogout={onLogout}
-                onVerFormularioPublico={irAPublico}
+          {mostrarIntroInicial &&
+            !modoInvitado &&
+            nivel !== 'privacidad' &&
+            nivel !== 'terminos' && (
+              <IntroPrimeraVezOverlay
+                key="dinky-intro-primera-vez"
+                onEntrar={() => setMostrarIntroInicial(false)}
+                onIrATatuador={() => {
+                  setMostrarIntroInicial(false);
+                  irATatuador();
+                }}
               />
             )}
-          </AuthGate>
-        )}
+        </AnimatePresence>
+
+        <div className="min-h-screen flex flex-col">
+          <div className="flex-1 flex flex-col">
+            {nivel === 'privacidad' || nivel === 'terminos' ? (
+              <LegalPagesView
+                tipo={nivel}
+                onVolver={volverDeLegal}
+                onCambiarTipo={irALegal}
+              />
+            ) : nivel === 'publico' || modoInvitado ? (
+              <FormularioPublicoView
+                onIrAAccesoTatuador={irATatuador}
+                invitacionCodigoInicial={invitacionCodigo}
+                esModoInvitado={modoInvitado}
+              />
+            ) : (
+              <AuthGate onVolverPublico={irAPublico}>
+                {(user, onLogout, artistaActual) => (
+                  <PanelTatuador
+                    userEmail={user.email ?? 'Tatuador'}
+                    artistaInicial={artistaActual}
+                    onLogout={onLogout}
+                    onVerFormularioPublico={irAPublico}
+                    onPerfilActualizado={setPerfilFooter}
+                  />
+                )}
+              </AuthGate>
+            )}
+          </div>
+
+          <DinkyFooter
+            onAbrirPrivacidad={() => irALegal('privacidad')}
+            onAbrirTerminos={() => irALegal('terminos')}
+            conSidebarDesktop={nivel === 'tatuador' && !modoInvitado}
+            perfilEstudio={perfilFooter}
+          />
+        </div>
       </ErrorBoundary>
     </MotionConfig>
   );

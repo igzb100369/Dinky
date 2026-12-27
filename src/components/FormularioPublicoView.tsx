@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import {
   ArrowLeft,
   ArrowRight,
@@ -109,6 +110,7 @@ import {
   esUrlEnModoInvitado,
   leerCodigoInvitacionUrl,
 } from '../utils/invitacionUrl';
+import { AdSensePlaceholder } from './AdSensePlaceholder';
 import { CartaCeroOverlay } from './CartaCeroOverlay';
 import { CitaQrCard } from './CitaQrCard';
 import { ClientTopBar } from './ClientTopBar';
@@ -155,7 +157,7 @@ import {
   generarImagenHoja2Registro,
   LISTA_FORMATOS_CEDULA,
 } from '../utils/cedulaImagen';
-import { PortalPromocionesGrid } from './PortalPromocionesGrid';
+import { DinkyLogo } from './DinkyLogo';
 
 function esErrorPermisoCliente(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
@@ -751,7 +753,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
   const nombreArtistaDestino = (
     invitacionPerfil?.Nombre_publico?.trim() ||
     perfilEstudioPublico?.nombreTatuador?.trim() ||
-    'DINKY Estudio de Tatuajes'
+    BRAND_CONFIG.nombreEstudio
   ).trim();
   const instagramArtistaDestino = (
     invitacionPerfil?.Instagram?.trim() ||
@@ -996,7 +998,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
     nombreEstudio:
       invitacionPerfil?.Nombre_estudio ||
       perfilEstudioPublico?.nombreTatuador ||
-      'DINKY Estudio de Tatuajes',
+      BRAND_CONFIG.nombreEstudio,
     instagram: instagramArtistaDestino,
     whatsapp: whatsappArtistaDestino,
     telefono:
@@ -1061,12 +1063,12 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         formato: 'historia',
         tipo: 'hoja1',
       });
-      const arqNombre = paquete.diagnostico?.arquetipo || 'DINKY';
+      const arqNombre = paquete.diagnostico?.arquetipo || BRAND_CONFIG.nombreCorto;
       const resultado = await descargarOCompartirImagen(
         blobWa,
-        `DINKY-EstadoWA-${slug}.jpg`,
-        `Mi arquetipo DINKY · ${arqNombre}`,
-        `Mi arquetipo revelado en DINKY: ${arqNombre}`,
+        `${BRAND_CONFIG.prefijoArchivo}-EstadoWA-${slug}.jpg`,
+        `Mi arquetipo ${BRAND_CONFIG.nombreCorto} · ${arqNombre}`,
+        `Mi arquetipo revelado en ${BRAND_CONFIG.nombreCorto}: ${arqNombre}`,
       );
       setAvisoImagen(
         resultado === 'compartido'
@@ -1108,8 +1110,8 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         });
         await descargarOCompartirImagen(
           b1,
-          `DINKY-Arquetipo-${slug}-${sufijo}.png`,
-          'Cédula de Arquetipo · DINKY',
+          `${BRAND_CONFIG.prefijoArchivo}-Arquetipo-${slug}-${sufijo}.png`,
+          `Cédula de Arquetipo · ${BRAND_CONFIG.nombreCorto}`,
         );
       }
       if (tipo === 'hoja2' || tipo === 'ambas') {
@@ -1123,8 +1125,8 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         }
         await descargarOCompartirImagen(
           b2,
-          `DINKY-Registro-${slug}-${sufijo}.png`,
-          'Registro Histórico · DINKY',
+          `${BRAND_CONFIG.prefijoArchivo}-Registro-${slug}-${sufijo}.png`,
+          `Registro Histórico · ${BRAND_CONFIG.nombreCorto}`,
         );
       }
       setAvisoImagen(
@@ -3055,7 +3057,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen dinky-bg-slate text-[#F5F5F3] flex flex-col">
+    <div className="relative min-h-screen w-full overflow-x-clip dinky-bg-slate text-[#F5F5F3] flex flex-col">
       <RitualEscenaLayer
         escena={escenaActiva}
         pasoKey={pasoKey}
@@ -3075,7 +3077,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
         />
       </div>
 
-      <main className="relative z-10 flex-1 px-4 sm:px-6 py-8 sm:py-10 max-w-3xl w-full mx-auto">
+      <main className="relative z-10 flex-1 px-3 sm:px-6 py-5 sm:py-10 max-w-3xl w-full mx-auto">
         <AnimatePresence mode="wait">
           {confirmacion ? (
             <motion.section
@@ -3310,7 +3312,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                           <div className="pt-2 space-y-2">
                             <img
                               src={vistaPreviaPapiro.url}
-                              alt="Vista previa de tu lámina DINKY"
+                              alt={`Vista previa de tu lámina ${BRAND_CONFIG.nombreCorto}`}
                               className="w-full max-w-[300px] mx-auto rounded-[4px] border border-[#181818]/20 shadow-[0_8px_22px_rgba(24,24,24,0.18)] block"
                             />
                             <div className="text-center">
@@ -3374,7 +3376,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                       })}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-4 py-3 bg-[#181818] hover:bg-[#2E2E2B] text-[#F5F5F3] text-xs sm:text-sm font-semibold rounded-[4px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                      className="px-4 py-3 bg-[#181818] hover:bg-[#2E2E2B] text-[#F5F5F3] text-xs sm:text-sm font-semibold rounded-[4px] inline-flex items-center justify-center gap-2 transition-colors text-center"
                     >
                       <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                       Guardar código en mi WhatsApp
@@ -3399,7 +3401,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                           });
                         }
                       }}
-                      className="px-4 py-3 bg-[#166534] hover:bg-[#14532D] text-[#F5F5F3] text-xs sm:text-sm font-semibold rounded-[4px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                      className="px-4 py-3 bg-[#166534] hover:bg-[#14532D] text-[#F5F5F3] text-xs sm:text-sm font-semibold rounded-[4px] inline-flex items-center justify-center gap-2 transition-colors text-center"
                     >
                       <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                       {whatsappCitaEnviado
@@ -3411,7 +3413,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                         confirmacion.paqueteExport,
                         correoArtistaDestino,
                       )}
-                      className="px-4 py-2.5 border border-[#181818]/25 bg-white hover:bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                      className="px-4 py-2.5 border border-[#181818]/25 bg-white hover:bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center justify-center gap-2 transition-colors text-center"
                     >
                       <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
                       Enviar por correo
@@ -3432,7 +3434,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                           })
                           .catch(() => {});
                       }}
-                      className="px-4 py-2.5 border border-[#181818]/25 bg-white hover:bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                      className="px-4 py-2.5 border border-[#181818]/25 bg-white hover:bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center justify-center gap-2 transition-colors text-center"
                     >
                       {resumenCopiado ? (
                         <>
@@ -3461,17 +3463,13 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                 <TatuadorBannerCard
                   perfil={invitacionPerfil}
                   nombreFallback={nombreArtistaDestino}
-                  estudioFallback={perfilEstudioPublico?.nombreTatuador || 'DINKY Estudio de Tatuajes'}
+                  estudioFallback={perfilEstudioPublico?.nombreTatuador || BRAND_CONFIG.nombreEstudio}
                   instagramFallback={perfilEstudioPublico?.instagram || ''}
                   ubicacionFallback={perfilEstudioPublico?.direccion || ''}
                   arquetipo={confirmacion.paqueteExport?.diagnostico?.arquetipo || ''}
                   estiloRecomendado={confirmacion.paqueteExport?.diagnostico?.estilo || ''}
                   tema="papel"
                 />
-              </div>
-
-              <div className="max-w-lg mx-auto">
-                <PortalPromocionesGrid variante="cliente_agenda" tema="papel" />
               </div>
 
               {confirmacion.guardadoDirecto !== false && (
@@ -3618,14 +3616,20 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
             </motion.div>
           ) : modo === 'consulta_servicios' ? (
             <motion.div key="consulta_servicios" {...screenMotionProps}>
-              <ConsultaServiciosView />
+              <ConsultaServiciosView perfilEstudio={perfilEstudioPublico} />
             </motion.div>
           ) : modo === 'portada' ? (
             <motion.section
               key="portada"
               {...screenMotionProps}
-              className="space-y-6"
+              className="space-y-5 sm:space-y-6"
             >
+              {/* // ESPACIO PARA ANUNCIO ADSENSE - publisher ID: ca-pub-XXX, slot ID: XXX */}
+              {/* // PENDIENTE: integrar código real de AdSense cuando esté aprobado */}
+              <AdSensePlaceholder
+                variante="oscuro"
+                ubicacion="Espacio reservado para anuncio · Portada"
+              />
               {mensajeDespedida && (
                 <div
                   role="status"
@@ -3715,15 +3719,23 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                 <div className="overflow-hidden rounded-[6px] border border-[#8C6D46]/40 shadow-[0_12px_28px_rgba(24,24,24,0.18)]">
                   <img
                     src={dinkyMesaInicio}
-                    alt="Mazo de cartas DINKY sobre mesa de madera junto a bocetos de tatuaje de distintos estilos"
+                    alt={`Mazo de cartas ${BRAND_CONFIG.nombreCorto} sobre mesa de madera junto a bocetos de tatuaje de distintos estilos`}
                     referrerPolicy="no-referrer"
                     className="w-full aspect-[16/9] object-cover block dinky-ken-burns"
                   />
                 </div>
 
                 <div className="space-y-3">
-                  <div className="font-script text-2xl sm:text-3xl text-[#9E2A2B] leading-none">
-                    Tatuajes de Autor
+                  <div className="flex items-center gap-3">
+                    <DinkyLogo className="h-14 w-14 sm:h-16 sm:w-16 shrink-0" />
+                    <div>
+                      <div className="font-display text-lg sm:text-xl font-bold uppercase tracking-[0.16em] text-[#181818] leading-none">
+                        {BRAND_CONFIG.nombreCorto}
+                      </div>
+                      <div className="font-script text-2xl sm:text-[26px] text-[#9E2A2B] leading-none mt-0.5">
+                        {BRAND_CONFIG.subtitulo}
+                      </div>
+                    </div>
                   </div>
                   <h1 className="font-display text-3xl sm:text-4xl font-bold uppercase tracking-wide text-[#181818] leading-tight">
                     {PORTADA_NARRATIVA.titulo}
@@ -4153,6 +4165,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                   </div>
                 </div>
               </div>
+
             </motion.section>
           ) : modo === 'descubrimiento_carta0' ? (
             <motion.div
@@ -4340,19 +4353,19 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
             <motion.section
               key={`bloques-${pasoBloque}`}
               {...screenMotionProps}
-              className="dinky-paper-sheet p-6 sm:p-8 space-y-6"
+              className="dinky-paper-sheet p-3.5 sm:p-8 space-y-3 sm:space-y-6"
             >
               <BinderClip align="right" />
-              <div className="space-y-3 border-b border-[#181818]/15 pb-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 font-heading text-xs uppercase tracking-wider text-[#55534D] tabular-nums">
+              <div className="space-y-2 sm:space-y-3 border-b border-[#181818]/15 pb-2.5 sm:pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 font-heading text-[11px] sm:text-xs uppercase tracking-wider text-[#55534D] tabular-nums">
                   <span>Bloque {pasoBloque} de 4</span>
-                  <span className="font-sans normal-case tracking-normal text-[11px] text-[#55534D]/85">
+                  <span className="font-sans normal-case tracking-normal text-[10px] sm:text-[11px] text-[#55534D]/85">
                     Avance guardado automáticamente
                   </span>
                 </div>
 
                 <div>
-                  <h1 className="font-display text-xl sm:text-2xl font-bold uppercase tracking-wide text-[#181818]">
+                  <h1 className="font-display text-base sm:text-2xl font-bold uppercase tracking-wide text-[#181818] leading-snug">
                     {BLOQUE_INTRODUCCIONES[pasoBloque] ||
                       'Elige la carta que más resuena contigo'}
                   </h1>
@@ -4372,7 +4385,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
               {calculandoArquetipo ? (
                 renderPausaRevelacion('Interpretando tus cuatro elecciones...')
               ) : (
-                <div className="grid grid-cols-2 gap-3 sm:gap-5 py-2">
+                <div className="grid grid-cols-2 gap-2 sm:gap-5 py-0.5 sm:py-2">
                   {bloqueActualOpciones.map((op, idx) => {
                     const seleccionado = bloqueActualValor === op;
                     const haySeleccion = Boolean(bloqueActualValor);
@@ -4455,7 +4468,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
               )}
 
               {!calculandoArquetipo && (
-                <div className="flex items-center justify-between pt-4 border-t border-[#181818]/15">
+                <div className="flex items-center justify-between pt-2.5 sm:pt-4 border-t border-[#181818]/15">
                   <DinkyMotionButton
                     type="button"
                     onClick={() => {
@@ -5563,7 +5576,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
           <motion.section
             key="revelacion"
             {...screenMotionProps}
-            className="bg-[#232629]/95 text-[#F5F5F3] border border-[#6E7378] rounded-[4px] shadow-[0_14px_28px_rgba(0,0,0,0.55)] p-8 sm:p-12 space-y-8"
+            className="bg-[#232629]/95 text-[#F5F5F3] border border-[#6E7378] rounded-[4px] shadow-[0_14px_28px_rgba(0,0,0,0.55)] p-5 sm:p-10 md:p-12 space-y-6 sm:space-y-8"
           >
             <div className="grid grid-cols-1 md:grid-cols-[minmax(0,290px)_1fr] gap-8 items-start border-b border-white/15 pb-8">
               <motion.div
@@ -5586,7 +5599,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                     transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                     className="text-xs text-[#B8BCC2] flex flex-wrap items-center gap-2"
                   >
-                    <span>{nombre.trim() || 'Ritual DINKY'}</span>
+                    <span>{nombre.trim() || `Ritual ${BRAND_CONFIG.nombreCorto}`}</span>
                     <span aria-hidden="true">·</span>
                     <span>Resultado de tus elecciones</span>
                   </motion.div>
@@ -5947,6 +5960,13 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
               })()}
             </motion.div>
 
+            {/* // ESPACIO PARA ANUNCIO ADSENSE - publisher ID: ca-pub-XXX, slot ID: XXX */}
+            {/* // PENDIENTE: integrar código real de AdSense cuando esté aprobado */}
+            <AdSensePlaceholder
+              variante="oscuro"
+              ubicacion="Espacio reservado para anuncio · Resultados"
+            />
+
             {errorCorreoArquetipo && (
               <div className="p-3.5 bg-[#9E2A2B]/20 border border-[#9E2A2B]/60 rounded-[4px] text-xs text-[#F5F5F3]">
                 {errorCorreoArquetipo}
@@ -5992,7 +6012,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
                   <TatuadorBannerCard
                     perfil={invitacionPerfil}
                     nombreFallback={nombreArtistaDestino}
-                    estudioFallback={perfilEstudioPublico?.nombreTatuador || 'DINKY Estudio de Tatuajes'}
+                    estudioFallback={perfilEstudioPublico?.nombreTatuador || BRAND_CONFIG.nombreEstudio}
                     instagramFallback={perfilEstudioPublico?.instagram || ''}
                     ubicacionFallback={perfilEstudioPublico?.direccion || ''}
                     arquetipo={resultadoDescubrimiento?.Arquetipo || ''}
@@ -6350,7 +6370,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = ({
             <BinderClip align="right" />
             <div className="border-b border-[#181818]/15 pb-5">
               <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-[#181818]">
-                Solicitud de cita — DINKY Estudio de Tatuajes
+                Solicitud de cita — {BRAND_CONFIG.nombreEstudio}
               </h1>
               <p className="text-sm text-[#55534D] mt-1.5">
                 Completa tus datos personales, información de bioseguridad y detalles de tu idea para coordinar tu sesión.

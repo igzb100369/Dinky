@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
+
+export const DINKY_LOGO_URL = BRAND_CONFIG.logoUrl;
 
 interface DinkyLogoProps {
   className?: string;
@@ -6,25 +9,28 @@ interface DinkyLogoProps {
   fallback?: React.ReactNode;
 }
 
-const LOGO_CANDIDATES = ['/logo.png', '/logo.svg'] as const;
-
 export const DinkyLogo: React.FC<DinkyLogoProps> = ({
-  className = 'h-7 w-auto object-contain shrink-0',
-  alt = 'Logo DINKY',
+  className = 'h-9 w-9 shrink-0',
+  alt = BRAND_CONFIG.logoAlt,
   fallback = null,
 }) => {
-  const [candidateIdx, setCandidateIdx] = useState(0);
+  const [error, setError] = useState(false);
 
-  if (candidateIdx >= LOGO_CANDIDATES.length) {
+  if (error) {
     return <>{fallback}</>;
   }
 
   return (
-    <img
-      src={LOGO_CANDIDATES[candidateIdx]}
-      alt={alt}
-      className={className}
-      onError={() => setCandidateIdx((prev) => prev + 1)}
-    />
+    <span
+      className={`relative inline-flex items-center justify-center bg-transparent select-none ${className}`}
+    >
+      <img
+        src={DINKY_LOGO_URL}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        onError={() => setError(true)}
+        className="w-full h-full object-contain object-center drop-shadow-[0_2px_6px_rgba(0,0,0,0.38)] pointer-events-none"
+      />
+    </span>
   );
 };

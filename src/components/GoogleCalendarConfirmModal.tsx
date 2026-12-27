@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import {
   AlertTriangle,
   Bell,
@@ -178,8 +179,8 @@ export const GoogleCalendarConfirmModal: React.FC<
               {esEliminar
                 ? '¿Quieres eliminar también el evento vinculado en tu Google Calendar? Esta acción no se puede deshacer en tu calendario.'
                 : esActualizar
-                  ? 'La sesión ya fue guardada en DINKY. Confirma para actualizar el evento vinculado en tu Google Calendar con estos datos.'
-                  : 'La sesión ya fue guardada en DINKY. Confirma para crear este evento en tu Google Calendar principal.'}
+                  ? `La sesión ya fue guardada en ${BRAND_CONFIG.nombreCorto}. Confirma para actualizar el evento vinculado en tu Google Calendar con estos datos.`
+                  : `La sesión ya fue guardada en ${BRAND_CONFIG.nombreCorto}. Confirma para crear este evento en tu Google Calendar principal.`}
             </p>
           </div>
         </div>

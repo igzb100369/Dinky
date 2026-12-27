@@ -1,3 +1,4 @@
+import { BRAND_CONFIG } from '../config/marca';
 import type {
   MarcaCalidadRitual,
   OrigenesRitual,
@@ -327,9 +328,9 @@ export function formatearMensajeExportInvitacion(
   const titulo =
     paquete.tipo === 'cita'
       ? paquete.actualizacion
-        ? 'ACTUALIZACIÓN DE SOLICITUD DE CITA — DINKY Estudio de Tatuajes'
-        : 'SOLICITUD DE CITA — DINKY Estudio de Tatuajes'
-      : 'RESULTADO DEL RITUAL — DINKY Estudio de Tatuajes';
+        ? `ACTUALIZACIÓN DE SOLICITUD DE CITA — ${BRAND_CONFIG.nombreEstudio}`
+        : `SOLICITUD DE CITA — ${BRAND_CONFIG.nombreEstudio}`
+      : `RESULTADO DEL RITUAL — ${BRAND_CONFIG.nombreEstudio}`;
   const lineas: string[] = [titulo];
 
   if (paquete.idEnvio) {
@@ -407,7 +408,7 @@ export function formatearMensajeExportInvitacion(
     'Nota: si tienes fotos de referencia o documento, adjúntalos en este mismo chat.',
   );
   lineas.push(
-    '--- Código para importar en DINKY (no editar) ---',
+    `--- Código para importar en ${BRAND_CONFIG.nombreCorto} (no editar) ---`,
   );
   lineas.push(codificarBloquePaqueteInvitacion(paquete));
   return lineas.join('\n');
@@ -432,9 +433,9 @@ export function construirEnlaceMailtoExport(
   const sujetoBase =
     paquete.tipo === 'cita'
       ? paquete.actualizacion
-        ? 'Actualización de cita DINKY'
-        : 'Solicitud de cita DINKY'
-      : 'Arquetipo DINKY';
+        ? `Actualización de cita ${BRAND_CONFIG.nombreCorto}`
+        : `Solicitud de cita ${BRAND_CONFIG.nombreCorto}`
+      : `Arquetipo ${BRAND_CONFIG.nombreCorto}`;
   const ref = paquete.idEnvio ? ` [${paquete.idEnvio}]` : '';
   const nombre = paquete.cliente.nombre ? ` — ${paquete.cliente.nombre}` : '';
   const subject = encodeURIComponent(`${sujetoBase}${ref}${nombre}`);
@@ -458,7 +459,7 @@ export function descargarArchivoExportInvitacion(
       .slice(0, 32) || 'invitado';
   const a = document.createElement('a');
   a.href = url;
-  a.download = `DINKY-${paquete.tipo}-${slugNombre}.txt`;
+  a.download = `${BRAND_CONFIG.prefijoArchivo}-${paquete.tipo}-${slugNombre}.txt`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

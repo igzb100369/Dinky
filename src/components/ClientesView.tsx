@@ -9,6 +9,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { BRAND_CONFIG } from '../config/marca';
 import { normalizarCorreo } from '../engine/archetypeEngine';
 import {
   actualizarCliente,
@@ -687,7 +688,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 ),
               ];
               const contenido = `\uFEFF${filas.join('\r\n')}`;
-              const nombreArchivo = `dinky-clientes-${fechaLocalIsoArchivo()}.csv`;
+              const nombreArchivo = `${BRAND_CONFIG.prefijoArchivo.toLowerCase()}-clientes-${fechaLocalIsoArchivo()}.csv`;
               const blob = new Blob([contenido], {
                 type: 'text/csv;charset=utf-8;',
               });

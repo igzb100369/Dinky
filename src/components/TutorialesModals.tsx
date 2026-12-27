@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { BRAND_CONFIG } from '../config/marca';
 import {
   ArrowLeft,
   ArrowRight,
@@ -227,7 +228,7 @@ export const TutorialPanelModal: React.FC<{
               id="tutorial-panel-titulo"
               className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]"
             >
-              Recorrido general de DINKY
+              Recorrido general de {BRAND_CONFIG.nombreCorto}
             </h2>
           </div>
           <button

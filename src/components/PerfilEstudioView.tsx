@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, CheckCircle2, Save, Store } from 'lucide-react';
+import { BRAND_CONFIG } from '../config/marca';
+import { ArrowRight, CheckCircle2, Coins, Heart, Save, Store } from 'lucide-react';
 import { guardarPerfilEstudio, obtenerHorarioArtista } from '../services/dinkyDb';
 import {
   type HorarioArtista,
@@ -89,6 +90,17 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
       return;
     }
 
+    const paypalTrim = (form.paypalUrl ?? '').trim();
+    if (paypalTrim && !/^https?:\/\/[^\s]+$/i.test(paypalTrim)) {
+      setError('El enlace de PayPal debe comenzar por https:// (o déjalo vacío).');
+      return;
+    }
+    const binanceTrim = (form.binanceUrl ?? '').trim();
+    if (binanceTrim && !/^https?:\/\/[^\s]+$/i.test(binanceTrim)) {
+      setError('El enlace de Binance Pay debe comenzar por https:// (o déjalo vacío).');
+      return;
+    }
+
     setGuardando(true);
     try {
       const horarioResumen = horarioUnico
@@ -99,6 +111,10 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
         horarios: horarioResumen,
         telefono: telCheck.valor,
         whatsapp: waCheck.valor,
+        donacionesActivas: form.donacionesActivas !== false,
+        paypalUrl: paypalTrim,
+        binanceUrl: binanceTrim,
+        donacionesNota: (form.donacionesNota ?? '').trim(),
       });
       setForm(res.perfil);
       onPerfilGuardado(res.perfil);
@@ -161,7 +177,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 onChange={(e) =>
                   setForm({ ...form, nombreTatuador: e.target.value })
                 }
-                placeholder="Ej. Ibrahim Gómez / DINKY"
+                placeholder={`Ej. Ibrahim Gómez / ${BRAND_CONFIG.nombreCorto}`}
                 className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
               />
             </div>
@@ -277,6 +293,114 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 Este mismo reloj controla tanto tu horario en la Cédula como la activación automática de tu enlace de invitación (cualquier estado en laburo mantiene el enlace abierto).
               </p>
             </div>
+
+            {/* Apoyo voluntario / Donaciones */}
+            <div className="md:col-span-2 pt-4 mt-1 border-t border-[#181818]/15 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <h3 className="font-heading text-xs sm:text-sm font-semibold uppercase tracking-wide text-[#181818] inline-flex items-center gap-1.5">
+                    <Heart className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
+                    Apoyo voluntario (Donaciones)
+                  </h3>
+                  <p className="text-[11px] text-[#55534D] mt-0.5">
+                    Configura tus enlaces de PayPal y Binance. Se muestran automáticamente en el portal del cliente y en el pie de página.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#181818] cursor-pointer shrink-0 select-none">
+                  <input
+                    type="checkbox"
+                    checked={form.donacionesActivas !== false}
+                    onChange={(e) =>
+                      setForm({ ...form, donacionesActivas: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-[#9E2A2B] rounded-[3px]"
+                  />
+                  Mostrar sección de donaciones
+                </label>
+              </div>
+
+              {!(form.paypalUrl ?? '').trim() && !(form.binanceUrl ?? '').trim() && (
+                <p className="text-[11px] text-[#55534D] bg-[#F7F3EA] border border-[#181818]/10 rounded-[4px] px-3 py-2">
+                  Los botones de donación permanecen ocultos en el pie de página hasta que configures al menos un enlace real de PayPal o Binance aquí.
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="perfil-paypal-url"
+                    className="block text-xs font-medium text-[#181818] mb-1"
+                  >
+                    Enlace de PayPal.me
+                  </label>
+                  <input
+                    id="perfil-paypal-url"
+                    type="url"
+                    value={form.paypalUrl ?? ''}
+                    onChange={(e) =>
+                      setForm({ ...form, paypalUrl: e.target.value })
+                    }
+                    placeholder="https://paypal.me/tu_usuario"
+                    className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="perfil-binance-url"
+                    className="block text-xs font-medium text-[#181818] mb-1"
+                  >
+                    Enlace de Binance Pay
+                  </label>
+                  <input
+                    id="perfil-binance-url"
+                    type="url"
+                    value={form.binanceUrl ?? ''}
+                    onChange={(e) =>
+                      setForm({ ...form, binanceUrl: e.target.value })
+                    }
+                    placeholder="https://pay.binance.com/..."
+                    className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label
+                    htmlFor="perfil-donaciones-nota"
+                    className="block text-xs font-medium text-[#181818] mb-1"
+                  >
+                    Mensaje de agradecimiento
+                  </label>
+                  <input
+                    id="perfil-donaciones-nota"
+                    type="text"
+                    maxLength={260}
+                    value={form.donacionesNota ?? ''}
+                    onChange={(e) =>
+                      setForm({ ...form, donacionesNota: e.target.value })
+                    }
+                    placeholder="Aporte voluntario de agradecimiento; no otorga funciones ni beneficios dentro de la app."
+                    className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+
+              {form.donacionesActivas !== false && (
+                <div className="p-3 dinky-paper-inset rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#55534D]">
+                  <span>Vista previa rápida de botones:</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-[4px] border border-[#181818]/25 bg-white text-[#181818] font-medium inline-flex items-center gap-1.5">
+                      <Heart className="w-3 h-3 text-[#9E2A2B]" aria-hidden="true" />
+                      Apóyanos con una donación
+                    </span>
+                    <span className="px-2.5 py-1 rounded-[4px] border border-[#8C6D46]/45 bg-[#F4F1EA] text-[#181818] font-medium inline-flex items-center gap-1.5">
+                      <Coins className="w-3 h-3 text-[#8C6D46]" aria-hidden="true" />
+                      Donar con Binance
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {error && (
@@ -344,8 +468,8 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
         <InvitacionQrCard
           codigoSugerido="dinky"
           artistaId=""
-          nombrePublico={form.nombreTatuador || 'DINKY Estudio de Tatuajes'}
-          nombreEstudio="DINKY Estudio de Tatuajes"
+          nombrePublico={form.nombreTatuador || BRAND_CONFIG.nombreEstudio}
+          nombreEstudio={BRAND_CONFIG.nombreEstudio}
           whatsappPublico={form.whatsapp || form.telefono}
           correoPublico={form.correo}
           instagram={form.instagram}
