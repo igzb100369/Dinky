@@ -18,8 +18,8 @@ export const AdSensePlaceholder: React.FC<AdSensePlaceholderProps> = ({
 }) => {
   const estilo =
     variante === 'claro'
-      ? 'border-[#8C6D46]/35 bg-[#F4F1EA]/75 text-[#6E6B64]'
-      : 'border-[#6E7378]/35 bg-[#1C1E21]/70 text-[#8D929A]';
+      ? 'border-[var(--color-tinta-acento-claro)]/35 bg-[var(--color-papel-claro)]/75 text-[var(--color-texto-terciario)]'
+      : 'border-[var(--color-borde)]/35 bg-[var(--color-fondo-elevado)]/70 text-[var(--color-texto-meta)]';
 
   return (
     <aside

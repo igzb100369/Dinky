@@ -71,7 +71,7 @@ export const BloqueIICarrusel: React.FC<BloqueIICarruselProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2 text-xs text-[#55534D]">
+      <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-texto-oscuro-suave)]">
         <span>
           Desliza horizontalmente o toca una carta para elegir ({indiceActivo + 1} /{' '}
           {opciones.length})
@@ -82,7 +82,7 @@ export const BloqueIICarrusel: React.FC<BloqueIICarruselProps> = ({
             disabled={indiceActivo === 0}
             onClick={() => moverA(indiceActivo - 1)}
             aria-label="Carta anterior"
-            className="w-8 h-8 rounded-[4px] border border-[#181818]/20 bg-[#F4F1EA] hover:bg-white text-[#181818] disabled:opacity-35 inline-flex items-center justify-center transition-colors"
+            className="w-8 h-8 rounded-[4px] border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-white text-[var(--color-texto-oscuro)] disabled:opacity-35 inline-flex items-center justify-center transition-colors"
           >
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -91,7 +91,7 @@ export const BloqueIICarrusel: React.FC<BloqueIICarruselProps> = ({
             disabled={indiceActivo === opciones.length - 1}
             onClick={() => moverA(indiceActivo + 1)}
             aria-label="Siguiente carta"
-            className="w-8 h-8 rounded-[4px] border border-[#181818]/20 bg-[#F4F1EA] hover:bg-white text-[#181818] disabled:opacity-35 inline-flex items-center justify-center transition-colors"
+            className="w-8 h-8 rounded-[4px] border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-white text-[var(--color-texto-oscuro)] disabled:opacity-35 inline-flex items-center justify-center transition-colors"
           >
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -191,10 +191,10 @@ export const BloqueIICarrusel: React.FC<BloqueIICarruselProps> = ({
               aria-label={`Ver ${op}`}
               className={`h-2 rounded-full transition-all ${
                 elegida
-                  ? 'w-7 bg-[#9E2A2B]'
+                  ? 'w-7 bg-[var(--color-acento-secundario)]'
                   : activa
-                    ? 'w-5 bg-[#181818]'
-                    : 'w-2 bg-[#181818]/25 hover:bg-[#181818]/50'
+                    ? 'w-5 bg-[var(--color-texto-oscuro)]'
+                    : 'w-2 bg-[var(--color-texto-oscuro)]/25 hover:bg-[var(--color-texto-oscuro)]/50'
               }`}
             />
           );

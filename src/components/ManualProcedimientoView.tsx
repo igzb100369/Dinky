@@ -191,7 +191,7 @@ const SECCIONES_MANUAL: SeccionManual[] = [
     titulo: 'Antes de la sesión (preparación)',
     descripcion:
       'Te permite revisar las citas del día, detectar alertas médicas o de presupuesto antes de sentar al cliente y conocer el historial previo de la sesión.',
-    icono: <ClipboardCheck className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />,
+    icono: <ClipboardCheck className="w-4 h-4 text-[var(--color-acento-secundario)]" aria-hidden="true" />,
     destinoPrincipal: 'hoy',
     etiquetaVerEnApp: 'Ver en la app · Hoy',
     ejemplo: {
@@ -251,7 +251,7 @@ const SECCIONES_MANUAL: SeccionManual[] = [
     titulo: 'El ritual',
     descripcion:
       'Recoge las respuestas de los bloques I–IV, la verbalización guiada y los bloques V para definir el arquetipo y la intención visual de la pieza.',
-    icono: <Sparkles className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />,
+    icono: <Sparkles className="w-4 h-4 text-[var(--color-acento-secundario)]" aria-hidden="true" />,
     destinoPrincipal: 'publico',
     etiquetaVerEnApp: 'Ver en la app · Formulario público',
     ejemplo: {
@@ -301,7 +301,7 @@ const SECCIONES_MANUAL: SeccionManual[] = [
     titulo: 'La Cédula de Autor',
     descripcion:
       'Resume la lectura completa del cliente en un documento listo para consultar, descargar en PNG/PDF y compartir por correo o WhatsApp.',
-    icono: <BookOpen className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />,
+    icono: <BookOpen className="w-4 h-4 text-[var(--color-acento-secundario)]" aria-hidden="true" />,
     destinoPrincipal: 'diagnostico',
     etiquetaVerEnApp: 'Ver en la app · Diagnóstico',
     ejemplo: {
@@ -350,7 +350,7 @@ const SECCIONES_MANUAL: SeccionManual[] = [
     titulo: 'El presupuesto y el pago',
     descripcion:
       'Centraliza el monto acordado, la seña, el saldo pendiente y la comparación de tres vías para cobrar con claridad y respaldo.',
-    icono: <Wallet className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />,
+    icono: <Wallet className="w-4 h-4 text-[var(--color-acento-secundario)]" aria-hidden="true" />,
     destinoPrincipal: 'inventario',
     etiquetaVerEnApp: 'Ver en la app · Pricing e Inventario',
     ejemplo: {
@@ -405,7 +405,7 @@ const SECCIONES_MANUAL: SeccionManual[] = [
     titulo: 'El cierre (post-sesión)',
     descripcion:
       'Registra el avance real de la cita hasta finalizarla, ajusta los materiales usados frente al inventario y deja listo el seguimiento y post-cuidado.',
-    icono: <DollarSign className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />,
+    icono: <DollarSign className="w-4 h-4 text-[var(--color-acento-secundario)]" aria-hidden="true" />,
     destinoPrincipal: 'seguimiento',
     etiquetaVerEnApp: 'Ver en la app · Seguimiento',
     ejemplo: {
@@ -472,7 +472,7 @@ const SECCIONES_MANUAL: SeccionManual[] = [
     titulo: 'Enlace de invitación, QR, reloj único y métricas',
     descripcion:
       'Desde la vista Hoy controlas tu horario laboral con un único reloj, activas el enlace/QR de invitación, ves actividad en vivo y separas los resultados presenciales vs. enlace.',
-    icono: <Share2 className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />,
+    icono: <Share2 className="w-4 h-4 text-[var(--color-acento-secundario)]" aria-hidden="true" />,
     destinoPrincipal: 'hoy',
     etiquetaVerEnApp: 'Ver en la app · Hoy',
     ejemplo: {
@@ -522,7 +522,7 @@ const SECCIONES_MANUAL: SeccionManual[] = [
     titulo: 'Portafolio por arquetipo y cédula en 2 hojas con contacto',
     descripcion:
       'Cada foto de tu portafolio se etiqueta con General o uno de los 6 arquetipos para que "Conoce a tu tatuador" muestre primero las piezas afines. Todas las imágenes y PDFs incluyen tu contacto y redes.',
-    icono: <Sparkles className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />,
+    icono: <Sparkles className="w-4 h-4 text-[var(--color-acento-secundario)]" aria-hidden="true" />,
     destinoPrincipal: 'publico',
     etiquetaVerEnApp: 'Ver en la app · Formulario público',
     ejemplo: {
@@ -572,7 +572,7 @@ const SECCIONES_MANUAL: SeccionManual[] = [
     titulo: 'Acceso seguro, correos autorizados y clave de estudio',
     descripcion:
       'El portal administrativo solo admite cuentas de Google autorizadas (estudio o tatuadores registrados). Los invitados entran únicamente mediante enlaces de invitación.',
-    icono: <ShieldCheck className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />,
+    icono: <ShieldCheck className="w-4 h-4 text-[var(--color-acento-secundario)]" aria-hidden="true" />,
     destinoPrincipal: 'hoy',
     etiquetaVerEnApp: 'Ver en la app · Hoy',
     ejemplo: {
@@ -1119,22 +1119,22 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
     <div className="space-y-5">
       {/* Barra superior: descripción y botones de descarga */}
       <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <p className="text-xs text-[#B8BCC2]">
+        <p className="text-xs text-[var(--color-texto-claro-suave)]">
           Guía interactiva paso a paso. Toca cada tarjeta para ver el ejemplo de llenado, qué revisar y el acceso directo en la app.
         </p>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <DinkyMotionButton
             type="button"
             onClick={() => setEditorialAbierto(true)}
-            className="px-3.5 py-2 border border-[#D4A373]/70 bg-[#1B1D21] hover:border-[#E2B48A] text-[#F4F1EA] text-xs font-medium rounded-[4px] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+            className="px-3.5 py-2 border border-[var(--color-acento)]/70 bg-[var(--color-fondo-elevado)] hover:border-[var(--color-acento-claro)] text-[var(--color-papel-claro)] text-xs font-medium rounded-[4px] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
           >
-            <BookOpen className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
+            <BookOpen className="w-3.5 h-3.5 text-[var(--color-acento)]" aria-hidden="true" />
             Manual Editorial (21 cartas)
           </DinkyMotionButton>
           <DinkyMotionButton
             type="button"
             onClick={() => window.print()}
-            className="px-3.5 py-2 border border-[#6E7378]/60 bg-[#232629] hover:border-[#D4A373]/70 text-[#F5F5F3] text-xs font-medium rounded-[4px] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+            className="px-3.5 py-2 border border-[var(--color-borde)]/60 bg-[var(--color-superficie-oscura)] hover:border-[var(--color-acento)]/70 text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" aria-hidden="true" />
             Imprimir
@@ -1143,7 +1143,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
             type="button"
             disabled={generandoPdf}
             onClick={() => void handleDescargarPdf()}
-            className="px-3.5 py-2 bg-[#9E2A2B] hover:bg-[#7F1D1D] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-2 transition-colors whitespace-nowrap disabled:opacity-60"
+            className="px-3.5 py-2 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-2 transition-colors whitespace-nowrap disabled:opacity-60"
           >
             <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
             {generandoPdf ? TONO_DINKY.cargando : 'Descargar manual en PDF'}
@@ -1156,14 +1156,14 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
           role="dialog"
           aria-modal="true"
           aria-label={`Manual de Operación del Método ${BRAND_CONFIG.nombreCorto} — Edición de Autor`}
-          className="no-print fixed inset-0 z-50 bg-[#141517]/92 backdrop-blur-sm flex flex-col p-3 sm:p-6"
+          className="no-print fixed inset-0 z-50 bg-[var(--color-fondo-oscuro)]/92 backdrop-blur-sm flex flex-col p-3 sm:p-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#1D2024] border border-[#C87D55]/50 border-b-0 rounded-t-[4px] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--color-fondo-elevado)] border border-[var(--color-cobre)]/50 border-b-0 rounded-t-[4px] px-4 py-3">
             <div className="min-w-0">
-              <div className="text-xs font-heading uppercase tracking-widest text-[#D4A373]">
+              <div className="text-xs font-heading uppercase tracking-widest text-[var(--color-acento)]">
                 Edición de Autor · 14 capítulos · 21 cartas
               </div>
-              <div className="text-sm font-semibold text-[#F5F5F3] truncate">
+              <div className="text-sm font-semibold text-[var(--color-texto-claro)] truncate">
                 Manual de Operación del Método {BRAND_CONFIG.nombreCorto}
               </div>
             </div>
@@ -1171,16 +1171,16 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
               <button
                 type="button"
                 onClick={() => editorialIframeRef.current?.contentWindow?.print()}
-                className="px-3 py-1.5 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                className="px-3 py-1.5 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                 Imprimir / Guardar PDF
               </button>
               <a
-                href="/manual-dinky-edicion-autor.html"
+                href={BRAND_CONFIG.manualUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 border border-[#6E7378]/60 hover:border-[#D4A373] text-[#F4F1EA] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                className="px-3 py-1.5 border border-[var(--color-borde)]/60 hover:border-[var(--color-acento)] text-[var(--color-papel-claro)] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 Abrir pestaña
@@ -1189,7 +1189,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                 type="button"
                 onClick={() => setEditorialAbierto(false)}
                 aria-label="Cerrar manual editorial"
-                className="p-1.5 border border-[#6E7378]/60 hover:border-[#F5F5F3] text-[#B8BCC2] hover:text-[#F5F5F3] rounded-[4px] transition-colors"
+                className="p-1.5 border border-[var(--color-borde)]/60 hover:border-[var(--color-texto-claro)] text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] rounded-[4px] transition-colors"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1197,9 +1197,9 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
           </div>
           <iframe
             ref={editorialIframeRef}
-            src="/manual-dinky-edicion-autor.html"
+            src={BRAND_CONFIG.manualUrl}
             title={`Manual de Operación del Método ${BRAND_CONFIG.nombreCorto} — Edición de Autor`}
-            className="flex-1 w-full bg-[#141517] border border-[#C87D55]/50 rounded-b-[4px]"
+            className="flex-1 w-full bg-[var(--color-fondo-oscuro)] border border-[var(--color-cobre)]/50 rounded-b-[4px]"
           />
         </div>
       )}
@@ -1207,13 +1207,13 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
       {avisoPdf && (
         <div
           role="status"
-          className="no-print p-3 rounded-[4px] border border-[#D4A373]/50 bg-[#232629] text-xs text-[#F4F1EA] flex items-center justify-between gap-2"
+          className="no-print p-3 rounded-[4px] border border-[var(--color-acento)]/50 bg-[var(--color-superficie-oscura)] text-xs text-[var(--color-papel-claro)] flex items-center justify-between gap-2"
         >
           <span>{avisoPdf}</span>
           <button
             type="button"
             onClick={() => setAvisoPdf(null)}
-            className="text-[#D4A373] hover:underline whitespace-nowrap"
+            className="text-[var(--color-acento)] hover:underline whitespace-nowrap"
           >
             Cerrar
           </button>
@@ -1223,9 +1223,9 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
       <article className="dinky-paper-sheet p-5 sm:p-8 space-y-6 print:shadow-none print:border-none print:p-2">
         <BinderClip />
 
-        <header className="border-b-2 border-[#181818]/20 pb-5 space-y-2">
+        <header className="border-b-2 border-[var(--color-texto-oscuro)]/20 pb-5 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-heading font-semibold uppercase tracking-[0.18em] text-[#9E2A2B]">
+            <span className="text-[11px] font-heading font-semibold uppercase tracking-[0.18em] text-[var(--color-acento-secundario)]">
               Manual interactivo de procedimiento
             </span>
             <MetalBadge
@@ -1233,20 +1233,20 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
               tono="cobre"
             />
           </div>
-          <h2 className="font-heading text-xl sm:text-2xl font-semibold uppercase tracking-wide text-[#181818]">
+          <h2 className="font-heading text-xl sm:text-2xl font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
             {BRAND_CONFIG.nombreEstudio} · Flujo paso a paso
           </h2>
-          <p className="text-xs text-[#55534D] leading-relaxed">
+          <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
             Usa el buscador para ir directo a un tema (por ejemplo: alergias, seña o finalizar), expande cada tarjeta para ver el ejemplo práctico y marca cada paso como hecho.
           </p>
         </header>
 
         {/* TUT.5 — Barra de progreso general (o por sesión) */}
-        <div className="no-print dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-3">
+        <div className="no-print dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
             <div className="space-y-0.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818]">
+                <span className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
                   Progreso {sesionId ? `de la sesión ${sesionId}` : 'general del manual'}
                 </span>
                 <MetalBadge
@@ -1266,15 +1266,15 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                   }
                 />
               </div>
-              <p className="text-xs text-[#55534D] tabular-nums">
-                <strong className="text-[#181818]">
+              <p className="text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
+                <strong className="text-[var(--color-texto-oscuro)]">
                   {pasosCompletadosTotal} de {TOTAL_PASOS_MANUAL} pasos completados
                 </strong>{' '}
                 ({porcentajeProgresoTotal}%) · Sincronizado entre dispositivos.
               </p>
               {sinConexion && (
                 <p
-                  className="text-[11px] font-medium text-[#92400E] bg-[#FFFBEB] border border-[#F59E0B]/60 rounded-[4px] px-2.5 py-1.5 mt-1"
+                  className="text-[11px] font-medium text-[var(--color-advertencia)] bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)]/60 rounded-[4px] px-2.5 py-1.5 mt-1"
                   role="status"
                 >
                   {MENSAJE_SIN_CONEXION_SYNC}
@@ -1282,14 +1282,14 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
               )}
               {avisoMigracion && (
                 <p
-                  className="text-[11px] text-[#166534] bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] px-2.5 py-1 mt-1"
+                  className="text-[11px] text-[var(--color-exito)] bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] px-2.5 py-1 mt-1"
                   role="status"
                 >
                   {avisoMigracion}
                 </p>
               )}
               {errorProgreso && (
-                <p className="text-[11px] text-[#991B1B]" role="alert">
+                <p className="text-[11px] text-[var(--color-error)]" role="alert">
                   {errorProgreso}
                 </p>
               )}
@@ -1300,7 +1300,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                 <button
                   type="button"
                   onClick={() => onVolverASesion(sesionId)}
-                  className="px-3 py-1.5 border border-[#181818]/20 bg-white hover:bg-[#F4F1EA] text-[#181818] text-xs font-medium rounded-[4px] transition-colors whitespace-nowrap"
+                  className="px-3 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-white hover:bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] transition-colors whitespace-nowrap"
                 >
                   Volver a {sesionId}
                 </button>
@@ -1309,7 +1309,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                 <button
                   type="button"
                   onClick={onCambiarAGeneral}
-                  className="px-3 py-1.5 border border-[#181818]/20 bg-white hover:bg-[#F4F1EA] text-[#55534D] hover:text-[#181818] text-xs font-medium rounded-[4px] transition-colors whitespace-nowrap"
+                  className="px-3 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-white hover:bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] transition-colors whitespace-nowrap"
                 >
                   Ver progreso general
                 </button>
@@ -1318,7 +1318,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                 type="button"
                 disabled={pasosCompletadosTotal === 0 || guardandoProgreso}
                 onClick={() => void handleReiniciarProgreso()}
-                className="px-3 py-1.5 border border-[#181818]/20 bg-white hover:bg-[#FEF2F2] hover:border-[#FECACA] hover:text-[#991B1B] text-[#181818] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 transition-colors disabled:opacity-40 whitespace-nowrap"
+                className="px-3 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-white hover:bg-[var(--color-error-fondo)] hover:border-[var(--color-error-borde)] hover:text-[var(--color-error)] text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 transition-colors disabled:opacity-40 whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 Reiniciar progreso
@@ -1332,13 +1332,13 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label={`${pasosCompletadosTotal} de ${TOTAL_PASOS_MANUAL} pasos completados`}
-            className="h-2.5 w-full rounded-full bg-[#181818]/10 overflow-hidden"
+            className="h-2.5 w-full rounded-full bg-[var(--color-texto-oscuro)]/10 overflow-hidden"
           >
             <div
               className={`h-full rounded-full transition-all duration-300 ${
                 pasosCompletadosTotal >= TOTAL_PASOS_MANUAL
-                  ? 'bg-[#166534]'
-                  : 'bg-[#9E2A2B]'
+                  ? 'bg-[var(--color-exito)]'
+                  : 'bg-[var(--color-acento-secundario)]'
               }`}
               style={{ width: `${porcentajeProgresoTotal}%` }}
             />
@@ -1350,7 +1350,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
           <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
             <div className="relative flex-1">
               <Search
-                className="w-4 h-4 text-[#55534D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-[var(--color-texto-oscuro-suave)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -1366,7 +1366,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                   type="button"
                   onClick={() => setBusqueda('')}
                   aria-label="Limpiar búsqueda"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#55534D] hover:text-[#181818] rounded"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] rounded"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -1377,14 +1377,14 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
               <button
                 type="button"
                 onClick={expandirTodas}
-                className="px-3 py-2 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-[#E6DEC8] text-[#181818] text-xs font-medium rounded-[4px] transition-colors whitespace-nowrap"
+                className="px-3 py-2 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-[var(--color-papel)] text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] transition-colors whitespace-nowrap"
               >
                 Expandir todo
               </button>
               <button
                 type="button"
                 onClick={contraerTodas}
-                className="px-3 py-2 border border-[#181818]/20 bg-white hover:bg-[#F4F1EA] text-[#55534D] hover:text-[#181818] text-xs font-medium rounded-[4px] transition-colors whitespace-nowrap"
+                className="px-3 py-2 border border-[var(--color-texto-oscuro)]/20 bg-white hover:bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] transition-colors whitespace-nowrap"
               >
                 Contraer
               </button>
@@ -1392,7 +1392,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-[#55534D] mr-1">Atajos:</span>
+            <span className="text-[11px] text-[var(--color-texto-oscuro-suave)] mr-1">Atajos:</span>
             {SUGERENCIAS_BUSQUEDA.map((kw) => {
               const activo = normalizarTexto(busqueda.trim()) === normalizarTexto(kw);
               return (
@@ -1402,8 +1402,8 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                   onClick={() => setBusqueda(activo ? '' : kw)}
                   className={`px-2.5 py-1 rounded-[4px] text-[11px] font-medium border transition-colors ${
                     activo
-                      ? 'bg-[#9E2A2B] border-[#9E2A2B] text-[#F5F5F3]'
-                      : 'bg-[#F4F1EA] border-[#181818]/15 text-[#181818] hover:border-[#9E2A2B]/50'
+                      ? 'bg-[var(--color-acento-secundario)] border-[var(--color-acento-secundario)] text-[var(--color-texto-claro)]'
+                      : 'bg-[var(--color-papel-claro)] border-[var(--color-texto-oscuro)]/15 text-[var(--color-texto-oscuro)] hover:border-[var(--color-acento-secundario)]/50'
                   }`}
                 >
                   {kw}
@@ -1417,12 +1417,12 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
         {seccionesFiltradas.length === 0 ? (
           <div
             role="status"
-            className="dinky-paper-inset p-8 text-center rounded-[4px] border border-[#181818]/15 space-y-2"
+            className="dinky-paper-inset p-8 text-center rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-2"
           >
-            <p className="text-sm font-semibold text-[#181818]">
+            <p className="text-sm font-semibold text-[var(--color-texto-oscuro)]">
               {TONO_DINKY.sinDatos}
             </p>
-            <p className="text-xs text-[#55534D]">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
               No se encontraron pasos para «{busqueda}». Prueba con otra palabra como «alergias», «seña» o «finalizar».
             </p>
           </div>
@@ -1445,10 +1445,10 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                   id={`manual-${seccion.id}`}
                   className={`rounded-[4px] border overflow-hidden break-inside-avoid transition-shadow hover:shadow-sm ${
                     estadoSeccion === 'completado'
-                      ? 'border-[#166534]/40 bg-[#F0FDF4]/30'
+                      ? 'border-[var(--color-exito)]/40 bg-[var(--color-exito-fondo)]/30'
                       : estadoSeccion === 'en_progreso'
-                        ? 'border-[#D4A373]/80 bg-white/80'
-                        : 'border-[#181818]/20 bg-white/80'
+                        ? 'border-[var(--color-acento)]/80 bg-white/80'
+                        : 'border-[var(--color-texto-oscuro)]/20 bg-white/80'
                   }`}
                 >
                   {/* Cabecera interactiva del acordeón */}
@@ -1458,21 +1458,21 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                     onClick={() => toggleSeccion(seccion.id)}
                     className={`w-full p-4 sm:p-5 flex items-start justify-between gap-3 text-left transition-colors ${
                       estadoSeccion === 'completado'
-                        ? 'bg-[#DCFCE7]/50 hover:bg-[#DCFCE7]/80'
-                        : 'bg-[#F4F1EA]/70 hover:bg-[#EFE8D8]'
+                        ? 'bg-[var(--color-exito-borde)]/50 hover:bg-[var(--color-exito-borde)]/80'
+                        : 'bg-[var(--color-papel-claro)]/70 hover:bg-[var(--color-papel-crema)]'
                     }`}
                   >
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="mt-0.5 p-2 rounded-[4px] bg-white border border-[#181818]/15 shrink-0">
+                      <div className="mt-0.5 p-2 rounded-[4px] bg-white border border-[var(--color-texto-oscuro)]/15 shrink-0">
                         {estadoSeccion === 'completado' ? (
-                          <Check className="w-4 h-4 text-[#166534]" aria-hidden="true" />
+                          <Check className="w-4 h-4 text-[var(--color-exito)]" aria-hidden="true" />
                         ) : (
                           seccion.icono
                         )}
                       </div>
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#9E2A2B]">
+                          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--color-acento-secundario)]">
                             Sección {seccion.numero}
                           </span>
                           <MetalBadge
@@ -1488,10 +1488,10 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                           <span
                             className={`text-[10px] font-semibold uppercase tracking-wider ${
                               estadoSeccion === 'completado'
-                                ? 'text-[#166534]'
+                                ? 'text-[var(--color-exito)]'
                                 : estadoSeccion === 'en_progreso'
-                                  ? 'text-[#92400E]'
-                                  : 'text-[#55534D]'
+                                  ? 'text-[var(--color-advertencia)]'
+                                  : 'text-[var(--color-texto-oscuro-suave)]'
                             }`}
                           >
                             {estadoSeccion === 'completado'
@@ -1501,16 +1501,16 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                                 : 'Pendiente'}
                           </span>
                         </div>
-                        <h3 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                        <h3 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                           {seccion.titulo}
                         </h3>
-                        <p className="text-xs text-[#55534D] leading-snug">
+                        <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-snug">
                           {seccion.descripcion}
                         </p>
                       </div>
                     </div>
 
-                    <span className="no-print mt-1 shrink-0 text-[#55534D]">
+                    <span className="no-print mt-1 shrink-0 text-[var(--color-texto-oscuro-suave)]">
                       {expandida ? (
                         <ChevronDown className="w-5 h-5" aria-hidden="true" />
                       ) : (
@@ -1523,47 +1523,47 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                   <div
                     className={`${
                       expandida ? 'block' : 'hidden print:block'
-                    } p-4 sm:p-5 space-y-5 border-t border-[#181818]/15`}
+                    } p-4 sm:p-5 space-y-5 border-t border-[var(--color-texto-oscuro)]/15`}
                   >
                     {/* Bloque visual de ejemplo de llenado */}
-                    <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#D4A373]/60 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#181818]/10 pb-2">
-                        <span className="font-heading text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9E2A2B]">
+                    <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-acento)]/60 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-texto-oscuro)]/10 pb-2">
+                        <span className="font-heading text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-acento-secundario)]">
                           Ejemplo visual de llenado (datos ficticios)
                         </span>
-                        <span className="text-[10px] font-mono text-[#55534D] uppercase">
+                        <span className="text-[10px] font-mono text-[var(--color-texto-oscuro-suave)] uppercase">
                           Referencia práctica
                         </span>
                       </div>
 
-                      <p className="text-xs font-medium text-[#181818] italic leading-relaxed">
+                      <p className="text-xs font-medium text-[var(--color-texto-oscuro)] italic leading-relaxed">
                         {seccion.ejemplo.resumen}
                       </p>
 
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div className="p-3 rounded-[4px] bg-white border border-[#181818]/15 space-y-1">
-                          <span className="block text-[10px] font-heading font-semibold uppercase tracking-wider text-[#55534D]">
+                        <div className="p-3 rounded-[4px] bg-white border border-[var(--color-texto-oscuro)]/15 space-y-1">
+                          <span className="block text-[10px] font-heading font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                             Campo de ejemplo
                           </span>
-                          <p className="text-xs text-[#181818] leading-relaxed">
+                          <p className="text-xs text-[var(--color-texto-oscuro)] leading-relaxed">
                             {seccion.ejemplo.campoEjemplo}
                           </p>
                         </div>
 
-                        <div className="p-3 rounded-[4px] bg-white border border-[#181818]/15 space-y-1">
-                          <span className="block text-[10px] font-heading font-semibold uppercase tracking-wider text-[#166534]">
+                        <div className="p-3 rounded-[4px] bg-white border border-[var(--color-texto-oscuro)]/15 space-y-1">
+                          <span className="block text-[10px] font-heading font-semibold uppercase tracking-wider text-[var(--color-exito)]">
                             Resultado de ejemplo
                           </span>
-                          <p className="text-xs text-[#181818] leading-relaxed">
+                          <p className="text-xs text-[var(--color-texto-oscuro)] leading-relaxed">
                             {seccion.ejemplo.resultadoEjemplo}
                           </p>
                         </div>
 
-                        <div className="p-3 rounded-[4px] bg-[#FFFBEB] border border-[#F59E0B]/50 space-y-1">
-                          <span className="block text-[10px] font-heading font-semibold uppercase tracking-wider text-[#92400E]">
+                        <div className="p-3 rounded-[4px] bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)]/50 space-y-1">
+                          <span className="block text-[10px] font-heading font-semibold uppercase tracking-wider text-[var(--color-advertencia)]">
                             Qué revisar
                           </span>
-                          <p className="text-xs text-[#78350F] leading-relaxed">
+                          <p className="text-xs text-[var(--color-advertencia-oscuro)] leading-relaxed">
                             {seccion.ejemplo.queRevisar}
                           </p>
                         </div>
@@ -1580,8 +1580,8 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                           key={clavePaso}
                           className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 p-3 border rounded-[4px] transition-colors ${
                             hecho
-                              ? 'bg-[#F0FDF4] border-[#BBF7D0]'
-                              : 'bg-[#FAF8F4] border-[#181818]/10'
+                              ? 'bg-[var(--color-exito-fondo)] border-[var(--color-exito-borde)]'
+                              : 'bg-[var(--color-papel-suave)] border-[var(--color-texto-oscuro)]/10'
                           }`}
                         >
                           <div className="flex items-start gap-3 min-w-0">
@@ -1590,17 +1590,17 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                                 type="checkbox"
                                 checked={hecho}
                                 onChange={() => void togglePasoHecho(clavePaso)}
-                                className="w-4 h-4 accent-[#166534] rounded cursor-pointer"
+                                className="w-4 h-4 accent-[var(--color-exito)] rounded cursor-pointer"
                               />
-                              <span className="text-[11px] font-medium text-[#55534D]">
+                              <span className="text-[11px] font-medium text-[var(--color-texto-oscuro-suave)]">
                                 Hecho
                               </span>
                             </label>
                             <span
                               className={`font-mono text-xs font-semibold rounded-[4px] px-2 py-0.5 shrink-0 tabular-nums border ${
                                 hecho
-                                  ? 'text-[#166534] bg-[#DCFCE7] border-[#86EFAC]'
-                                  : 'text-[#9E2A2B] bg-[#FDF8F6] border-[#9E2A2B]/25'
+                                  ? 'text-[var(--color-exito)] bg-[var(--color-exito-borde)] border-[var(--color-exito-claro)]'
+                                  : 'text-[var(--color-acento-secundario)] bg-[var(--color-acento-secundario-fondo)] border-[var(--color-acento-secundario)]/25'
                               }`}
                             >
                               {hecho ? '✓' : paso.numero}
@@ -1608,8 +1608,8 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                             <p
                               className={`text-xs sm:text-sm leading-snug ${
                                 hecho
-                                  ? 'text-[#166534] line-through decoration-[#166534]/50'
-                                  : 'text-[#181818]'
+                                  ? 'text-[var(--color-exito)] line-through decoration-[var(--color-exito)]/50'
+                                  : 'text-[var(--color-texto-oscuro)]'
                               }`}
                             >
                               <strong className="font-semibold">
@@ -1623,7 +1623,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                             <button
                               type="button"
                               onClick={() => handleClickDestino(paso.destino!)}
-                              className="no-print self-start sm:self-auto px-3 py-1.5 border border-[#181818]/20 bg-white hover:bg-[#181818] hover:text-[#F5F5F3] hover:border-[#181818] text-[#181818] text-[11px] font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                              className="no-print self-start sm:self-auto px-3 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-white hover:bg-[var(--color-texto-oscuro)] hover:text-[var(--color-texto-claro)] hover:border-[var(--color-texto-oscuro)] text-[var(--color-texto-oscuro)] text-[11px] font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                             >
                               <span>{paso.enlaceLabel}</span>
                               {paso.destino === 'publico' ? (
@@ -1645,15 +1645,15 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                     </ol>
 
                     {/* Botón destacado "Ver en la app" */}
-                    <div className="no-print pt-2 border-t border-[#181818]/10 flex justify-end">
+                    <div className="no-print pt-2 border-t border-[var(--color-texto-oscuro)]/10 flex justify-end">
                       <DinkyMotionButton
                         type="button"
                         onClick={() =>
                           handleClickDestino(seccion.destinoPrincipal)
                         }
-                        className="px-4 py-2 bg-[#181818] hover:bg-[#2A2C30] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-2 transition-colors"
+                        className="px-4 py-2 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-borde)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-2 transition-colors"
                       >
-                        <Eye className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
+                        <Eye className="w-3.5 h-3.5 text-[var(--color-acento)]" aria-hidden="true" />
                         <span>{seccion.etiquetaVerEnApp}</span>
                         {seccion.destinoPrincipal === 'publico' ? (
                           <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1672,19 +1672,19 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
         {/* Guía de Arquetipos y Portafolios */}
         <section
           id="manual-guia-arquetipos"
-          className="pt-4 border-t-2 border-[#181818]/20 space-y-4 break-inside-avoid"
+          className="pt-4 border-t-2 border-[var(--color-texto-oscuro)]/20 space-y-4 break-inside-avoid"
         >
           <div className="space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-heading font-semibold uppercase tracking-[0.16em] text-[#9E2A2B]">
+              <span className="text-[11px] font-heading font-semibold uppercase tracking-[0.16em] text-[var(--color-acento-secundario)]">
                 Referencia para armar portafolios
               </span>
               <MetalBadge label="6 arquetipos · Estilos y técnicas" tono="cobre" />
             </div>
-            <h3 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
+            <h3 className="font-heading text-lg font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               Guía de Arquetipos y Portafolios
             </h3>
-            <p className="text-xs text-[#55534D] leading-relaxed">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
               Etiqueta cada foto de tu tarjeta de invitación con uno de estos arquetipos (o «General»). Cuando un invitado descubra su resultado, «Conoce a tu tatuador» priorizará los trabajos que correspondan a su perfil.
             </p>
           </div>
@@ -1693,26 +1693,26 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
             {GUIA_ARQUETIPOS_PORTAFOLIO.map((item) => (
               <div
                 key={item.arquetipo}
-                className="p-4 rounded-[4px] border border-[#181818]/15 bg-[#FAF8F4] space-y-2.5 break-inside-avoid"
+                className="p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-suave)] space-y-2.5 break-inside-avoid"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#181818]/10 pb-2">
+                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--color-texto-oscuro)]/10 pb-2">
                   <div>
-                    <h4 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                    <h4 className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                       {item.arquetipo}
                     </h4>
-                    <p className="text-[11px] font-medium text-[#9E2A2B]">
+                    <p className="text-[11px] font-medium text-[var(--color-acento-secundario)]">
                       {item.estilo}
                     </p>
                   </div>
-                  <div className="text-right font-mono text-[10px] text-[#55534D] tabular-nums">
+                  <div className="text-right font-mono text-[10px] text-[var(--color-texto-oscuro-suave)] tabular-nums">
                     <div>{item.sesiones} ses. · {item.presupuesto}</div>
                     <div className="uppercase">{item.etapa}</div>
                   </div>
                 </div>
-                <p className="text-[11px] italic text-[#55534D] leading-snug">
+                <p className="text-[11px] italic text-[var(--color-texto-oscuro-suave)] leading-snug">
                   {item.respuestaSocial}
                 </p>
-                <div className="space-y-1.5 text-[11px] text-[#181818] leading-snug">
+                <div className="space-y-1.5 text-[11px] text-[var(--color-texto-oscuro)] leading-snug">
                   <p>
                     <strong className="font-semibold">Rasgos visuales:</strong>{' '}
                     {item.rasgosVisuales}
@@ -1721,7 +1721,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
                     <strong className="font-semibold">Dirección técnica:</strong>{' '}
                     {item.direccionTecnica}
                   </p>
-                  <p className="p-2 rounded-[4px] bg-[#FFFBEB] border border-[#F59E0B]/40 text-[#78350F]">
+                  <p className="p-2 rounded-[4px] bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)]/40 text-[var(--color-advertencia-oscuro)]">
                     <strong className="font-semibold">Curación de portafolio:</strong>{' '}
                     {item.tipPortafolio}
                   </p>
@@ -1735,18 +1735,18 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
         {(() => {
           const sello = construirLineasSelloEstudio(perfilEstudio);
           return (
-            <div className="p-4 rounded-[4px] bg-[#181818] text-[#F5F5F3] space-y-1 break-inside-avoid">
-              <div className="text-[10px] font-heading uppercase tracking-[0.16em] text-[#D4A373]">
+            <div className="p-4 rounded-[4px] bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] space-y-1 break-inside-avoid">
+              <div className="text-[10px] font-heading uppercase tracking-[0.16em] text-[var(--color-acento)]">
                 Contacto y redes del estudio
               </div>
               <div className="text-xs font-semibold">{sello.titulo}</div>
               {sello.contacto && (
-                <div className="text-[11px] text-[#E5E7EB] break-words">
+                <div className="text-[11px] text-[var(--color-neutro-claro)] break-words">
                   {sello.contacto}
                 </div>
               )}
               {sello.ubicacion && (
-                <div className="text-[11px] text-[#B8BCC2] break-words">
+                <div className="text-[11px] text-[var(--color-texto-claro-suave)] break-words">
                   {sello.ubicacion}
                 </div>
               )}
@@ -1754,7 +1754,7 @@ export const ManualProcedimientoView: React.FC<ManualProcedimientoViewProps> = (
           );
         })()}
 
-        <footer className="pt-3 border-t border-[#181818]/15 text-[11px] text-[#55534D] flex flex-wrap items-center justify-between gap-2">
+        <footer className="pt-3 border-t border-[var(--color-texto-oscuro)]/15 text-[11px] text-[var(--color-texto-oscuro-suave)] flex flex-wrap items-center justify-between gap-2">
           <span>
             {BRAND_CONFIG.nombreEstudio} · Manual interactivo de procedimiento
           </span>

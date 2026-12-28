@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { BRAND_CONFIG } from '../config/marca';
+import { formatFechaHora } from '../utils/formatoRegional';
+import { useTranslation } from '../i18n';
 import { normalizarCorreo } from '../engine/archetypeEngine';
 import {
   actualizarCliente,
@@ -113,9 +115,7 @@ function crearEstadoInicial(): ClienteFormState {
 
 function formatearFecha(iso: string): string {
   if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('es-VE', {
+  return formatFechaHora(iso, undefined, {
     dateStyle: 'short',
     timeStyle: 'short',
   });
@@ -173,6 +173,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
   onLimpiarClienteSeleccionadoInicial,
   codigoPais = CODIGO_PAIS_POR_DEFECTO,
 }) => {
+  useTranslation();
   const [busqueda, setBusqueda] = useState('');
   const [filtroArquetipo, setFiltroArquetipo] = useState<string>('TODOS');
   const [soloRitualRecurrente, setSoloRitualRecurrente] = useState(false);
@@ -196,6 +197,20 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       onLimpiarFiltroRitualRecurrente?.();
     }
   }, [filtroRitualRecurrenteInicial, onLimpiarFiltroRitualRecurrente]);
+
+  useEffect(() => {
+    if (!modalAbierto && !modalEliminarAbierto) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (modalEliminarAbierto && !eliminandoCliente) {
+        setModalEliminarAbierto(false);
+      } else if (modalAbierto && !guardando) {
+        setModalAbierto(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalAbierto, modalEliminarAbierto, guardando, eliminandoCliente]);
 
   const pendienteScrollFichaRef = useRef(false);
 
@@ -599,7 +614,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
           <div className="relative flex-1 max-w-md">
             <Search
-              className="w-4 h-4 text-[#B8BCC2] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-[var(--color-texto-claro-suave)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -614,7 +629,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <label
               htmlFor="filtro-clientes-arquetipo"
-              className="text-xs font-medium text-[#B8BCC2] whitespace-nowrap"
+              className="text-xs font-medium text-[var(--color-texto-claro-suave)] whitespace-nowrap"
             >
               Arquetipo
             </label>
@@ -625,14 +640,14 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               aria-label="Filtrar clientes por arquetipo"
               className="dinky-input-dark px-3 py-2.5 text-sm"
             >
-              <option value="TODOS" className="bg-[#191B1E] text-[#F5F5F3]">
+              <option value="TODOS" className="bg-[var(--color-fondo-elevado)] text-[var(--color-texto-claro)]">
                 Todos
               </option>
               {ARQUETIPOS_OPCIONES.map((arq) => (
                 <option
                   key={arq}
                   value={arq}
-                  className="bg-[#191B1E] text-[#F5F5F3]"
+                  className="bg-[var(--color-fondo-elevado)] text-[var(--color-texto-claro)]"
                 >
                   {arq}
                 </option>
@@ -642,7 +657,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-          <div className="text-xs text-[#B8BCC2] tabular-nums flex items-center gap-2 mr-1">
+          <div className="text-xs text-[var(--color-texto-claro-suave)] tabular-nums flex items-center gap-2 mr-1">
             <span>
               {busqueda.trim() || filtroArquetipo !== 'TODOS' || soloRitualRecurrente
                 ? `${clientesFiltrados.length} de ${clientes.length} clientes`
@@ -704,15 +719,15 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 `Se ${clientes.length === 1 ? 'exportó 1 cliente' : `exportaron ${clientes.length} clientes`} en ${nombreArchivo}.`,
               );
             }}
-            className="px-3.5 py-2.5 border border-[#6E7378]/70 bg-[#232629] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:border-[#D4A373] disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-3.5 py-2.5 border border-[var(--color-borde)]/70 bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:border-[var(--color-acento)] disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
           >
-            <Download className="w-4 h-4 text-[#D4A373]" aria-hidden="true" />
+            <Download className="w-4 h-4 text-[var(--color-acento)]" aria-hidden="true" />
             Exportar a CSV
           </DinkyMotionButton>
           <DinkyMotionButton
             type="button"
             onClick={abrirNuevoCliente}
-            className="px-4 py-2.5 bg-[#E6DEC8] text-[#181818] text-sm font-semibold rounded-[4px] hover:bg-[#F4F1EA] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-4 py-2.5 bg-[var(--color-papel)] text-[var(--color-texto-oscuro)] text-sm font-semibold rounded-[4px] hover:bg-[var(--color-papel-claro)] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             Nuevo cliente
@@ -723,13 +738,13 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       {avisoCsv && (
         <div
           role="status"
-          className="dinky-paper-sheet px-4 py-3 text-sm text-[#181818] flex items-center justify-between gap-3"
+          className="dinky-paper-sheet px-4 py-3 text-sm text-[var(--color-texto-oscuro)] flex items-center justify-between gap-3"
         >
           <span>{avisoCsv}</span>
           <button
             type="button"
             onClick={() => setAvisoCsv(null)}
-            className="text-xs text-[#55534D] hover:text-[#181818] whitespace-nowrap"
+            className="text-xs text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] whitespace-nowrap"
           >
             Cerrar
           </button>
@@ -737,12 +752,12 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       )}
 
       {mensajeOk && (
-        <div className="dinky-paper-sheet px-4 py-3 text-sm text-[#181818] flex items-center justify-between">
+        <div className="dinky-paper-sheet px-4 py-3 text-sm text-[var(--color-texto-oscuro)] flex items-center justify-between">
           <span>{mensajeOk}</span>
           <button
             type="button"
             onClick={() => setMensajeOk(null)}
-            className="text-xs text-[#55534D] hover:text-[#181818] whitespace-nowrap"
+            className="text-xs text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] whitespace-nowrap"
           >
             Cerrar
           </button>
@@ -752,16 +767,16 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       {soloRitualRecurrente && (
         <div
           role="status"
-          className="dinky-paper-sheet px-4 py-3 text-xs sm:text-sm text-[#181818] flex flex-wrap items-center justify-between gap-2"
+          className="dinky-paper-sheet px-4 py-3 text-xs sm:text-sm text-[var(--color-texto-oscuro)] flex flex-wrap items-center justify-between gap-2"
         >
           <span className="inline-flex items-center gap-2 font-medium">
-            <AlertTriangle className="w-4 h-4 text-[#B45309] shrink-0" aria-hidden="true" />
+            <AlertTriangle className="w-4 h-4 text-[var(--color-advertencia)] shrink-0" aria-hidden="true" />
             Filtro activo: clientes que han repetido el ritual más de 3 veces.
           </span>
           <button
             type="button"
             onClick={() => setSoloRitualRecurrente(false)}
-            className="text-xs font-medium text-[#9E2A2B] hover:underline whitespace-nowrap"
+            className="text-xs font-medium text-[var(--color-acento-secundario)] hover:underline whitespace-nowrap"
           >
             Ver todos los clientes
           </button>
@@ -777,21 +792,21 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
           <BinderClip />
           {cargando ? (
             <div className="p-8 space-y-3">
-              <div className="h-5 bg-[#D8CEB6] rounded w-1/3 animate-pulse" />
-              <div className="h-10 bg-[#F4F1EA] rounded animate-pulse" />
-              <div className="h-10 bg-[#F4F1EA] rounded animate-pulse" />
+              <div className="h-5 bg-[var(--color-papel-borde)] rounded w-1/3 animate-pulse" />
+              <div className="h-10 bg-[var(--color-papel-claro)] rounded animate-pulse" />
+              <div className="h-10 bg-[var(--color-papel-claro)] rounded animate-pulse" />
             </div>
           ) : clientesFiltrados.length === 0 ? (
             <div className="p-12 text-center">
-              <UserPlus className="w-8 h-8 text-[#55534D] mx-auto mb-3" aria-hidden="true" />
-              <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+              <UserPlus className="w-8 h-8 text-[var(--color-texto-oscuro-suave)] mx-auto mb-3" aria-hidden="true" />
+              <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                 {filtroArquetipo !== 'TODOS'
                   ? 'Sin coincidencias'
                   : busqueda
                     ? 'Sin coincidencias'
                     : 'Aún no hay clientes registrados'}
               </h2>
-              <p className="mt-1.5 text-sm text-[#55534D] max-w-md mx-auto">
+              <p className="mt-1.5 text-sm text-[var(--color-texto-oscuro-suave)] max-w-md mx-auto">
                 {filtroArquetipo !== 'TODOS'
                   ? 'No hay clientes con ese arquetipo.'
                   : busqueda
@@ -802,7 +817,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 <DinkyMotionButton
                   type="button"
                   onClick={() => setFiltroArquetipo('TODOS')}
-                  className="mt-5 px-4 py-2 border border-[#181818]/25 bg-[#F4F1EA] text-[#181818] text-sm font-medium rounded-[4px] hover:bg-[#E6DEC8] transition-colors whitespace-nowrap"
+                  className="mt-5 px-4 py-2 border border-[var(--color-texto-oscuro)]/25 bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-papel)] transition-colors whitespace-nowrap"
                 >
                   Ver todos los arquetipos
                 </DinkyMotionButton>
@@ -811,7 +826,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   <DinkyMotionButton
                     type="button"
                     onClick={abrirNuevoCliente}
-                    className="mt-5 px-4 py-2 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] transition-colors whitespace-nowrap"
+                    className="mt-5 px-4 py-2 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] transition-colors whitespace-nowrap"
                   >
                     Registrar primer cliente
                   </DinkyMotionButton>
@@ -822,7 +837,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#181818]/15 bg-[#F4F1EA]/70 text-xs font-medium text-[#55534D]">
+                  <tr className="border-b border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)]/70 text-xs font-medium text-[var(--color-texto-oscuro-suave)]">
                     <th className="py-3 px-4 whitespace-nowrap">Cliente</th>
                     <th className="py-3 px-4 whitespace-nowrap">Correo</th>
                     <th className="py-3 px-4 whitespace-nowrap">Teléfono</th>
@@ -830,7 +845,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     <th className="py-3 px-4 text-right whitespace-nowrap">Sesiones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#181818]/12 text-sm">
+                <tbody className="divide-y divide-[var(--color-texto-oscuro)]/12 text-sm">
                   {clientesFiltrados.map((c) => {
                     const seleccionado = c.ID_cliente === clienteActivoId;
                     const cantSesiones = sesionesPorCliente.get(c.ID_cliente)?.length ?? 0;
@@ -842,12 +857,12 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                           setImagenRefError(false);
                         }}
                         className={`cursor-pointer transition-colors ${
-                          seleccionado ? 'bg-[#F4F1EA]' : 'hover:bg-[#F4F1EA]/60'
+                          seleccionado ? 'bg-[var(--color-papel-claro)]' : 'hover:bg-[var(--color-papel-claro)]/60'
                         }`}
                       >
                         <td className="py-3 px-4">
-                          <div className="font-medium text-[#181818]">{c.Nombre}</div>
-                          <div className="text-xs font-mono text-[#55534D] tabular-nums flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <div className="font-medium text-[var(--color-texto-oscuro)]">{c.Nombre}</div>
+                          <div className="text-xs font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums flex flex-wrap items-center gap-1.5 mt-0.5">
                             <span>
                               {c.ID_cliente} · {c.Tipo_cliente || 'Nuevo'}
                             </span>
@@ -863,10 +878,10 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                             )}
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-[#181818] font-mono text-xs">
+                        <td className="py-3 px-4 text-[var(--color-texto-oscuro)] font-mono text-xs">
                           {c.Correo}
                         </td>
-                        <td className="py-3 px-4 text-[#55534D] font-mono text-xs tabular-nums whitespace-nowrap">
+                        <td className="py-3 px-4 text-[var(--color-texto-oscuro-suave)] font-mono text-xs tabular-nums whitespace-nowrap">
                           {formatearTelefono(c.Teléfono, codigoPais) || '—'}
                         </td>
                         <td className="py-3 px-4 text-xs whitespace-nowrap">
@@ -875,7 +890,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                             tono={c.Consentimiento ? 'ok' : 'critico'}
                           />
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-xs tabular-nums text-[#181818]">
+                        <td className="py-3 px-4 text-right font-mono text-xs tabular-nums text-[var(--color-texto-oscuro)]">
                           {cantSesiones}
                         </td>
                       </tr>
@@ -894,12 +909,12 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             className="lg:col-span-5 dinky-paper-sheet p-6 space-y-6 scroll-mt-32"
           >
             <BinderClip />
-            <div className="flex items-start justify-between gap-4 border-b border-[#181818]/15 pb-4">
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--color-texto-oscuro)]/15 pb-4">
               <div>
-                <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
+                <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                   {clienteActivo.Nombre}
                 </h2>
-                <p className="text-xs font-mono text-[#55534D] mt-0.5 tabular-nums">
+                <p className="text-xs font-mono text-[var(--color-texto-oscuro-suave)] mt-0.5 tabular-nums">
                   {clienteActivo.ID_cliente} · {clienteActivo.Correo}
                 </p>
               </div>
@@ -907,7 +922,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 <DinkyMotionButton
                   type="button"
                   onClick={() => abrirEditarCliente(clienteActivo)}
-                  className="px-3 py-1.5 text-xs font-medium border border-[#181818]/25 bg-[#F4F1EA] text-[#181818] rounded-[4px] hover:bg-[#E6DEC8] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="px-3 py-1.5 text-xs font-medium border border-[var(--color-texto-oscuro)]/25 bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro)] rounded-[4px] hover:bg-[var(--color-papel)] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                   Editar
@@ -918,7 +933,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     setErrorEliminar(null);
                     setModalEliminarAbierto(true);
                   }}
-                  className="px-3 py-1.5 text-xs font-semibold bg-[#991B1B] text-[#F5F5F3] rounded-[4px] hover:bg-[#7F1D1D] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="px-3 py-1.5 text-xs font-semibold bg-[var(--color-error)] text-[var(--color-texto-claro)] rounded-[4px] hover:bg-[var(--color-acento-secundario-oscuro)] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   Eliminar cliente
@@ -927,7 +942,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   type="button"
                   onClick={() => setClienteActivoId(null)}
                   aria-label="Cerrar ficha de cliente"
-                  className="p-1.5 text-[#55534D] hover:text-[#181818] rounded-[4px] hover:bg-[#F4F1EA]"
+                  className="p-1.5 text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] rounded-[4px] hover:bg-[var(--color-papel-claro)]"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -935,45 +950,45 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             </div>
 
             <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-4 text-xs pb-4 border-b border-[#181818]/15">
+              <div className="grid grid-cols-2 gap-4 text-xs pb-4 border-b border-[var(--color-texto-oscuro)]/15">
                 <div>
-                  <span className="text-[#55534D] block">ID de cliente</span>
-                  <span className="font-mono text-[#181818] tabular-nums mt-0.5 block">
+                  <span className="text-[var(--color-texto-oscuro-suave)] block">ID de cliente</span>
+                  <span className="font-mono text-[var(--color-texto-oscuro)] tabular-nums mt-0.5 block">
                     {clienteActivo.ID_cliente}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#55534D] block">Fecha de registro</span>
-                  <span className="font-mono text-[#181818] tabular-nums mt-0.5 block">
+                  <span className="text-[var(--color-texto-oscuro-suave)] block">Fecha de registro</span>
+                  <span className="font-mono text-[var(--color-texto-oscuro)] tabular-nums mt-0.5 block">
                     {formatearFecha(clienteActivo.Fecha_registro)}
                   </span>
                 </div>
               </div>
 
               <section className="space-y-3">
-                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818] border-b border-[#181818]/15 pb-1.5">
+                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)] border-b border-[var(--color-texto-oscuro)]/15 pb-1.5">
                   Datos de contacto
                 </h3>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                   <div>
-                    <dt className="text-xs text-[#55534D]">Nombre completo</dt>
-                    <dd className="text-[#181818] mt-0.5">{clienteActivo.Nombre}</dd>
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Nombre completo</dt>
+                    <dd className="text-[var(--color-texto-oscuro)] mt-0.5">{clienteActivo.Nombre}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#55534D]">Correo</dt>
-                    <dd className="font-mono text-xs text-[#181818] break-all mt-0.5">
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Correo</dt>
+                    <dd className="font-mono text-xs text-[var(--color-texto-oscuro)] break-all mt-0.5">
                       {clienteActivo.Correo}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#55534D]">Teléfono</dt>
-                    <dd className="font-mono text-xs text-[#181818] tabular-nums mt-0.5">
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Teléfono</dt>
+                    <dd className="font-mono text-xs text-[var(--color-texto-oscuro)] tabular-nums mt-0.5">
                       {formatearTelefono(clienteActivo.Teléfono, codigoPais) || '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#55534D]">Número de cédula</dt>
-                    <dd className="font-mono text-xs text-[#181818] tabular-nums mt-0.5">
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Número de cédula</dt>
+                    <dd className="font-mono text-xs text-[var(--color-texto-oscuro)] tabular-nums mt-0.5">
                       {clienteActivo.Nro_cedula || '—'}
                     </dd>
                   </div>
@@ -981,31 +996,31 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               </section>
 
               <section className="space-y-3">
-                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818] border-b border-[#181818]/15 pb-1.5">
+                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)] border-b border-[var(--color-texto-oscuro)]/15 pb-1.5">
                   Datos personales
                 </h3>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                   <div>
-                    <dt className="text-xs text-[#55534D]">Edad</dt>
-                    <dd className="font-mono text-xs text-[#181818] tabular-nums mt-0.5">
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Edad</dt>
+                    <dd className="font-mono text-xs text-[var(--color-texto-oscuro)] tabular-nums mt-0.5">
                       {clienteActivo.Edad !== null && clienteActivo.Edad !== undefined
                         ? clienteActivo.Edad
                         : '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#55534D]">Género</dt>
-                    <dd className="text-[#181818] mt-0.5">{clienteActivo.Género || '—'}</dd>
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Género</dt>
+                    <dd className="text-[var(--color-texto-oscuro)] mt-0.5">{clienteActivo.Género || '—'}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#55534D]">Canal de captación</dt>
-                    <dd className="text-[#181818] mt-0.5">
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Canal de captación</dt>
+                    <dd className="text-[var(--color-texto-oscuro)] mt-0.5">
                       {clienteActivo.Canal_captacion || '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#55534D]">Tipo de cliente</dt>
-                    <dd className="text-[#181818] mt-0.5">
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Tipo de cliente</dt>
+                    <dd className="text-[var(--color-texto-oscuro)] mt-0.5">
                       {clienteActivo.Tipo_cliente || '—'}
                     </dd>
                   </div>
@@ -1013,7 +1028,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               </section>
 
               <section className="space-y-3">
-                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818] border-b border-[#181818]/15 pb-1.5">
+                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)] border-b border-[var(--color-texto-oscuro)]/15 pb-1.5">
                   Bioseguridad
                 </h3>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
@@ -1021,29 +1036,29 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     className={`col-span-2 p-3 rounded-[4px] border ${
                       clienteActivo.Alergias
                         ? 'dinky-paper-inset'
-                        : 'bg-[#FFFBEB] border-[#D97706]'
+                        : 'bg-[var(--color-advertencia-fondo)] border-[var(--color-advertencia-media)]'
                     }`}
                   >
-                    <dt className="text-xs font-medium text-[#55534D]">Alergias</dt>
+                    <dt className="text-xs font-medium text-[var(--color-texto-oscuro-suave)]">Alergias</dt>
                     {clienteActivo.Alergias ? (
-                      <dd className="text-[#181818] font-medium mt-0.5">
+                      <dd className="text-[var(--color-texto-oscuro)] font-medium mt-0.5">
                         {clienteActivo.Alergias}
                       </dd>
                     ) : (
-                      <dd className="text-[#B45309] font-medium text-xs mt-0.5">
+                      <dd className="text-[var(--color-advertencia)] font-medium text-xs mt-0.5">
                         Sin alergias declaradas
                       </dd>
                     )}
                   </div>
                   <div>
-                    <dt className="text-xs text-[#55534D]">Consentimiento</dt>
-                    <dd className="text-[#181818] mt-0.5">
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Consentimiento</dt>
+                    <dd className="text-[var(--color-texto-oscuro)] mt-0.5">
                       {clienteActivo.Consentimiento ? 'Sí (Aceptado)' : 'No'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#55534D]">Fecha de consentimiento</dt>
-                    <dd className="font-mono text-xs text-[#181818] tabular-nums mt-0.5">
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Fecha de consentimiento</dt>
+                    <dd className="font-mono text-xs text-[var(--color-texto-oscuro)] tabular-nums mt-0.5">
                       {formatearFecha(clienteActivo.Timestamp_consentimiento)}
                     </dd>
                   </div>
@@ -1051,30 +1066,30 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               </section>
 
               <section className="space-y-3">
-                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818] border-b border-[#181818]/15 pb-1.5">
+                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)] border-b border-[var(--color-texto-oscuro)]/15 pb-1.5">
                   Preferencias
                 </h3>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                   <div>
-                    <dt className="text-xs text-[#55534D]">Estilo deseado</dt>
-                    <dd className="text-[#181818] mt-0.5">
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Estilo deseado</dt>
+                    <dd className="text-[var(--color-texto-oscuro)] mt-0.5">
                       {clienteActivo.Estilo_deseado || '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#55534D]">Color deseado</dt>
-                    <dd className="text-[#181818] mt-0.5">
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Color deseado</dt>
+                    <dd className="text-[var(--color-texto-oscuro)] mt-0.5">
                       {clienteActivo.Color_deseado || '—'}
                     </dd>
                   </div>
                   <div className="col-span-2">
-                    <dt className="text-xs text-[#55534D]">Nivel de detalle deseado</dt>
-                    <dd className="text-[#181818] mt-0.5">
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Nivel de detalle deseado</dt>
+                    <dd className="text-[var(--color-texto-oscuro)] mt-0.5">
                       {clienteActivo.Nivel_detalle_deseado || '—'}
                     </dd>
                   </div>
                   <div className="col-span-2">
-                    <dt className="text-xs text-[#55534D]">Imagen de referencia</dt>
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Imagen de referencia</dt>
                     <dd className="mt-1 space-y-2">
                       {clienteActivo.Imagen_referencia_url ? (
                         <>
@@ -1082,12 +1097,12 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                             href={clienteActivo.Imagen_referencia_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="font-mono text-xs text-[#9E2A2B] hover:underline break-all inline-block"
+                            className="font-mono text-xs text-[var(--color-acento-secundario)] hover:underline break-all inline-block"
                           >
                             {clienteActivo.Imagen_referencia_url}
                           </a>
                           {!imagenRefError ? (
-                            <div className="border border-[#181818]/20 rounded-[4px] overflow-hidden bg-[#F4F1EA] max-w-xs">
+                            <div className="border border-[var(--color-texto-oscuro)]/20 rounded-[4px] overflow-hidden bg-[var(--color-papel-claro)] max-w-xs">
                               <img
                                 src={clienteActivo.Imagen_referencia_url}
                                 alt={`Referencia visual de ${clienteActivo.Nombre}`}
@@ -1097,19 +1112,19 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                               />
                             </div>
                           ) : (
-                            <p className="text-xs text-[#55534D]">
+                            <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                               Enlace adjunto (sin vista previa directa disponible).
                             </p>
                           )}
                         </>
                       ) : (
-                        <span className="text-[#181818]">—</span>
+                        <span className="text-[var(--color-texto-oscuro)]">—</span>
                       )}
                     </dd>
                   </div>
                   <div className="col-span-2">
-                    <dt className="text-xs text-[#55534D]">Notas</dt>
-                    <dd className="text-[#181818] whitespace-pre-wrap mt-0.5">
+                    <dt className="text-xs text-[var(--color-texto-oscuro-suave)]">Notas</dt>
+                    <dd className="text-[var(--color-texto-oscuro)] whitespace-pre-wrap mt-0.5">
                       {clienteActivo.Notas || '—'}
                     </dd>
                   </div>
@@ -1117,24 +1132,24 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               </section>
             </div>
 
-            <div className="border-t border-[#181818]/15 pt-4 space-y-5">
+            <div className="border-t border-[var(--color-texto-oscuro)]/15 pt-4 space-y-5">
               <section className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                  <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro-suave)]">
                     Evolución de arquetipos ({sesionesConArquetipo.length})
                   </h3>
                   <button
                     type="button"
                     onClick={() => onNuevaSesionParaCliente(clienteActivo.ID_cliente)}
-                    className="text-xs font-medium text-[#9E2A2B] hover:underline whitespace-nowrap"
+                    className="text-xs font-medium text-[var(--color-acento-secundario)] hover:underline whitespace-nowrap"
                   >
                     + Nueva sesión
                   </button>
                 </div>
 
-                <div className="border border-[#181818]/20 rounded-[4px] bg-[#F4F1EA]/80 px-3.5 py-3 space-y-2">
+                <div className="border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-[var(--color-papel-claro)]/80 px-3.5 py-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs sm:text-sm font-medium text-[#181818]">
+                    <p className="text-xs sm:text-sm font-medium text-[var(--color-texto-oscuro)]">
                       {vecesRitualClienteActivo === 1
                         ? 'Este cliente ha hecho el ritual 1 vez.'
                         : `Este cliente ha hecho el ritual ${vecesRitualClienteActivo} veces.`}
@@ -1156,10 +1171,10 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   {vecesRitualClienteActivo > 5 ? (
                     <div
                       role="alert"
-                      className="p-2.5 bg-[#FEF2F2] border border-[#991B1B] rounded-[4px] text-xs text-[#7F1D1D] flex items-start gap-2 leading-relaxed"
+                      className="p-2.5 bg-[var(--color-error-fondo)] border border-[var(--color-error)] rounded-[4px] text-xs text-[var(--color-acento-secundario-oscuro)] flex items-start gap-2 leading-relaxed"
                     >
                       <AlertTriangle
-                        className="w-4 h-4 text-[#991B1B] shrink-0 mt-0.5"
+                        className="w-4 h-4 text-[var(--color-error)] shrink-0 mt-0.5"
                         aria-hidden="true"
                       />
                       <span className="font-medium">
@@ -1169,10 +1184,10 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   ) : vecesRitualClienteActivo > 3 ? (
                     <div
                       role="status"
-                      className="p-2.5 bg-[#FFFBEB] border border-[#D97706] rounded-[4px] text-xs text-[#92400E] flex items-start gap-2 leading-relaxed"
+                      className="p-2.5 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] rounded-[4px] text-xs text-[var(--color-advertencia)] flex items-start gap-2 leading-relaxed"
                     >
                       <AlertTriangle
-                        className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5"
+                        className="w-4 h-4 text-[var(--color-advertencia)] shrink-0 mt-0.5"
                         aria-hidden="true"
                       />
                       <span className="font-medium">
@@ -1183,8 +1198,8 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 </div>
 
                 {evolucionArquetiposCliente.totalDefinidos > 0 && (
-                  <div className="border border-[#181818]/20 rounded-[4px] bg-[#E6DEC8]/45 px-3.5 py-2.5 space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+                  <div className="border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-[var(--color-papel)]/45 px-3.5 py-2.5 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                       <span>Trayectoria de arquetipos</span>
                       <span className="tabular-nums">
                         {evolucionArquetiposCliente.distintosCount > 1
@@ -1194,19 +1209,19 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                             : '1 sesión registrada'}
                       </span>
                     </div>
-                    <div className="text-sm font-semibold text-[#181818] flex flex-wrap items-center gap-1.5">
+                    <div className="text-sm font-semibold text-[var(--color-texto-oscuro)] flex flex-wrap items-center gap-1.5">
                       {evolucionArquetiposCliente.trayectoria.map((arq, idx) => (
                         <React.Fragment key={`${arq}-${idx}`}>
                           {idx > 0 && (
-                            <span aria-hidden="true" className="text-[#9E2A2B]">
+                            <span aria-hidden="true" className="text-[var(--color-acento-secundario)]">
                               →
                             </span>
                           )}
                           <span
                             className={
                               idx === evolucionArquetiposCliente.trayectoria.length - 1
-                                ? 'text-[#9E2A2B]'
-                                : 'text-[#181818]'
+                                ? 'text-[var(--color-acento-secundario)]'
+                                : 'text-[var(--color-texto-oscuro)]'
                             }
                           >
                             {arq}
@@ -1218,14 +1233,14 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 )}
 
                 {sesionesConArquetipo.length === 0 ? (
-                  <p className="text-xs text-[#55534D] border border-[#181818]/15 rounded-[4px] bg-[#F4F1EA]/55 px-3.5 py-3">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)] border border-[var(--color-texto-oscuro)]/15 rounded-[4px] bg-[var(--color-papel-claro)]/55 px-3.5 py-3">
                     Este cliente aún no tiene arquetipos calculados.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto border border-[#181818]/20 rounded-[4px] bg-[#F4F1EA]/60">
+                  <div className="overflow-x-auto border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-[var(--color-papel-claro)]/60">
                     <table className="w-full min-w-[540px] text-left border-collapse">
                       <thead>
-                        <tr className="border-b border-[#181818]/15 bg-[#E6DEC8]/60 text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+                        <tr className="border-b border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel)]/60 text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                           <th className="py-2 px-3">Sesión</th>
                           <th className="py-2 px-3">Fecha</th>
                           <th className="py-2 px-3">Arquetipo</th>
@@ -1233,7 +1248,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                           <th className="py-2 px-3">Estado</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#181818]/12 text-xs">
+                      <tbody className="divide-y divide-[var(--color-texto-oscuro)]/12 text-xs">
                         {sesionesConArquetipo.map((s, idx) => {
                           const previo = idx > 0 ? sesionesConArquetipo[idx - 1] : null;
                           const cambioArquetipo = Boolean(
@@ -1260,32 +1275,32 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                           return (
                             <tr
                               key={s.ID_sesion}
-                              className="hover:bg-[#E6DEC8]/55 transition-colors align-top"
+                              className="hover:bg-[var(--color-papel)]/55 transition-colors align-top"
                             >
                               <td className="py-2.5 px-3 whitespace-nowrap">
                                 <button
                                   type="button"
                                   onClick={() => onSeleccionarSesion(s.ID_sesion)}
-                                  className="font-mono font-semibold text-[#9E2A2B] hover:underline tabular-nums"
+                                  className="font-mono font-semibold text-[var(--color-acento-secundario)] hover:underline tabular-nums"
                                 >
                                   {s.ID_sesion}
                                 </button>
                               </td>
-                              <td className="py-2.5 px-3 font-mono text-[#55534D] tabular-nums whitespace-nowrap">
+                              <td className="py-2.5 px-3 font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums whitespace-nowrap">
                                 {s.Fecha_sesión || 'Sin fecha'}
                               </td>
                               <td className="py-2.5 px-3 whitespace-nowrap">
-                                <div className="font-semibold text-[#181818]">
+                                <div className="font-semibold text-[var(--color-texto-oscuro)]">
                                   {s.Arquetipo}
                                 </div>
                                 {cambioArquetipo && (
-                                  <div className="text-[10px] font-medium text-[#9E2A2B] mt-0.5">
+                                  <div className="text-[10px] font-medium text-[var(--color-acento-secundario)] mt-0.5">
                                     Cambio desde {previo?.Arquetipo}
                                   </div>
                                 )}
                               </td>
                               <td
-                                className="py-2.5 px-3 font-mono text-[11px] text-[#55534D] tabular-nums whitespace-nowrap"
+                                className="py-2.5 px-3 font-mono text-[11px] text-[var(--color-texto-oscuro-suave)] tabular-nums whitespace-nowrap"
                                 title={bloquesDetalle}
                               >
                                 {bloquesCorto}
@@ -1302,34 +1317,34 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 )}
               </section>
 
-              <section className="border-t border-[#181818]/12 pt-4 space-y-2.5">
-                <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+              <section className="border-t border-[var(--color-texto-oscuro)]/12 pt-4 space-y-2.5">
+                <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro-suave)]">
                   Sesiones registradas ({sesionesClienteActivo.length})
                 </h3>
 
                 {sesionesClienteActivo.length === 0 ? (
-                  <p className="text-xs text-[#55534D]">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                     Este cliente aún no tiene sesiones registradas.
                   </p>
                 ) : (
-                  <div className="divide-y divide-[#181818]/15 border border-[#181818]/20 rounded-[4px] bg-[#F4F1EA]/60">
+                  <div className="divide-y divide-[var(--color-texto-oscuro)]/15 border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-[var(--color-papel-claro)]/60">
                     {sesionesClienteActivo.map((s, idx) => (
                       <button
                         key={s.ID_sesion}
                         type="button"
                         onClick={() => onSeleccionarSesion(s.ID_sesion)}
-                        className="w-full text-left px-3.5 py-2.5 hover:bg-[#E6DEC8]/70 transition-colors flex items-center justify-between gap-3"
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-[var(--color-papel)]/70 transition-colors flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
-                          <div className="text-sm font-medium text-[#181818] truncate">
-                            <span className="font-mono text-xs text-[#55534D] mr-1.5 tabular-nums">
+                          <div className="text-sm font-medium text-[var(--color-texto-oscuro)] truncate">
+                            <span className="font-mono text-xs text-[var(--color-texto-oscuro-suave)] mr-1.5 tabular-nums">
                               #{idx + 1}
                             </span>
                             <span
                               className={
                                 s.Arquetipo && s.Arquetipo !== 'No definido'
-                                  ? 'text-[#9E2A2B] font-semibold'
-                                  : 'text-[#55534D]'
+                                  ? 'text-[var(--color-acento-secundario)] font-semibold'
+                                  : 'text-[var(--color-texto-oscuro-suave)]'
                               }
                             >
                               {s.Arquetipo || 'No definido'}
@@ -1337,11 +1352,11 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                             {' · '}
                             {s.Zona || 'Zona sin definir'}
                           </div>
-                          <div className="text-xs font-mono text-[#55534D] tabular-nums mt-0.5">
+                          <div className="text-xs font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums mt-0.5">
                             {s.Fecha_sesión || 'Sin fecha'} · {s.Estado} · {s.ID_sesion}
                           </div>
                         </div>
-                        <span className="text-xs font-medium text-[#9E2A2B] whitespace-nowrap shrink-0">
+                        <span className="text-xs font-medium text-[var(--color-acento-secundario)] whitespace-nowrap shrink-0">
                           Ver detalle
                         </span>
                       </button>
@@ -1356,15 +1371,23 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
 
       {/* Modal de creación / edición de Cliente */}
       {modalAbierto && (
-        <div className="fixed inset-0 z-50 bg-[#141517]/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-cliente-titulo"
+          className="fixed inset-0 z-50 bg-[var(--color-fondo-oscuro)]/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+        >
           <div className="dinky-paper-sheet max-w-2xl w-full p-6 my-8 max-h-[90vh] overflow-y-auto">
             <BinderClip />
-            <div className="flex items-center justify-between border-b border-[#181818]/15 pb-4 mb-5">
+            <div className="flex items-center justify-between border-b border-[var(--color-texto-oscuro)]/15 pb-4 mb-5">
               <div>
-                <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
+                <h2
+                  id="modal-cliente-titulo"
+                  className="font-heading text-lg font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]"
+                >
                   {modoEdicion ? 'Editar cliente' : 'Crear cliente manualmente'}
                 </h2>
-                <p className="text-xs text-[#55534D] mt-0.5">
+                <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
                   Registro completo de la ficha del cliente.
                 </p>
               </div>
@@ -1372,7 +1395,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 type="button"
                 onClick={() => setModalAbierto(false)}
                 aria-label="Cerrar modal"
-                className="p-1.5 text-[#55534D] hover:text-[#181818] rounded-[4px]"
+                className="p-2 min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] rounded-[4px]"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1381,64 +1404,74 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             <form onSubmit={handleGuardar} className="space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#55534D] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                     ID de cliente
                   </label>
                   <input
                     type="text"
                     value={form.ID_cliente || 'Autogenerado al guardar (CLI-XXXX)'}
                     readOnly
-                    className="w-full px-3 py-2 bg-[#E6DEC8]/60 border border-[#181818]/20 rounded-[4px] text-xs font-mono text-[#55534D] tabular-nums"
+                    className="w-full px-3 py-2 bg-[var(--color-papel)]/60 border border-[var(--color-texto-oscuro)]/20 rounded-[4px] text-xs font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#55534D] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                     Fecha de registro
                   </label>
                   <input
                     type="text"
                     value={formatearFecha(form.Fecha_registro)}
                     readOnly
-                    className="w-full px-3 py-2 bg-[#E6DEC8]/60 border border-[#181818]/20 rounded-[4px] text-xs font-mono text-[#55534D] tabular-nums"
+                    className="w-full px-3 py-2 bg-[var(--color-papel)]/60 border border-[var(--color-texto-oscuro)]/20 rounded-[4px] text-xs font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums"
                   />
                 </div>
               </div>
 
-              <section className="space-y-3 border-t border-[#181818]/15 pt-4">
-                <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[#181818]">
+              <section className="space-y-3 border-t border-[var(--color-texto-oscuro)]/15 pt-4">
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
                   Datos de contacto
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label
+                      htmlFor="cliente-nombre-completo"
+                      className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
+                    >
                       Nombre completo *
                     </label>
                     <input
+                      id="cliente-nombre-completo"
                       type="text"
                       required
+                      aria-required="true"
                       value={form.Nombre}
                       onChange={(e) => setForm({ ...form, Nombre: e.target.value })}
                       placeholder="Nombre y apellido"
                       className="dinky-input-paper w-full px-3 py-2 text-sm"
                     />
-                    <p className="text-[11px] text-[#55534D] mt-1">
+                    <p className="text-[11px] text-[var(--color-texto-oscuro-suave)] mt-1">
                       Se guarda y exporta igual que en la Cédula y el ritual.
                     </p>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label
+                      htmlFor="cliente-correo-unico"
+                      className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
+                    >
                       Correo (único) *
                     </label>
                     <input
+                      id="cliente-correo-unico"
                       type="email"
                       required
+                      aria-required="true"
                       value={form.Correo}
                       onChange={(e) => setForm({ ...form, Correo: e.target.value })}
                       className="dinky-input-paper w-full px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                       Teléfono
                     </label>
                     <TelefonoInput
@@ -1449,7 +1482,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                       Número de cédula
                     </label>
                     <input
@@ -1462,13 +1495,13 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 </div>
               </section>
 
-              <section className="space-y-3 border-t border-[#181818]/15 pt-4">
-                <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[#181818]">
+              <section className="space-y-3 border-t border-[var(--color-texto-oscuro)]/15 pt-4">
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
                   Datos personales
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                       Edad
                     </label>
                     <input
@@ -1482,7 +1515,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                       Género
                     </label>
                     <select
@@ -1499,7 +1532,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                       Canal de captación
                     </label>
                     <select
@@ -1526,7 +1559,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       <div className="mt-2">
                         <label
                           htmlFor="cliente-canal-otro"
-                          className="block text-[11px] font-medium text-[#55534D] mb-1"
+                          className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1"
                         >
                           ¿Cuál?
                         </label>
@@ -1551,7 +1584,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     )}
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                       Tipo de cliente
                     </label>
                     <select
@@ -1571,18 +1604,18 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 </div>
               </section>
 
-              <section className="space-y-3 border-t border-[#181818]/15 pt-4">
-                <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[#181818]">
+              <section className="space-y-3 border-t border-[var(--color-texto-oscuro)]/15 pt-4">
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
                   Bioseguridad
                 </h3>
                 <div
                   className={`p-3.5 rounded-[4px] border ${
                     form.Alergias.trim()
                       ? 'dinky-paper-inset'
-                      : 'bg-[#FFFBEB] border-[#D97706]'
+                      : 'bg-[var(--color-advertencia-fondo)] border-[var(--color-advertencia-media)]'
                   }`}
                 >
-                  <label className="block text-xs font-medium text-[#181818] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                     Alergias
                   </label>
                   <input
@@ -1593,40 +1626,40 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     className="dinky-input-paper w-full px-3 py-2 text-sm"
                   />
                   {!form.Alergias.trim() && (
-                    <p className="mt-1.5 text-xs text-[#B45309] font-medium">
+                    <p className="mt-1.5 text-xs text-[var(--color-advertencia)] font-medium">
                       Sin alergias declaradas
                     </p>
                   )}
                 </div>
 
                 <div className="p-4 dinky-paper-inset rounded-[4px] space-y-2">
-                  <p className="text-xs text-[#55534D] leading-relaxed">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
                     {CONSENTIMIENTO_TEXTO}
                   </p>
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2">
-                    <label className="inline-flex items-center gap-2.5 cursor-pointer text-sm font-medium text-[#181818]">
+                    <label className="inline-flex items-center gap-2.5 cursor-pointer text-sm font-medium text-[var(--color-texto-oscuro)]">
                       <input
                         type="checkbox"
                         checked={form.Consentimiento}
                         onChange={(e) => toggleConsentimiento(e.target.checked)}
-                        className="w-4 h-4 accent-[#9E2A2B] rounded"
+                        className="w-4 h-4 accent-[var(--color-acento-secundario)] rounded"
                       />
                       Consentimiento aceptado
                     </label>
-                    <span className="text-xs font-mono text-[#55534D] tabular-nums">
+                    <span className="text-xs font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums">
                       Fecha de aceptación: {formatearFecha(form.Timestamp_consentimiento)}
                     </span>
                   </div>
                 </div>
               </section>
 
-              <section className="space-y-3 border-t border-[#181818]/15 pt-4">
-                <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[#181818]">
+              <section className="space-y-3 border-t border-[var(--color-texto-oscuro)]/15 pt-4">
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
                   Preferencias
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                       Estilo deseado
                     </label>
                     <select
@@ -1646,7 +1679,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                       Color deseado
                     </label>
                     <select
@@ -1666,7 +1699,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                       Nivel de detalle deseado
                     </label>
                     <select
@@ -1686,7 +1719,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                       Imagen de referencia (URL)
                     </label>
                     <input
@@ -1701,7 +1734,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-[#181818] mb-1">
+                    <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                       Notas
                     </label>
                     <textarea
@@ -1715,23 +1748,23 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               </section>
 
               {errorForm && (
-                <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
+                <div className="p-3 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]">
                   {errorForm}
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#181818]/15">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--color-texto-oscuro)]/15">
                 <button
                   type="button"
                   onClick={() => setModalAbierto(false)}
-                  className="px-4 py-2 text-sm font-medium text-[#55534D] hover:text-[#181818] whitespace-nowrap"
+                  className="px-4 py-2 text-sm font-medium text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] whitespace-nowrap"
                 >
                   Cancelar
                 </button>
                 <DinkyMotionButton
                   type="submit"
                   disabled={guardando}
-                  className="px-5 py-2 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] disabled:opacity-60 transition-colors whitespace-nowrap"
+                  className="px-5 py-2 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] disabled:opacity-60 transition-colors whitespace-nowrap"
                 >
                   {guardando
                     ? 'Guardando...'
@@ -1746,7 +1779,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       )}
       {/* Modal de confirmación para eliminar cliente */}
       {modalEliminarAbierto && clienteActivo && (
-        <div className="fixed inset-0 z-50 bg-[#141517]/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[var(--color-fondo-oscuro)]/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div
             role="dialog"
             aria-modal="true"
@@ -1755,19 +1788,19 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
           >
             <BinderClip />
             <div className="flex items-start gap-3">
-              <div className="p-2 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-[#991B1B] shrink-0">
+              <div className="p-2 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-[var(--color-error)] shrink-0">
                 <Trash2 className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="space-y-1">
                 <h2
                   id="modal-eliminar-cliente-titulo"
-                  className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]"
+                  className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]"
                 >
                   Eliminar cliente
                 </h2>
-                <p className="text-sm text-[#55534D] leading-relaxed">
-                  ¿Eliminar a <strong className="text-[#181818]">{clienteActivo.Nombre}</strong>? Se borrarán también sus{' '}
-                  <strong className="font-mono tabular-nums text-[#181818]">
+                <p className="text-sm text-[var(--color-texto-oscuro-suave)] leading-relaxed">
+                  ¿Eliminar a <strong className="text-[var(--color-texto-oscuro)]">{clienteActivo.Nombre}</strong>? Se borrarán también sus{' '}
+                  <strong className="font-mono tabular-nums text-[var(--color-texto-oscuro)]">
                     {sesionesClienteActivo.length}
                   </strong>{' '}
                   sesiones. No se puede deshacer.
@@ -1776,17 +1809,20 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             </div>
 
             {errorEliminar && (
-              <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
+              <div
+                role="alert"
+                className="p-3 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]"
+              >
                 {errorEliminar}
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#181818]/15">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--color-texto-oscuro)]/15">
               <DinkyMotionButton
                 type="button"
                 disabled={eliminandoCliente}
                 onClick={() => setModalEliminarAbierto(false)}
-                className="px-4 py-2 border border-[#181818]/20 bg-[#F4F1EA] text-xs sm:text-sm font-medium text-[#181818] hover:bg-[#E6DEC8] rounded-[4px] disabled:opacity-60 transition-colors whitespace-nowrap"
+                className="px-4 py-2 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] text-xs sm:text-sm font-medium text-[var(--color-texto-oscuro)] hover:bg-[var(--color-papel)] rounded-[4px] disabled:opacity-60 transition-colors whitespace-nowrap"
               >
                 Cancelar
               </DinkyMotionButton>
@@ -1794,7 +1830,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 type="button"
                 disabled={eliminandoCliente}
                 onClick={() => void handleConfirmarEliminarCliente()}
-                className="px-4 py-2 bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F5F5F3] text-xs sm:text-sm font-semibold rounded-[4px] disabled:opacity-60 transition-colors whitespace-nowrap"
+                className="px-4 py-2 bg-[var(--color-error)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs sm:text-sm font-semibold rounded-[4px] disabled:opacity-60 transition-colors whitespace-nowrap"
               >
                 {eliminandoCliente ? 'Eliminando...' : 'Eliminar definitivamente'}
               </DinkyMotionButton>

@@ -10,87 +10,18 @@ import {
 import { exportarBackupCompletoFirestore } from '../services/dinkyDb';
 import { type BackupExportResult } from '../types/dinky';
 import { BinderClip, DinkyMotionButton, MetalBadge } from './DinkyMotifs';
-
-export const ULTIMO_BACKUP_STORAGE_KEY = 'dinky_ultimo_backup_manual_v1';
-export const BACKUP_AVISO_SILENCIADO_KEY =
-  'dinky_backup_aviso_silenciado_hasta_v1';
-const SIETE_DIAS_MS = 7 * 86_400_000;
-
-export interface UltimoBackupGuardado {
-  exportadoEn: string;
-  nombreArchivo: string;
-  conteos: BackupExportResult['conteos'];
-}
-
-export function leerUltimoBackupLocal(): UltimoBackupGuardado | null {
-  try {
-    const raw = window.localStorage.getItem(ULTIMO_BACKUP_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<UltimoBackupGuardado>;
-    if (!parsed.exportadoEn || !parsed.nombreArchivo || !parsed.conteos) {
-      return null;
-    }
-    return parsed as UltimoBackupGuardado;
-  } catch {
-    return null;
-  }
-}
-
-function guardarUltimoBackupLocal(info: UltimoBackupGuardado): void {
-  try {
-    window.localStorage.setItem(
-      ULTIMO_BACKUP_STORAGE_KEY,
-      JSON.stringify(info),
-    );
-  } catch {
-    // Ignorar error de almacenamiento local
-  }
-}
-
-export function silenciarAvisoBackupUnaSemana(ahoraMs: number = Date.now()): void {
-  try {
-    window.localStorage.setItem(
-      BACKUP_AVISO_SILENCIADO_KEY,
-      String(ahoraMs + SIETE_DIAS_MS),
-    );
-  } catch {
-    // Ignorar error de almacenamiento local
-  }
-}
-
-function limpiarSilencioAvisoBackup(): void {
-  try {
-    window.localStorage.removeItem(BACKUP_AVISO_SILENCIADO_KEY);
-  } catch {
-    // Ignorar error de almacenamiento local
-  }
-}
-
-export function debeMostrarAvisoBackupSemanal(
-  ahoraMs: number = Date.now(),
-): boolean {
-  try {
-    const rawHasta = window.localStorage.getItem(BACKUP_AVISO_SILENCIADO_KEY);
-    if (rawHasta) {
-      const hasta = Number(rawHasta);
-      if (Number.isFinite(hasta) && hasta > ahoraMs) {
-        return false;
-      }
-    }
-  } catch {
-    // Ignorar error de lectura local
-  }
-  const ultimo = leerUltimoBackupLocal();
-  if (!ultimo?.exportadoEn) return true;
-  const ms = Date.parse(ultimo.exportadoEn);
-  if (!Number.isFinite(ms)) return true;
-  return ahoraMs - ms > SIETE_DIAS_MS;
-}
+import { formatFechaHora } from '../utils/formatoRegional';
+import {
+  guardarUltimoBackupLocal,
+  leerUltimoBackupLocal,
+  limpiarSilencioAvisoBackup,
+  type UltimoBackupGuardado,
+} from '../utils/backupLocal';
+import { useTranslation } from '../i18n';
+import { BRAND_CONFIG } from '../config/marca';
 
 function formatearFechaHora(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('es-VE', {
+  return formatFechaHora(iso, undefined, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -221,6 +152,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
   onAutoExportarConsumido,
   onBackupCompletado,
 }) => {
+  useTranslation();
   const [exportando, setExportando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ultimoExport, setUltimoExport] = useState<UltimoBackupGuardado | null>(
@@ -298,19 +230,19 @@ export const BackupView: React.FC<BackupViewProps> = ({
     <section className="dinky-paper-sheet p-6 sm:p-8 space-y-6">
       <BinderClip />
 
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[#181818]/15 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[var(--color-texto-oscuro)]/15 pb-5">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
             <HardDriveDownload
-              className="w-5 h-5 text-[#9E2A2B]"
+              className="w-5 h-5 text-[var(--color-acento-secundario)]"
               aria-hidden="true"
             />
-            <h2 className="font-heading text-xl font-semibold uppercase tracking-wide text-[#181818]">
+            <h2 className="font-heading text-xl font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               Respaldo manual de datos
             </h2>
             <MetalBadge label="Spark · Sin Service Account" tono="ok" />
           </div>
-          <p className="text-xs text-[#55534D] mt-1.5 leading-relaxed max-w-2xl">
+          <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-1.5 leading-relaxed max-w-2xl">
             Exporta una copia completa en formato JSON directamente desde tu sesión autenticada de tatuador usando el SDK cliente de Firestore.
           </p>
         </div>
@@ -319,7 +251,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
           type="button"
           disabled={exportando}
           onClick={() => void handleExportarDatos()}
-          className="px-5 py-2.5 bg-[#181818] hover:bg-[#2A2C30] text-[#F5F5F3] text-sm font-medium rounded-[4px] disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap self-start"
+          className="px-5 py-2.5 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-borde)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap self-start"
         >
           <Download className="w-4 h-4" aria-hidden="true" />
           {exportando ? 'Exportando datos...' : 'Exportar ahora'}
@@ -330,19 +262,19 @@ export const BackupView: React.FC<BackupViewProps> = ({
         role="note"
         className={`p-4 rounded-[4px] border text-xs leading-relaxed flex items-start gap-3 ${
           !ultimoExport || (diasDesdeUltimo !== null && diasDesdeUltimo >= 7)
-            ? 'bg-[#FFFBEB] border-[#F59E0B] text-[#92400E]'
-            : 'bg-[#F4F1EA] border-[#181818]/20 text-[#181818]'
+            ? 'bg-[var(--color-advertencia-fondo)] border-[var(--color-advertencia-media)] text-[var(--color-advertencia)]'
+            : 'bg-[var(--color-papel-claro)] border-[var(--color-texto-oscuro)]/20 text-[var(--color-texto-oscuro)]'
         }`}
       >
-        <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#9E2A2B]" aria-hidden="true" />
+        <Info className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
         <div className="space-y-1">
           <p className="font-semibold">
             Este backup es manual. Hazlo cada semana. Guárdalo en un lugar seguro (Google Drive, disco externo, etc.).
           </p>
           {ultimoExport ? (
-            <p className="text-[#55534D]">
+            <p className="text-[var(--color-texto-oscuro-suave)]">
               Último respaldo en este navegador:{' '}
-              <strong className="text-[#181818]">
+              <strong className="text-[var(--color-texto-oscuro)]">
                 {formatearFechaHora(ultimoExport.exportadoEn)}
               </strong>{' '}
               (<span className="font-mono">{ultimoExport.nombreArchivo}</span>)
@@ -351,9 +283,9 @@ export const BackupView: React.FC<BackupViewProps> = ({
                 : ''}
             </p>
           ) : (
-            <p className="text-[#55534D]">
+            <p className="text-[var(--color-texto-oscuro-suave)]">
               Aún no registras una descarga en este navegador. Haz clic en <strong>Exportar ahora</strong> para generar tu primer respaldo{' '}
-              <span className="font-mono">dinky-backup-YYYY-MM-DD.json</span>.
+              <span className="font-mono">{`${BRAND_CONFIG.slugInvitacion}-backup-YYYY-MM-DD.json`}</span>.
             </p>
           )}
         </div>
@@ -362,7 +294,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
       {descargaReciente && (
         <div
           role="status"
-          className="p-3.5 bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] text-xs text-[#166534] flex items-center gap-2.5"
+          className="p-3.5 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] text-xs text-[var(--color-exito)] flex items-center gap-2.5"
         >
           <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>
@@ -373,14 +305,14 @@ export const BackupView: React.FC<BackupViewProps> = ({
       )}
 
       {error && (
-        <div className="p-3.5 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
+        <div className="p-3.5 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]">
           {error}
         </div>
       )}
 
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
-          <Database className="w-4 h-4 text-[#55534D]" aria-hidden="true" />
+        <div className="flex items-center gap-2 text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
+          <Database className="w-4 h-4 text-[var(--color-texto-oscuro-suave)]" aria-hidden="true" />
           <span>Colecciones incluidas en la exportación</span>
         </div>
 
@@ -390,19 +322,19 @@ export const BackupView: React.FC<BackupViewProps> = ({
             return (
               <div
                 key={col.clave}
-                className="dinky-paper-inset p-3.5 border border-[#181818]/15 space-y-1"
+                className="dinky-paper-inset p-3.5 border border-[var(--color-texto-oscuro)]/15 space-y-1"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#181818]">
+                  <span className="text-xs font-semibold text-[var(--color-texto-oscuro)]">
                     {col.titulo}
                   </span>
                   {typeof total === 'number' && (
-                    <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-white/80 border border-[#181818]/15 text-[#181818] tabular-nums">
+                    <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-white/80 border border-[var(--color-texto-oscuro)]/15 text-[var(--color-texto-oscuro)] tabular-nums">
                       {total}
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-[#55534D] leading-relaxed">
+                <p className="text-[11px] text-[var(--color-texto-oscuro-suave)] leading-relaxed">
                   {col.descripcion}
                 </p>
               </div>
@@ -411,8 +343,8 @@ export const BackupView: React.FC<BackupViewProps> = ({
         </div>
       </div>
 
-      <div className="pt-3 border-t border-[#181818]/15 flex items-start gap-2.5 text-[11px] text-[#55534D] leading-relaxed">
-        <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#55534D]" aria-hidden="true" />
+      <div className="pt-3 border-t border-[var(--color-texto-oscuro)]/15 flex items-start gap-2.5 text-[11px] text-[var(--color-texto-oscuro-suave)] leading-relaxed">
+        <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-texto-oscuro-suave)]" aria-hidden="true" />
         <span>
           El archivo se genera localmente en tu navegador con tu sesión verificada, sin usar credenciales de servidor ni llaves Service Account, y respeta íntegramente las reglas de seguridad de Firestore.
         </span>

@@ -310,18 +310,18 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
       <div className="dinky-paper-sheet relative w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 sm:p-7 space-y-5">
         <BinderClip align="right" />
 
-        <div className="flex items-start justify-between gap-3 border-b border-[#181818]/15 pb-3">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-3">
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#9E2A2B] font-semibold">
+            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--color-acento-secundario)] font-semibold">
               Sincronización manual verificada
             </div>
             <h2
               id="titulo-importar-invitacion"
-              className="font-heading text-lg sm:text-xl font-bold uppercase tracking-wide text-[#181818] mt-0.5"
+              className="font-heading text-lg sm:text-xl font-bold uppercase tracking-wide text-[var(--color-texto-oscuro)] mt-0.5"
             >
               Importar desde WhatsApp o Correo
             </h2>
-            <p className="text-xs text-[#55534D] mt-1 leading-relaxed">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-1 leading-relaxed">
               Pega el mensaje completo que te envió el cliente (o sube el archivo <strong>.txt</strong> / <strong>.json</strong>) para crear su ficha y sesión pendiente en un clic sin duplicados ni cruces.
             </p>
           </div>
@@ -330,7 +330,7 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
             disabled={importando}
             onClick={onCerrar}
             aria-label="Cerrar importador"
-            className="p-1.5 text-[#55534D] hover:text-[#181818] rounded-[4px] hover:bg-[#181818]/10 transition-colors"
+            className="p-1.5 text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] rounded-[4px] hover:bg-[var(--color-texto-oscuro)]/10 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -340,7 +340,7 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="texto-importar-dinky"
-              className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]"
+              className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]"
             >
               Mensaje o bloque [DINKY-DATA:...]
             </label>
@@ -355,9 +355,9 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="px-3 py-1.5 border border-[#181818]/25 bg-white hover:bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 transition-colors"
+                className="px-3 py-1.5 border border-[var(--color-texto-oscuro)]/25 bg-white hover:bg-[var(--color-papel-claro)] text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] inline-flex items-center gap-1.5 transition-colors"
               >
-                <FileUp className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
+                <FileUp className="w-3.5 h-3.5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
                 Subir .txt / .json
               </button>
             </div>
@@ -379,7 +379,7 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
         {resultadoParseo && !resultadoParseo.ok && (
           <div
             role="alert"
-            className="p-3.5 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B] flex items-start gap-2"
+            className="p-3.5 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)] flex items-start gap-2"
           >
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{resultadoParseo.error}</span>
@@ -392,7 +392,7 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
             {bloqueadoPorCruce ? (
               <div
                 role="alert"
-                className="p-3.5 bg-[#FEF2F2] border border-[#9E2A2B]/50 rounded-[4px] text-xs text-[#991B1B] flex items-start gap-2.5"
+                className="p-3.5 bg-[var(--color-error-fondo)] border border-[var(--color-acento-secundario)]/50 rounded-[4px] text-xs text-[var(--color-error)] flex items-start gap-2.5"
               >
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="space-y-1">
@@ -411,7 +411,7 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
                 </div>
               </div>
             ) : esOtroArtista && esDueno ? (
-              <div className="p-3.5 bg-[#FFFBEB] border border-[#D97706]/50 rounded-[4px] text-xs text-[#92400E] flex items-start gap-2.5">
+              <div className="p-3.5 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)]/50 rounded-[4px] text-xs text-[var(--color-advertencia)] flex items-start gap-2.5">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <p>
                   Este enlace pertenece a{' '}
@@ -429,10 +429,10 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
             <div
               className={`p-3 rounded-[4px] border text-xs flex items-start gap-2 ${
                 sesionPorActualizar
-                  ? 'bg-[#EFF6FF] border-[#93C5FD] text-[#1E40AF]'
+                  ? 'bg-[var(--color-info-fondo)] border-[var(--color-info-borde)] text-[var(--color-info)]'
                   : clienteExistente
-                    ? 'bg-[#FFFBEB] border-[#D97706]/40 text-[#92400E]'
-                    : 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
+                    ? 'bg-[var(--color-advertencia-fondo)] border-[var(--color-advertencia-media)]/40 text-[var(--color-advertencia)]'
+                    : 'bg-[var(--color-exito-fondo)] border-[var(--color-exito-borde)] text-[var(--color-exito)]'
               }`}
             >
               {sesionPorActualizar ? (
@@ -468,14 +468,14 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
 
             {/* Vista previa */}
             <div className="dinky-paper-inset p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#181818]/10 pb-2">
-                <div className="flex items-center gap-1.5 text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
-                  <Sparkles className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-texto-oscuro)]/10 pb-2">
+                <div className="flex items-center gap-1.5 text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
                   {paquete.actualizacion
                     ? 'Actualización unificada verificada'
                     : 'Vista previa verificada'}
                 </div>
-                <div className="text-[11px] font-mono text-[#55534D]">
+                <div className="text-[11px] font-mono text-[var(--color-texto-oscuro-suave)]">
                   {paquete.idEnvio ? `Ref. ${paquete.idEnvio} · ` : ''}
                   Origen: {paquete.invitacion.codigo || 'directo'}
                   {paquete.invitacion.artistaNombre
@@ -486,29 +486,29 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
 
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
                 <div>
-                  <dt className="text-[#55534D]">Cliente</dt>
-                  <dd className="font-semibold text-[#181818]">
+                  <dt className="text-[var(--color-texto-oscuro-suave)]">Cliente</dt>
+                  <dd className="font-semibold text-[var(--color-texto-oscuro)]">
                     {paquete.cliente.nombre || 'Sin nombre'}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[#55534D]">Correo</dt>
-                  <dd className="font-medium text-[#181818] break-all">
+                  <dt className="text-[var(--color-texto-oscuro-suave)]">Correo</dt>
+                  <dd className="font-medium text-[var(--color-texto-oscuro)] break-all">
                     {paquete.cliente.correo || 'No incluido'}
                   </dd>
                 </div>
                 {paquete.cliente.telefono && (
                   <div>
-                    <dt className="text-[#55534D]">Teléfono</dt>
-                    <dd className="font-medium text-[#181818]">
+                    <dt className="text-[var(--color-texto-oscuro-suave)]">Teléfono</dt>
+                    <dd className="font-medium text-[var(--color-texto-oscuro)]">
                       {paquete.cliente.telefono}
                     </dd>
                   </div>
                 )}
                 {paquete.diagnostico?.arquetipo && (
                   <div>
-                    <dt className="text-[#55534D]">Arquetipo</dt>
-                    <dd className="font-semibold text-[#9E2A2B]">
+                    <dt className="text-[var(--color-texto-oscuro-suave)]">Arquetipo</dt>
+                    <dd className="font-semibold text-[var(--color-acento-secundario)]">
                       {paquete.diagnostico.arquetipo}
                       {paquete.diagnostico.estilo
                         ? ` · ${paquete.diagnostico.estilo}`
@@ -521,8 +521,8 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
                   paquete.ritual.bloqueIII ||
                   paquete.ritual.bloqueIV) && (
                   <div className="sm:col-span-2">
-                    <dt className="text-[#55534D]">Cartas elegidas</dt>
-                    <dd className="font-medium text-[#181818]">
+                    <dt className="text-[var(--color-texto-oscuro-suave)]">Cartas elegidas</dt>
+                    <dd className="font-medium text-[var(--color-texto-oscuro)]">
                       {[
                         paquete.ritual.bloqueI,
                         paquete.ritual.bloqueII,
@@ -536,43 +536,43 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
                 )}
                 {paquete.cita.fechaTentativa && (
                   <div>
-                    <dt className="text-[#55534D]">Fecha tentativa</dt>
-                    <dd className="font-medium text-[#181818]">
+                    <dt className="text-[var(--color-texto-oscuro-suave)]">Fecha tentativa</dt>
+                    <dd className="font-medium text-[var(--color-texto-oscuro)]">
                       {paquete.cita.fechaTentativa}
                     </dd>
                   </div>
                 )}
                 {paquete.cita.zona && (
                   <div>
-                    <dt className="text-[#55534D]">Zona</dt>
-                    <dd className="font-medium text-[#181818]">
+                    <dt className="text-[var(--color-texto-oscuro-suave)]">Zona</dt>
+                    <dd className="font-medium text-[var(--color-texto-oscuro)]">
                       {paquete.cita.zona}
                     </dd>
                   </div>
                 )}
                 {paquete.cita.rangoPresupuesto && (
                   <div>
-                    <dt className="text-[#55534D]">Presupuesto</dt>
-                    <dd className="font-medium text-[#181818]">
+                    <dt className="text-[var(--color-texto-oscuro-suave)]">Presupuesto</dt>
+                    <dd className="font-medium text-[var(--color-texto-oscuro)]">
                       {paquete.cita.rangoPresupuesto}
                     </dd>
                   </div>
                 )}
                 {paquete.cita.idea && (
                   <div className="sm:col-span-2">
-                    <dt className="text-[#55534D]">Idea</dt>
-                    <dd className="text-[#181818]">{paquete.cita.idea}</dd>
+                    <dt className="text-[var(--color-texto-oscuro-suave)]">Idea</dt>
+                    <dd className="text-[var(--color-texto-oscuro)]">{paquete.cita.idea}</dd>
                   </div>
                 )}
               </dl>
 
               {(!paquete.cliente.correo || !paquete.cliente.nombre) && (
-                <div className="pt-2 border-t border-[#181818]/10 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="pt-2 border-t border-[var(--color-texto-oscuro)]/10 grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {!paquete.cliente.nombre && (
                     <div>
                       <label
                         htmlFor="import-nombre-manual"
-                        className="block text-[11px] font-medium text-[#181818] mb-1"
+                        className="block text-[11px] font-medium text-[var(--color-texto-oscuro)] mb-1"
                       >
                         Completar nombre del cliente
                       </label>
@@ -590,7 +590,7 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
                     <div>
                       <label
                         htmlFor="import-correo-manual"
-                        className="block text-[11px] font-medium text-[#181818] mb-1"
+                        className="block text-[11px] font-medium text-[var(--color-texto-oscuro)] mb-1"
                       >
                         Completar correo electrónico
                       </label>
@@ -613,18 +613,18 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
         {errorGuardado && (
           <div
             role="alert"
-            className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]"
+            className="p-3 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]"
           >
             {errorGuardado}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-[#181818]/15">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-[var(--color-texto-oscuro)]/15">
           <button
             type="button"
             disabled={importando}
             onClick={onCerrar}
-            className="px-4 py-2 border border-[#181818]/25 bg-white hover:bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] transition-colors disabled:opacity-50"
+            className="px-4 py-2 border border-[var(--color-texto-oscuro)]/25 bg-white hover:bg-[var(--color-papel-claro)] text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] transition-colors disabled:opacity-50"
           >
             Cancelar
           </button>
@@ -632,7 +632,7 @@ export const ImportarInvitacionModal: React.FC<ImportarInvitacionModalProps> = (
             type="button"
             disabled={!paquete || bloqueadoPorCruce || importando}
             onClick={() => void handleConfirmarImportacion()}
-            className="px-5 py-2 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-xs sm:text-sm font-semibold rounded-[4px] inline-flex items-center gap-2 transition-colors disabled:opacity-50"
+            className="px-5 py-2 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs sm:text-sm font-semibold rounded-[4px] inline-flex items-center gap-2 transition-colors disabled:opacity-50"
           >
             {importando ? (
               <>

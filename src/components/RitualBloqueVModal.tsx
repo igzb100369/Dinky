@@ -229,11 +229,11 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="ritual-bloque-v-titulo"
-      className="no-print fixed inset-0 z-50 bg-[#141517]/88 backdrop-blur-sm overflow-y-auto px-4 py-6 sm:py-12 flex items-start sm:items-center justify-center"
+      className="no-print fixed inset-0 z-50 bg-[var(--color-fondo-oscuro)]/88 backdrop-blur-sm overflow-y-auto px-4 py-6 sm:py-12 flex items-start sm:items-center justify-center"
     >
-      <div className="w-full max-w-2xl bg-[#232629] text-[#F5F5F3] border border-[#6E7378]/60 rounded-[4px] shadow-[0_14px_28px_rgba(0,0,0,0.55)] p-6 sm:p-9 space-y-7">
+      <div className="w-full max-w-2xl bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] border border-[var(--color-borde)]/60 rounded-[4px] shadow-[0_14px_28px_rgba(0,0,0,0.55)] p-6 sm:p-9 space-y-7">
         {/* Cabecera y barra de progreso */}
-        <header className="space-y-4 border-b border-[#6E7378]/40 pb-5">
+        <header className="space-y-4 border-b border-[var(--color-borde)]/40 pb-5">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="carta0-scene w-14 sm:w-16 aspect-[385/600] shrink-0">
@@ -249,14 +249,14 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                   style={{ transformStyle: 'preserve-3d' }}
                   className="relative w-full h-full"
                 >
-                  <div className="carta0-face absolute inset-0 rounded-[4px] overflow-hidden border border-[#C87D55]/60">
+                  <div className="carta0-face absolute inset-0 rounded-[4px] overflow-hidden border border-[var(--color-cobre)]/60">
                     <img
                       src="/cartas/reverso.jpg"
                       alt={`Reverso oficial ${BRAND_CONFIG.nombreCorto}`}
                       className="w-full h-full object-fill block"
                     />
                   </div>
-                  <div className="carta0-face carta0-face-front absolute inset-0 rounded-[4px] overflow-hidden border border-[#C87D55]/75">
+                  <div className="carta0-face carta0-face-front absolute inset-0 rounded-[4px] overflow-hidden border border-[var(--color-cobre)]/75">
                     <img
                       src={
                         paso === 1
@@ -269,12 +269,12 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                       }
                       alt={
                         paso === 1
-                          ? 'XVII El Detalle'
+                          ? 'Carta XVII El Detalle: el rasgo específico que sostiene la pieza'
                           : paso === 2
-                            ? 'XVIII El Origen'
+                            ? 'Carta XVIII El Origen: de dónde nace el significado del tatuaje'
                             : paso === 3
-                              ? 'XIX La Transformación'
-                              : 'XX El Nombre'
+                              ? 'Carta XIX La Transformación: cómo cambia el símbolo en la piel'
+                              : 'Carta XX El Nombre: palabra o título que define la obra'
                       }
                       className="w-full h-full object-cover block"
                     />
@@ -282,16 +282,16 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                 </motion.div>
               </div>
               <div className="space-y-1 min-w-0">
-                <div className="text-xs text-[#D4A373] flex flex-wrap items-center gap-2 tabular-nums">
-                  <span className="font-semibold text-[#E2B48A]">
+                <div className="text-xs text-[var(--color-acento)] flex flex-wrap items-center gap-2 tabular-nums">
+                  <span className="font-semibold text-[var(--color-acento-claro)]">
                     Pregunta {paso} de 4
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="text-[#B8BCC2]">{nombreCliente}</span>
+                  <span className="text-[var(--color-texto-claro-suave)]">{nombreCliente}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono text-[#B8BCC2]">{sesionId}</span>
+                  <span className="font-mono text-[var(--color-texto-claro-suave)]">{sesionId}</span>
                 </div>
-                <p className="text-xs font-heading uppercase tracking-wider text-[#B8BCC2]">
+                <p className="text-xs font-heading uppercase tracking-wider text-[var(--color-texto-claro-suave)]">
                   Ritual de cierre · Bloque V ·{' '}
                   {paso === 1
                     ? 'XVII El Detalle'
@@ -309,18 +309,18 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
               disabled={guardando}
               onClick={onCerrar}
               aria-label="Cerrar ritual"
-              className="p-1.5 text-[#B8BCC2] hover:text-[#F5F5F3] border border-[#6E7378]/50 hover:border-[#F5F5F3]/50 rounded-[4px] transition-colors disabled:opacity-50 shrink-0"
+              className="p-1.5 text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] border border-[var(--color-borde)]/50 hover:border-[var(--color-texto-claro)]/50 rounded-[4px] transition-colors disabled:opacity-50 shrink-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </DinkyMotionButton>
           </div>
 
           <div
-            className="w-full h-1.5 bg-[#141517] rounded-full overflow-hidden border border-[#6E7378]/30"
+            className="w-full h-1.5 bg-[var(--color-fondo-oscuro)] rounded-full overflow-hidden border border-[var(--color-borde)]/30"
             aria-hidden="true"
           >
             <div
-              className="h-full bg-[#C87D55] transition-all duration-300"
+              className="h-full bg-[var(--color-cobre)] transition-all duration-300"
               style={{ width: `${(paso / 4) * 100}%` }}
             />
           </div>
@@ -351,7 +351,7 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
               <div className="space-y-5">
                 <h2
                   id="ritual-bloque-v-titulo"
-                  className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[#F5F5F3] leading-snug"
+                  className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[var(--color-texto-claro)] leading-snug"
                 >
                   ¿Dónde está el detalle de la figura?
                 </h2>
@@ -367,25 +367,25 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                         whileHover={reducedMotion ? undefined : { y: -3 }}
                         whileTap={reducedMotion ? undefined : { scale: 0.98 }}
                         onClick={() => seleccionarYAvanzar('detalle', op.valor, 2)}
-                        className={`p-5 text-left border rounded-[4px] transition-colors flex flex-col justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2B48A] ${
+                        className={`p-5 text-left border rounded-[4px] transition-colors flex flex-col justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-acento-claro)] ${
                           seleccionado
-                            ? 'border-[#C87D55] bg-[#C87D55]/20 text-[#F5F5F3] shadow-[0_0_18px_rgba(200,125,85,0.22)]'
-                            : 'border-[#6E7378]/50 bg-[#141517] text-[#F5F5F3] hover:border-[#C87D55]/75 hover:bg-[#1B1D21]'
+                            ? 'border-[var(--color-cobre)] bg-[var(--color-cobre)]/20 text-[var(--color-texto-claro)] shadow-[0_0_18px_rgba(200,125,85,0.22)]'
+                            : 'border-[var(--color-borde)]/50 bg-[var(--color-fondo-oscuro)] text-[var(--color-texto-claro)] hover:border-[var(--color-cobre)]/75 hover:bg-[var(--color-fondo-elevado)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-3">
-                          <span className="font-display text-base font-semibold uppercase tracking-wide text-[#F5F5F3]">
+                          <span className="font-display text-base font-semibold uppercase tracking-wide text-[var(--color-texto-claro)]">
                             {op.valor}
                           </span>
                           {seleccionado && (
                             <CheckCircle2
-                              className="w-4 h-4 text-[#E2B48A] shrink-0"
+                              className="w-4 h-4 text-[var(--color-acento-claro)] shrink-0"
                               aria-hidden="true"
                             />
                           )}
                         </div>
                         {op.descripcion && (
-                          <p className="text-xs sm:text-sm text-[#B8BCC2] leading-relaxed">
+                          <p className="text-xs sm:text-sm text-[var(--color-texto-claro-suave)] leading-relaxed">
                             {op.descripcion}
                           </p>
                         )}
@@ -400,7 +400,7 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
               <div className="space-y-5">
                 <h2
                   id="ritual-bloque-v-titulo"
-                  className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[#F5F5F3] leading-snug"
+                  className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[var(--color-texto-claro)] leading-snug"
                 >
                   ¿De dónde viene la imagen?
                 </h2>
@@ -416,25 +416,25 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                         whileHover={reducedMotion ? undefined : { y: -3 }}
                         whileTap={reducedMotion ? undefined : { scale: 0.98 }}
                         onClick={() => seleccionarYAvanzar('origen', op.valor, 3)}
-                        className={`p-5 text-left border rounded-[4px] transition-colors flex items-start justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2B48A] ${
+                        className={`p-5 text-left border rounded-[4px] transition-colors flex items-start justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-acento-claro)] ${
                           seleccionado
-                            ? 'border-[#C87D55] bg-[#C87D55]/20 text-[#F5F5F3] shadow-[0_0_18px_rgba(200,125,85,0.22)]'
-                            : 'border-[#6E7378]/50 bg-[#141517] text-[#F5F5F3] hover:border-[#C87D55]/75 hover:bg-[#1B1D21]'
+                            ? 'border-[var(--color-cobre)] bg-[var(--color-cobre)]/20 text-[var(--color-texto-claro)] shadow-[0_0_18px_rgba(200,125,85,0.22)]'
+                            : 'border-[var(--color-borde)]/50 bg-[var(--color-fondo-oscuro)] text-[var(--color-texto-claro)] hover:border-[var(--color-cobre)]/75 hover:bg-[var(--color-fondo-elevado)]'
                         }`}
                       >
                         <div className="space-y-1">
-                          <div className="font-display text-base font-semibold uppercase tracking-wide text-[#F5F5F3]">
+                          <div className="font-display text-base font-semibold uppercase tracking-wide text-[var(--color-texto-claro)]">
                             {op.valor}
                           </div>
                           {op.descripcion && (
-                            <p className="text-xs sm:text-sm text-[#B8BCC2] leading-relaxed">
+                            <p className="text-xs sm:text-sm text-[var(--color-texto-claro-suave)] leading-relaxed">
                               {op.descripcion}
                             </p>
                           )}
                         </div>
                         {seleccionado && (
                           <CheckCircle2
-                            className="w-4 h-4 text-[#E2B48A] shrink-0 mt-1"
+                            className="w-4 h-4 text-[var(--color-acento-claro)] shrink-0 mt-1"
                             aria-hidden="true"
                           />
                         )}
@@ -449,7 +449,7 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
               <div className="space-y-5">
                 <h2
                   id="ritual-bloque-v-titulo"
-                  className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[#F5F5F3] leading-snug"
+                  className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[var(--color-texto-claro)] leading-snug"
                 >
                   ¿Cómo se transforma la figura?
                 </h2>
@@ -467,18 +467,18 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                         onClick={() =>
                           seleccionarYAvanzar('transformacion', op.valor, 4)
                         }
-                        className={`p-4 sm:p-5 text-left border rounded-[4px] transition-colors flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2B48A] ${
+                        className={`p-4 sm:p-5 text-left border rounded-[4px] transition-colors flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-acento-claro)] ${
                           seleccionado
-                            ? 'border-[#C87D55] bg-[#C87D55]/20 text-[#F5F5F3] shadow-[0_0_18px_rgba(200,125,85,0.22)]'
-                            : 'border-[#6E7378]/50 bg-[#141517] text-[#F5F5F3] hover:border-[#C87D55]/75 hover:bg-[#1B1D21]'
+                            ? 'border-[var(--color-cobre)] bg-[var(--color-cobre)]/20 text-[var(--color-texto-claro)] shadow-[0_0_18px_rgba(200,125,85,0.22)]'
+                            : 'border-[var(--color-borde)]/50 bg-[var(--color-fondo-oscuro)] text-[var(--color-texto-claro)] hover:border-[var(--color-cobre)]/75 hover:bg-[var(--color-fondo-elevado)]'
                         }`}
                       >
-                        <span className="font-display text-sm sm:text-base font-semibold uppercase tracking-wide text-[#F5F5F3]">
+                        <span className="font-display text-sm sm:text-base font-semibold uppercase tracking-wide text-[var(--color-texto-claro)]">
                           {op.valor}
                         </span>
                         {seleccionado && (
                           <CheckCircle2
-                            className="w-4 h-4 text-[#E2B48A] shrink-0"
+                            className="w-4 h-4 text-[var(--color-acento-claro)] shrink-0"
                             aria-hidden="true"
                           />
                         )}
@@ -494,11 +494,11 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                 <div className="space-y-2">
                   <h2
                     id="ritual-bloque-v-titulo"
-                    className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[#F5F5F3] leading-snug"
+                    className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-[var(--color-texto-claro)] leading-snug"
                   >
                     ¿Cómo se llama la figura?
                   </h2>
-                  <p className="text-xs sm:text-sm text-[#B8BCC2]">
+                  <p className="text-xs sm:text-sm text-[var(--color-texto-claro-suave)]">
                     Escribe el nombre o palabra con la que el cliente nombra su figura.
                   </p>
                 </div>
@@ -506,7 +506,7 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                 <div>
                   <label
                     htmlFor="ritual-nombre-v"
-                    className="block text-xs font-medium text-[#D4A373] mb-2"
+                    className="block text-xs font-medium text-[var(--color-acento)] mb-2"
                   >
                     Nombre de la figura
                   </label>
@@ -525,39 +525,39 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                   />
                 </div>
 
-                <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-[#6E7378]/40 text-xs">
+                <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-[var(--color-borde)]/40 text-xs">
                   <div>
-                    <dt className="text-[#B8BCC2]">Detalle</dt>
-                    <dd className="font-medium text-[#F5F5F3] mt-0.5">
+                    <dt className="text-[var(--color-texto-claro-suave)]">Detalle</dt>
+                    <dd className="font-medium text-[var(--color-texto-claro)] mt-0.5">
                       {detalleV}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#B8BCC2]">Origen</dt>
-                    <dd className="font-medium text-[#F5F5F3] mt-0.5">
+                    <dt className="text-[var(--color-texto-claro-suave)]">Origen</dt>
+                    <dd className="font-medium text-[var(--color-texto-claro)] mt-0.5">
                       {origenV}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#B8BCC2]">Transformación</dt>
-                    <dd className="font-medium text-[#F5F5F3] mt-0.5">
+                    <dt className="text-[var(--color-texto-claro-suave)]">Transformación</dt>
+                    <dd className="font-medium text-[var(--color-texto-claro)] mt-0.5">
                       {transformacionV}
                     </dd>
                   </div>
                 </dl>
 
                 {errorLocal && (
-                  <div className="p-3.5 bg-[#991B1B]/25 border border-[#F87171]/40 rounded-[4px] text-xs text-[#FECACA]">
+                  <div className="p-3.5 bg-[var(--color-error)]/25 border border-[var(--color-error-claro)]/40 rounded-[4px] text-xs text-[var(--color-error-borde)]">
                     {errorLocal}
                   </div>
                 )}
 
-                <div className="flex items-center justify-between gap-3 pt-5 border-t border-[#6E7378]/40">
+                <div className="flex items-center justify-between gap-3 pt-5 border-t border-[var(--color-borde)]/40">
                   <DinkyMotionButton
                     type="button"
                     disabled={guardando}
                     onClick={handleAtras}
-                    className="px-4 py-2.5 border border-[#6E7378]/60 text-xs sm:text-sm font-medium text-[#F5F5F3] hover:bg-[#141517] rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                    className="px-4 py-2.5 border border-[var(--color-borde)]/60 text-xs sm:text-sm font-medium text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)] rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                   >
                     <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                     Atrás
@@ -566,7 +566,7 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                   <DinkyMotionButton
                     type="submit"
                     disabled={guardando}
-                    className="px-5 py-2.5 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-xs sm:text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
+                    className="px-5 py-2.5 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs sm:text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
                   >
                     {guardando ? 'Guardando ritual...' : 'Guardar y completar ritual'}
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -581,17 +581,17 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
         {paso < 4 && (
           <div className="space-y-4">
             {errorLocal && (
-              <div className="p-3.5 bg-[#991B1B]/25 border border-[#F87171]/40 rounded-[4px] text-xs text-[#FECACA]">
+              <div className="p-3.5 bg-[var(--color-error)]/25 border border-[var(--color-error-claro)]/40 rounded-[4px] text-xs text-[var(--color-error-borde)]">
                 {errorLocal}
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-3 pt-5 border-t border-[#6E7378]/40">
+            <div className="flex items-center justify-between gap-3 pt-5 border-t border-[var(--color-borde)]/40">
               <DinkyMotionButton
                 type="button"
                 disabled={guardando}
                 onClick={handleAtras}
-                className="px-4 py-2.5 border border-[#6E7378]/60 text-xs sm:text-sm font-medium text-[#F5F5F3] hover:bg-[#141517] rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                className="px-4 py-2.5 border border-[var(--color-borde)]/60 text-xs sm:text-sm font-medium text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)] rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Atrás
@@ -602,7 +602,7 @@ export const RitualBloqueVModal: React.FC<RitualBloqueVModalProps> = ({
                   type="button"
                   disabled={guardando}
                   onClick={() => avanzarA((paso + 1) as 2 | 3 | 4)}
-                  className="px-4 py-2.5 border border-[#C87D55]/70 bg-[#C87D55]/20 hover:bg-[#C87D55]/30 text-xs sm:text-sm font-medium text-[#F5F5F3] rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="px-4 py-2.5 border border-[var(--color-cobre)]/70 bg-[var(--color-cobre)]/20 hover:bg-[var(--color-cobre)]/30 text-xs sm:text-sm font-medium text-[var(--color-texto-claro)] rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   Siguiente
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />

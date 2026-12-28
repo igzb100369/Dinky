@@ -138,12 +138,12 @@ export const ClientesRecurrentesView: React.FC<ClientesRecurrentesViewProps> = (
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <p className="text-xs sm:text-sm text-[#B8BCC2]">
+        <p className="text-xs sm:text-sm text-[var(--color-texto-claro-suave)]">
           Clientes que han completado el ritual más de una vez (según{' '}
-          <span className="font-mono text-[#F5F5F3]">Veces_ritual</span>).
+          <span className="font-mono text-[var(--color-texto-claro)]">Veces_ritual</span>).
         </p>
         {!cargando && (
-          <div className="text-xs text-[#B8BCC2] tabular-nums flex flex-wrap items-center gap-2 shrink-0">
+          <div className="text-xs text-[var(--color-texto-claro-suave)] tabular-nums flex flex-wrap items-center gap-2 shrink-0">
             <span>
               {recurrentes.length}{' '}
               {recurrentes.length === 1
@@ -153,7 +153,7 @@ export const ClientesRecurrentesView: React.FC<ClientesRecurrentesViewProps> = (
             {conMasDeTres > 0 && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#D4A373]">
+                <span className="text-[var(--color-acento)]">
                   {conMasDeTres} con más de 3 rituales
                 </span>
               </>
@@ -165,21 +165,21 @@ export const ClientesRecurrentesView: React.FC<ClientesRecurrentesViewProps> = (
       {cargando ? (
         <div className="dinky-paper-sheet p-8 space-y-3">
           <BinderClip />
-          <div className="h-5 bg-[#D8CEB6] rounded w-1/3 animate-pulse" />
-          <div className="h-24 bg-[#F4F1EA] rounded animate-pulse" />
-          <div className="h-24 bg-[#F4F1EA] rounded animate-pulse" />
+          <div className="h-5 bg-[var(--color-papel-borde)] rounded w-1/3 animate-pulse" />
+          <div className="h-24 bg-[var(--color-papel-claro)] rounded animate-pulse" />
+          <div className="h-24 bg-[var(--color-papel-claro)] rounded animate-pulse" />
         </div>
       ) : recurrentes.length === 0 ? (
         <div className="dinky-paper-sheet p-12 text-center">
           <BinderClip />
           <Repeat
-            className="w-8 h-8 text-[#55534D] mx-auto mb-3"
+            className="w-8 h-8 text-[var(--color-texto-oscuro-suave)] mx-auto mb-3"
             aria-hidden="true"
           />
-          <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+          <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
             Sin clientes recurrentes
           </h2>
-          <p className="mt-1.5 text-sm text-[#55534D] max-w-md mx-auto">
+          <p className="mt-1.5 text-sm text-[var(--color-texto-oscuro-suave)] max-w-md mx-auto">
             No hay clientes que hayan repetido el ritual.
           </p>
         </div>
@@ -204,13 +204,13 @@ export const ClientesRecurrentesView: React.FC<ClientesRecurrentesViewProps> = (
                     <div className="flex items-start gap-3 min-w-0">
                       <div
                         aria-hidden="true"
-                        className="w-9 h-9 rounded-[4px] border border-[#181818]/20 bg-[#F4F1EA] flex items-center justify-center shrink-0 mt-0.5"
+                        className="w-9 h-9 rounded-[4px] border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] flex items-center justify-center shrink-0 mt-0.5"
                       >
-                        <User className="w-4 h-4 text-[#9E2A2B]" />
+                        <User className="w-4 h-4 text-[var(--color-acento-secundario)]" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818] truncate">
+                          <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)] truncate">
                             {cliente.Nombre || 'Sin nombre'}
                           </h2>
                           <MetalBadge
@@ -218,7 +218,7 @@ export const ClientesRecurrentesView: React.FC<ClientesRecurrentesViewProps> = (
                             tono={tonoBadge}
                           />
                         </div>
-                        <p className="text-xs font-mono text-[#55534D] tabular-nums truncate mt-0.5">
+                        <p className="text-xs font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums truncate mt-0.5">
                           {cliente.ID_cliente} · {cliente.Correo || 'Sin correo'}
                         </p>
                       </div>
@@ -227,20 +227,20 @@ export const ClientesRecurrentesView: React.FC<ClientesRecurrentesViewProps> = (
                     <DinkyMotionButton
                       type="button"
                       onClick={() => onVerFichaCliente(cliente.ID_cliente)}
-                      className="self-start px-3.5 py-2 border border-[#181818]/25 bg-[#F4F1EA] hover:bg-[#181818] hover:text-[#F5F5F3] hover:border-[#181818] text-[#181818] text-xs font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                      className="self-start px-3.5 py-2 border border-[var(--color-texto-oscuro)]/25 bg-[var(--color-papel-claro)] hover:bg-[var(--color-texto-oscuro)] hover:text-[var(--color-texto-claro)] hover:border-[var(--color-texto-oscuro)] text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     >
                       <span>Ver ficha</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </DinkyMotionButton>
                   </div>
 
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 border-t border-[#181818]/15 pt-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 border-t border-[var(--color-texto-oscuro)]/15 pt-4">
                     <div className="lg:col-span-7 space-y-2">
-                      <h3 className="font-heading text-[11px] font-semibold uppercase tracking-wider text-[#55534D]">
+                      <h3 className="font-heading text-[11px] font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                         Historial de arquetipos
                       </h3>
                       {historialArquetipos.length === 0 ? (
-                        <p className="text-xs text-[#55534D]">
+                        <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                           Sin sesiones con arquetipo cargadas.
                         </p>
                       ) : (
@@ -253,24 +253,24 @@ export const ClientesRecurrentesView: React.FC<ClientesRecurrentesViewProps> = (
                                 key={`${entrada.sesionId}-${idx}`}
                                 className="inline-flex items-center gap-2"
                               >
-                                <div className="px-2.5 py-1.5 rounded-[4px] border border-[#181818]/15 bg-[#F4F1EA]">
+                                <div className="px-2.5 py-1.5 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)]">
                                   <div
                                     className={`text-xs font-semibold leading-tight ${
                                       esUltimo &&
                                       entrada.arquetipo !== 'No definido'
-                                        ? 'text-[#9E2A2B]'
-                                        : 'text-[#181818]'
+                                        ? 'text-[var(--color-acento-secundario)]'
+                                        : 'text-[var(--color-texto-oscuro)]'
                                     }`}
                                   >
                                     {entrada.arquetipo}
                                   </div>
-                                  <div className="text-[11px] font-mono text-[#55534D] tabular-nums mt-0.5">
+                                  <div className="text-[11px] font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums mt-0.5">
                                     {entrada.fecha}
                                   </div>
                                 </div>
                                 {!esUltimo && (
                                   <ArrowRight
-                                    className="w-3.5 h-3.5 text-[#55534D] shrink-0"
+                                    className="w-3.5 h-3.5 text-[var(--color-texto-oscuro-suave)] shrink-0"
                                     aria-hidden="true"
                                   />
                                 )}
@@ -282,7 +282,7 @@ export const ClientesRecurrentesView: React.FC<ClientesRecurrentesViewProps> = (
                     </div>
 
                     <div className="lg:col-span-5 space-y-2">
-                      <h3 className="font-heading text-[11px] font-semibold uppercase tracking-wider text-[#55534D]">
+                      <h3 className="font-heading text-[11px] font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                         Última sesión
                       </h3>
                       {ultimaSesion ? (
@@ -294,18 +294,18 @@ export const ClientesRecurrentesView: React.FC<ClientesRecurrentesViewProps> = (
                                 onClick={() =>
                                   onVerDetalleSesion(ultimaSesion.ID_sesion)
                                 }
-                                className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#181818] hover:text-[#9E2A2B] transition-colors tabular-nums"
+                                className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--color-texto-oscuro)] hover:text-[var(--color-acento-secundario)] transition-colors tabular-nums"
                               >
                                 <Calendar
-                                  className="w-3.5 h-3.5 text-[#9E2A2B]"
+                                  className="w-3.5 h-3.5 text-[var(--color-acento-secundario)]"
                                   aria-hidden="true"
                                 />
                                 <span>{ultimaSesion.ID_sesion}</span>
                               </button>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#181818] tabular-nums">
+                              <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--color-texto-oscuro)] tabular-nums">
                                 <Calendar
-                                  className="w-3.5 h-3.5 text-[#9E2A2B]"
+                                  className="w-3.5 h-3.5 text-[var(--color-acento-secundario)]"
                                   aria-hidden="true"
                                 />
                                 <span>{ultimaSesion.ID_sesion}</span>
@@ -315,15 +315,15 @@ export const ClientesRecurrentesView: React.FC<ClientesRecurrentesViewProps> = (
                           </div>
                           <dl className="grid grid-cols-2 gap-3 text-xs">
                             <div>
-                              <dt className="text-[#55534D]">Fecha</dt>
-                              <dd className="font-mono font-medium text-[#181818] tabular-nums mt-0.5">
+                              <dt className="text-[var(--color-texto-oscuro-suave)]">Fecha</dt>
+                              <dd className="font-mono font-medium text-[var(--color-texto-oscuro)] tabular-nums mt-0.5">
                                 {(ultimaSesion.Fecha_sesión || '').trim() ||
                                   'Sin fecha'}
                               </dd>
                             </div>
                             <div>
-                              <dt className="text-[#55534D]">Arquetipo</dt>
-                              <dd className="font-medium text-[#181818] mt-0.5 truncate">
+                              <dt className="text-[var(--color-texto-oscuro-suave)]">Arquetipo</dt>
+                              <dd className="font-medium text-[var(--color-texto-oscuro)] mt-0.5 truncate">
                                 {(ultimaSesion.Arquetipo || '').trim() ||
                                   'No definido'}
                               </dd>
@@ -331,7 +331,7 @@ export const ClientesRecurrentesView: React.FC<ClientesRecurrentesViewProps> = (
                           </dl>
                         </div>
                       ) : (
-                        <p className="text-xs text-[#55534D]">
+                        <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                           Sin sesiones cargadas.
                         </p>
                       )}

@@ -38,14 +38,14 @@ export const TelefonoInput: React.FC<TelefonoInputProps> = ({
 
   return (
     <div
-      className={`flex items-stretch rounded-[4px] overflow-hidden border border-[#181818]/25 bg-white focus-within:border-[#181818] focus-within:ring-1 focus-within:ring-[#181818]/20 ${className}`}
+      className={`flex items-stretch rounded-[4px] overflow-hidden border border-[var(--color-texto-oscuro)]/25 bg-white focus-within:border-[var(--color-texto-oscuro)] focus-within:ring-1 focus-within:ring-[var(--color-texto-oscuro)]/20 ${className}`}
     >
       <span
         title={`${pais.nombre} (${pais.prefijo}) — escribe el número sin el 0 inicial o con + y código de país`}
-        className={`inline-flex items-center px-2.5 text-xs font-mono font-semibold border-r border-[#181818]/15 select-none shrink-0 ${
+        className={`inline-flex items-center px-2.5 text-xs font-mono font-semibold border-r border-[var(--color-texto-oscuro)]/15 select-none shrink-0 ${
           mostrarPrefijoExterno
-            ? 'bg-[#F4F1EA] text-[#181818]'
-            : 'bg-[#F4F1EA]/60 text-[#55534D]'
+            ? 'bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro)]'
+            : 'bg-[var(--color-papel-claro)]/60 text-[var(--color-texto-oscuro-suave)]'
         }`}
       >
         {pais.prefijo}
@@ -59,7 +59,7 @@ export const TelefonoInput: React.FC<TelefonoInputProps> = ({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder ?? `${pais.ejemploLocal} (sin 0 inicial)`}
-        className={`flex-1 min-w-0 bg-transparent text-[#181818] font-mono tabular-nums focus:outline-none disabled:opacity-60 ${inputClassName}`}
+        className={`flex-1 min-w-0 bg-transparent text-[var(--color-texto-oscuro)] font-mono tabular-nums focus:outline-none disabled:opacity-60 ${inputClassName}`}
       />
     </div>
   );

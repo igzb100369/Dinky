@@ -119,20 +119,20 @@ export const ConsentimientoTutorModal: React.FC<ConsentimientoTutorModalProps> =
       role="dialog"
       aria-modal="true"
       aria-labelledby="tutor-consentimiento-titulo"
-      className="fixed inset-0 z-50 bg-[#141517]/80 backdrop-blur-xs overflow-y-auto px-4 py-8 flex items-start sm:items-center justify-center"
+      className="fixed inset-0 z-50 bg-[var(--color-fondo-oscuro)]/80 backdrop-blur-xs overflow-y-auto px-4 py-8 flex items-start sm:items-center justify-center"
     >
       <div className="dinky-paper-sheet w-full max-w-xl p-6 sm:p-8 space-y-6">
         <BinderClip align="right" />
 
-        <div className="flex items-start justify-between gap-4 border-b border-[#181818]/18 pb-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--color-texto-oscuro)]/18 pb-4">
           <div>
             <h2
               id="tutor-consentimiento-titulo"
-              className="font-heading text-lg uppercase tracking-wide font-semibold text-[#181818]"
+              className="font-heading text-lg uppercase tracking-wide font-semibold text-[var(--color-texto-oscuro)]"
             >
               Consentimiento para menores de edad
             </h2>
-            <p className="text-xs text-[#55534D] mt-1">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-1">
               Datos y autorización del padre, madre o adulto responsable.
             </p>
           </div>
@@ -140,7 +140,7 @@ export const ConsentimientoTutorModal: React.FC<ConsentimientoTutorModalProps> =
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar autorización de consentimiento"
-            className="p-1.5 text-[#55534D] hover:text-[#181818] border border-[#181818]/20 rounded-[4px] transition-colors shrink-0"
+            className="p-1.5 text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] border border-[var(--color-texto-oscuro)]/20 rounded-[4px] transition-colors shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -150,7 +150,7 @@ export const ConsentimientoTutorModal: React.FC<ConsentimientoTutorModalProps> =
           <div>
             <label
               htmlFor="tutor-nombre"
-              className="block text-sm font-medium text-[#181818] mb-1.5"
+              className="block text-sm font-medium text-[var(--color-texto-oscuro)] mb-1.5"
             >
               Nombre completo del padre/madre/tutor *
             </label>
@@ -167,7 +167,7 @@ export const ConsentimientoTutorModal: React.FC<ConsentimientoTutorModalProps> =
             <div>
               <label
                 htmlFor="tutor-cedula"
-                className="block text-sm font-medium text-[#181818] mb-1.5"
+                className="block text-sm font-medium text-[var(--color-texto-oscuro)] mb-1.5"
               >
                 Cédula del padre/madre/tutor *
               </label>
@@ -183,7 +183,7 @@ export const ConsentimientoTutorModal: React.FC<ConsentimientoTutorModalProps> =
             <div>
               <label
                 htmlFor="tutor-telefono"
-                className="block text-sm font-medium text-[#181818] mb-1.5"
+                className="block text-sm font-medium text-[var(--color-texto-oscuro)] mb-1.5"
               >
                 Teléfono del padre/madre/tutor *
               </label>
@@ -200,7 +200,7 @@ export const ConsentimientoTutorModal: React.FC<ConsentimientoTutorModalProps> =
           <div>
             <label
               htmlFor="tutor-correo"
-              className="block text-sm font-medium text-[#181818] mb-1.5"
+              className="block text-sm font-medium text-[var(--color-texto-oscuro)] mb-1.5"
             >
               Correo del padre/madre/tutor *
             </label>
@@ -217,7 +217,7 @@ export const ConsentimientoTutorModal: React.FC<ConsentimientoTutorModalProps> =
             <div>
               <label
                 htmlFor="tutor-foto-menor"
-                className="block text-sm font-medium text-[#181818] mb-1.5"
+                className="block text-sm font-medium text-[var(--color-texto-oscuro)] mb-1.5"
               >
                 Foto del menor con cédula en mano (URL opcional)
               </label>
@@ -234,7 +234,7 @@ export const ConsentimientoTutorModal: React.FC<ConsentimientoTutorModalProps> =
             <div>
               <label
                 htmlFor="tutor-foto-representante"
-                className="block text-sm font-medium text-[#181818] mb-1.5"
+                className="block text-sm font-medium text-[var(--color-texto-oscuro)] mb-1.5"
               >
                 Foto del representante con cédula en mano (URL opcional)
               </label>
@@ -250,8 +250,8 @@ export const ConsentimientoTutorModal: React.FC<ConsentimientoTutorModalProps> =
           </div>
 
           <div className="dinky-paper-inset p-4 space-y-3">
-            <div className="space-y-1.5 text-xs text-[#55534D] leading-relaxed border-b border-[#181818]/15 pb-3">
-              <p className="font-semibold text-[#181818]">
+            <div className="space-y-1.5 text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed border-b border-[var(--color-texto-oscuro)]/15 pb-3">
+              <p className="font-semibold text-[var(--color-texto-oscuro)]">
                 Condiciones obligatorias para citas con menores de edad:
               </p>
               <p>
@@ -267,31 +267,31 @@ export const ConsentimientoTutorModal: React.FC<ConsentimientoTutorModalProps> =
                 type="checkbox"
                 checked={consentimiento}
                 onChange={(e) => setConsentimiento(e.target.checked)}
-                className="mt-1 w-4 h-4 accent-[#9E2A2B] rounded shrink-0"
+                className="mt-1 w-4 h-4 accent-[var(--color-acento-secundario)] rounded shrink-0"
               />
-              <span className="text-xs sm:text-sm text-[#181818] leading-relaxed">
+              <span className="text-xs sm:text-sm text-[var(--color-texto-oscuro)] leading-relaxed">
                 Yo, {nombreTutorTexto}, con cédula {cedulaTutorTexto}, autorizo a {nombreMenorTexto} a realizarse el tatuaje en {BRAND_CONFIG.nombreEstudio}, acepto las condiciones anteriores y asumo la responsabilidad legal como adulto responsable.
               </span>
             </label>
           </div>
 
           {error && (
-            <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
+            <div className="p-3 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]">
               {error}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#181818]/18">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--color-texto-oscuro)]/18">
             <DinkyMotionButton
               type="button"
               onClick={onCerrar}
-              className="px-4 py-2 border border-[#181818]/20 text-xs font-medium text-[#181818] rounded-[4px] hover:bg-white/80 transition-colors whitespace-nowrap"
+              className="px-4 py-2 border border-[var(--color-texto-oscuro)]/20 text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] hover:bg-white/80 transition-colors whitespace-nowrap"
             >
               Cancelar
             </DinkyMotionButton>
             <DinkyMotionButton
               type="submit"
-              className="px-5 py-2 bg-[#181818] text-[#F5F5F3] text-xs sm:text-sm font-medium rounded-[4px] hover:bg-[#2A2C30] transition-colors whitespace-nowrap"
+              className="px-5 py-2 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-xs sm:text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-borde)] transition-colors whitespace-nowrap"
             >
               Confirmar consentimiento del tutor
             </DinkyMotionButton>

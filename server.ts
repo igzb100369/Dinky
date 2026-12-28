@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import {
   createHash,
   createHmac,
@@ -913,14 +913,126 @@ async function startServer() {
   });
 
   // Consultas de servicios (Lienzo / Programa de referido)
+  type EstadoConsultaServicio =
+    | 'nueva'
+    | 'en_conversacion'
+    | 'agendada'
+    | 'archivada';
+
+  const ESTADOS_CONSULTA_VALIDOS = new Set<EstadoConsultaServicio>([
+    'nueva',
+    'en_conversacion',
+    'agendada',
+    'archivada',
+  ]);
+
   interface ConsultaServicioRegistro {
     id: string;
     nombre: string;
     correo: string;
+    telefono?: string;
     interes: string;
+    servicioInteresId?: string;
+    servicioInteresTitulo?: string;
+    estado: EstadoConsultaServicio;
+    notasPrivadas: string;
+    fechaUltimoContacto?: string;
+    clienteId?: string;
+    sesionId?: string;
+    convertidaEn?: string;
+    actualizadaEn?: string;
     creadaEn: string;
     correoEnviado: boolean;
   }
+
+  const serializarFechaOpcional = (val: unknown): string | undefined => {
+    if (!val) return undefined;
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      return trimmed ? trimmed.slice(0, 64) : undefined;
+    }
+    if (val instanceof Date && !Number.isNaN(val.getTime())) {
+      return val.toISOString();
+    }
+    if (typeof val === 'object' && val !== null) {
+      const obj = val as {
+        toDate?: () => Date;
+        seconds?: number;
+        _seconds?: number;
+      };
+      if (typeof obj.toDate === 'function') {
+        try {
+          const d = obj.toDate();
+          if (d instanceof Date && !Number.isNaN(d.getTime())) {
+            return d.toISOString();
+          }
+        } catch {
+          return undefined;
+        }
+      }
+      const secs =
+        typeof obj.seconds === 'number'
+          ? obj.seconds
+          : typeof obj._seconds === 'number'
+            ? obj._seconds
+            : null;
+      if (secs !== null && Number.isFinite(secs)) {
+        const d = new Date(secs * 1000);
+        if (!Number.isNaN(d.getTime())) return d.toISOString();
+      }
+    }
+    return undefined;
+  };
+
+  const normalizarConsultaRegistro = (
+    raw: Partial<Record<keyof ConsultaServicioRegistro, unknown>> & { id: string },
+  ): ConsultaServicioRegistro => {
+    const estadoRaw = typeof raw.estado === 'string' ? raw.estado : 'nueva';
+    const estado: EstadoConsultaServicio = ESTADOS_CONSULTA_VALIDOS.has(
+      estadoRaw as EstadoConsultaServicio,
+    )
+      ? (estadoRaw as EstadoConsultaServicio)
+      : 'nueva';
+    const fechaUltimoContactoIso = serializarFechaOpcional(
+      raw.fechaUltimoContacto,
+    );
+    return {
+      id: raw.id,
+      nombre: typeof raw.nombre === 'string' ? raw.nombre : '',
+      correo: typeof raw.correo === 'string' ? raw.correo : '',
+      ...(typeof raw.telefono === 'string' && raw.telefono.trim()
+        ? { telefono: raw.telefono.trim().slice(0, 40) }
+        : {}),
+      interes: typeof raw.interes === 'string' ? raw.interes : '',
+      ...(typeof raw.servicioInteresId === 'string' && raw.servicioInteresId.trim()
+        ? { servicioInteresId: raw.servicioInteresId.trim().slice(0, 64) }
+        : {}),
+      ...(typeof raw.servicioInteresTitulo === 'string' &&
+      raw.servicioInteresTitulo.trim()
+        ? { servicioInteresTitulo: raw.servicioInteresTitulo.trim().slice(0, 120) }
+        : {}),
+      estado,
+      notasPrivadas:
+        typeof raw.notasPrivadas === 'string' ? raw.notasPrivadas.slice(0, 1500) : '',
+      ...(fechaUltimoContactoIso
+        ? { fechaUltimoContacto: fechaUltimoContactoIso }
+        : {}),
+      ...(typeof raw.clienteId === 'string' && raw.clienteId.trim()
+        ? { clienteId: raw.clienteId.trim().slice(0, 64) }
+        : {}),
+      ...(typeof raw.sesionId === 'string' && raw.sesionId.trim()
+        ? { sesionId: raw.sesionId.trim().slice(0, 64) }
+        : {}),
+      ...(typeof raw.convertidaEn === 'string' && raw.convertidaEn.trim()
+        ? { convertidaEn: raw.convertidaEn.trim().slice(0, 64) }
+        : {}),
+      ...(typeof raw.actualizadaEn === 'string' && raw.actualizadaEn.trim()
+        ? { actualizadaEn: raw.actualizadaEn.trim().slice(0, 64) }
+        : {}),
+      creadaEn: typeof raw.creadaEn === 'string' ? raw.creadaEn : '',
+      correoEnviado: Boolean(raw.correoEnviado),
+    };
+  };
 
   const CONSULTAS_TMP_PATH = '/tmp/dinky-consultas-servicios.json';
   const leerConsultasLocal = (): ConsultaServicioRegistro[] => {
@@ -969,7 +1081,13 @@ async function startServer() {
 
     const nombre = limpiar('nombre', 160);
     const correo = limpiar('correo', 180).toLowerCase();
+    const telefono = limpiar('telefono', 40);
     const interes = limpiar('interes', 1500);
+    const servicioInteresId = limpiar('servicioInteresId', 64).replace(
+      /[^a-zA-Z0-9_-]/g,
+      '',
+    );
+    const servicioInteresTitulo = limpiar('servicioInteresTitulo', 120);
 
     if (!nombre) {
       res.status(400).json({ error: 'El nombre es obligatorio.' });
@@ -986,14 +1104,21 @@ async function startServer() {
       return;
     }
 
-    const registro: ConsultaServicioRegistro = {
+    const ahoraIso = new Date().toISOString();
+    const registro: ConsultaServicioRegistro = normalizarConsultaRegistro({
       id: `CON-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
       nombre,
       correo,
+      ...(telefono ? { telefono } : {}),
       interes,
-      creadaEn: new Date().toISOString(),
+      ...(servicioInteresId ? { servicioInteresId } : {}),
+      ...(servicioInteresTitulo ? { servicioInteresTitulo } : {}),
+      estado: 'nueva',
+      notasPrivadas: '',
+      creadaEn: ahoraIso,
+      actualizadaEn: ahoraIso,
       correoEnviado: false,
-    };
+    });
 
     const apiKey = (process.env.SENDGRID_API_KEY || '').trim();
     const fromEmail = (process.env.SENDGRID_FROM_EMAIL || '').trim();
@@ -1078,7 +1203,9 @@ async function startServer() {
 
       const mapa = new Map<string, ConsultaServicioRegistro>();
       for (const localItem of leerConsultasLocal()) {
-        mapa.set(localItem.id, localItem);
+        if (localItem?.id) {
+          mapa.set(localItem.id, normalizarConsultaRegistro(localItem));
+        }
       }
       try {
         const snap = await adminDb
@@ -1087,9 +1214,10 @@ async function startServer() {
           .limit(100)
           .get();
         snap.forEach((docSnap) => {
-          const item = docSnap.data() as ConsultaServicioRegistro;
-          if (item?.id) {
-            mapa.set(item.id, item);
+          const item = docSnap.data() as Partial<ConsultaServicioRegistro>;
+          const id = item?.id || docSnap.id;
+          if (id) {
+            mapa.set(id, normalizarConsultaRegistro({ ...item, id }));
           }
         });
       } catch {
@@ -1103,6 +1231,141 @@ async function startServer() {
     } catch (err) {
       console.error('Error listando consultas de servicios:', err);
       res.status(401).json({ error: 'Sesión inválida o expirada.' });
+    }
+  });
+
+  app.patch('/api/consultas-servicios/:id', async (req, res) => {
+    try {
+      const authRes = await verificarUsuarioPanelServer(req);
+      if (!authRes.ok) {
+        res.status(authRes.status).json({ error: authRes.error });
+        return;
+      }
+      if (!authRes.esDueno) {
+        res.status(403).json({ error: 'Acceso restringido al dueño del estudio.' });
+        return;
+      }
+
+      const id = String(req.params.id || '').trim();
+      if (!/^CON-[A-Za-z0-9_-]{4,60}$/.test(id)) {
+        res.status(400).json({ error: 'ID de consulta inválido.' });
+        return;
+      }
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+        res.status(400).json({ error: 'Cuerpo de petición inválido.' });
+        return;
+      }
+
+      const body = req.body as Record<string, unknown>;
+      const patch: Partial<ConsultaServicioRegistro> = {
+        actualizadaEn: new Date().toISOString(),
+      };
+
+      if (body.estado !== undefined) {
+        if (
+          typeof body.estado !== 'string' ||
+          !ESTADOS_CONSULTA_VALIDOS.has(body.estado as EstadoConsultaServicio)
+        ) {
+          res.status(400).json({ error: 'Estado de consulta inválido.' });
+          return;
+        }
+        patch.estado = body.estado as EstadoConsultaServicio;
+      }
+      if (body.notasPrivadas !== undefined) {
+        if (typeof body.notasPrivadas !== 'string') {
+          res.status(400).json({ error: 'Notas privadas inválidas.' });
+          return;
+        }
+        patch.notasPrivadas = body.notasPrivadas.trim().slice(0, 1500);
+      }
+      if (body.telefono !== undefined) {
+        if (typeof body.telefono !== 'string') {
+          res.status(400).json({ error: 'Teléfono inválido.' });
+          return;
+        }
+        patch.telefono = body.telefono.trim().slice(0, 40);
+      }
+      if (typeof body.clienteId === 'string') {
+        const cli = body.clienteId.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+        if (cli) patch.clienteId = cli;
+      }
+      if (typeof body.sesionId === 'string') {
+        const ses = body.sesionId.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+        if (ses) patch.sesionId = ses;
+      }
+      if (typeof body.convertidaEn === 'string' && body.convertidaEn.trim()) {
+        patch.convertidaEn = body.convertidaEn.trim().slice(0, 64);
+      }
+
+      let fechaContactoDate: Date | null = null;
+      if (body.marcarUltimoContacto === true) {
+        fechaContactoDate = new Date();
+      } else if (body.fechaUltimoContacto !== undefined && body.fechaUltimoContacto !== null && body.fechaUltimoContacto !== '') {
+        if (typeof body.fechaUltimoContacto !== 'string') {
+          res.status(400).json({ error: 'Fecha de último contacto inválida.' });
+          return;
+        }
+        const parsedDate = new Date(body.fechaUltimoContacto.trim());
+        if (Number.isNaN(parsedDate.getTime())) {
+          res.status(400).json({ error: 'Fecha de último contacto inválida.' });
+          return;
+        }
+        fechaContactoDate = parsedDate;
+      }
+      if (fechaContactoDate) {
+        patch.fechaUltimoContacto = fechaContactoDate.toISOString();
+      }
+
+      // Actualizar respaldo local en servidor
+      let existenteLocal: ConsultaServicioRegistro | undefined;
+      try {
+        const locales = leerConsultasLocal();
+        const idx = locales.findIndex((c) => c.id === id);
+        if (idx >= 0) {
+          existenteLocal = normalizarConsultaRegistro({
+            ...locales[idx],
+            ...patch,
+            id,
+          });
+          locales[idx] = existenteLocal;
+          fs.writeFileSync(
+            CONSULTAS_TMP_PATH,
+            JSON.stringify(locales, null, 2),
+            'utf-8',
+          );
+        }
+      } catch {
+        // Ignorar error de respaldo local
+      }
+
+      const firestorePatch: Record<string, unknown> = { ...patch };
+      if (fechaContactoDate) {
+        firestorePatch.fechaUltimoContacto = Timestamp.fromDate(fechaContactoDate);
+      }
+
+      let actualizado: ConsultaServicioRegistro | null = existenteLocal ?? null;
+      try {
+        const docRef = adminDb.collection('consultas_servicios').doc(id);
+        await docRef.set(firestorePatch, { merge: true });
+        const snap = await docRef.get();
+        if (snap.exists) {
+          actualizado = normalizarConsultaRegistro({
+            ...(snap.data() as Record<string, unknown>),
+            id,
+          });
+        }
+      } catch {
+        // Si adminDb no está disponible, se usa la actualización local
+      }
+
+      if (!actualizado) {
+        actualizado = normalizarConsultaRegistro({ id, ...patch });
+      }
+
+      res.json({ ok: true, consulta: actualizado });
+    } catch (err) {
+      console.error('Error actualizando consulta de servicios:', err);
+      res.status(500).json({ error: 'No se pudo actualizar la consulta.' });
     }
   });
 
@@ -1267,22 +1530,63 @@ async function startServer() {
         return;
       }
       const headerData = (headerSnap.data() ?? {}) as Record<string, unknown>;
-      const itemsSnap = await adminDb
-        .collection('configuracion_servicios')
-        .doc(estudioId)
-        .collection('servicios')
-        .where('activo', '==', true)
-        .limit(30)
-        .get();
+      const [itemsSnap, catsSnap] = await Promise.all([
+        adminDb
+          .collection('configuracion_servicios')
+          .doc(estudioId)
+          .collection('servicios')
+          .where('activo', '==', true)
+          .limit(30)
+          .get(),
+        adminDb
+          .collection('categorias_servicio')
+          .where('estudioId', '==', estudioId)
+          .where('activa', '==', true)
+          .limit(50)
+          .get()
+          .catch(() => null),
+      ]);
       const servicios = itemsSnap.docs
-        .map(
-          (d) =>
-            ({ id: d.id, ...(d.data() as Record<string, unknown>) }) as Record<
-              string,
-              unknown
-            >,
-        )
+        .map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          const fv = data.fechaVencimiento as
+            | { toDate?: () => Date; seconds?: number; _seconds?: number }
+            | string
+            | undefined;
+          let fechaVencIso: string | undefined;
+          if (typeof fv === 'string' && /^\d{4}-\d{2}-\d{2}/.test(fv.trim())) {
+            fechaVencIso = fv.trim().slice(0, 10);
+          } else if (fv && typeof fv === 'object') {
+            if (typeof fv.toDate === 'function') {
+              fechaVencIso = fv.toDate().toISOString().slice(0, 10);
+            } else if (typeof fv.seconds === 'number') {
+              fechaVencIso = new Date(fv.seconds * 1000).toISOString().slice(0, 10);
+            } else if (typeof fv._seconds === 'number') {
+              fechaVencIso = new Date(fv._seconds * 1000).toISOString().slice(0, 10);
+            }
+          }
+          const cupoDisponible =
+            typeof data.cupoDisponible === 'number'
+              ? data.cupoDisponible
+              : typeof data.cuposDisponibles === 'number'
+                ? data.cuposDisponibles
+                : undefined;
+          return {
+            id: d.id,
+            ...data,
+            ...(fechaVencIso ? { fechaVencimiento: fechaVencIso } : {}),
+            ...(cupoDisponible !== undefined ? { cupoDisponible } : {}),
+          } as Record<string, unknown>;
+        })
         .sort((a, b) => Number(a.orden ?? 0) - Number(b.orden ?? 0));
+      const categoriasDb =
+        catsSnap && !catsSnap.empty
+          ? catsSnap.docs
+              .map((d) => d.data() as Record<string, unknown>)
+              .sort((a, b) => Number(a.orden ?? 0) - Number(b.orden ?? 0))
+          : Array.isArray(headerData.categorias)
+            ? headerData.categorias
+            : undefined;
       res.json({
         catalogo: {
           actualizadoEn:
@@ -1293,6 +1597,7 @@ async function startServer() {
             typeof headerData.tasaBcvPublica === 'number'
               ? headerData.tasaBcvPublica
               : 0,
+          categorias: categoriasDb,
           condicionesGenerales: headerData.condicionesGenerales ?? {},
           servicios,
         },

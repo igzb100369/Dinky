@@ -24,6 +24,8 @@ import { InvitacionQrCard } from './InvitacionQrCard';
 import { RelojVisualCompacto } from './RelojVisualCompacto';
 import { SeguridadEstudioCard } from './SeguridadEstudioCard';
 import { TelefonoInput } from './TelefonoInput';
+import { LanguageSelector, RegionalLocaleSelector } from './LanguageSelector';
+import { useTranslation } from '../i18n';
 
 interface PerfilEstudioViewProps {
   perfilActual: PerfilEstudio;
@@ -42,6 +44,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
   artistaUid = '',
   onIrAHoy,
 }) => {
+  const { t } = useTranslation();
   const [form, setForm] = useState<PerfilEstudio>(
     perfilActual ?? PERFIL_ESTUDIO_INICIAL,
   );
@@ -137,7 +140,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
 
   if (cargando) {
     return (
-      <div className="dinky-paper-sheet p-10 text-center text-sm text-[#55534D]">
+      <div className="dinky-paper-sheet p-10 text-center text-sm text-[var(--color-texto-oscuro-suave)]">
         <BinderClip />
         {obtenerMensajeCargaAleatorio()}
       </div>
@@ -146,18 +149,34 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
 
   return (
     <div className="space-y-6">
+      <section className="dinky-paper-sheet p-6 sm:p-8 space-y-4">
+        <BinderClip />
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-3">
+          <div>
+            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
+              {t('region.title')}
+            </h2>
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
+              {t('region.help')}
+            </p>
+          </div>
+          <LanguageSelector variant="light" />
+        </div>
+        <RegionalLocaleSelector variant="light" showPreview />
+      </section>
+
       <section className="dinky-paper-sheet p-6 sm:p-8 space-y-6">
         <BinderClip />
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#181818]/15 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-4">
           <div>
-            <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
+            <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               Perfil del estudio
             </h2>
-            <p className="text-xs text-[#55534D] mt-0.5">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
               Estos datos aparecen en el sello de la Cédula de Autor y en los mensajes de correo o WhatsApp al enviar un arquetipo.
             </p>
           </div>
-          <Store className="w-5 h-5 text-[#55534D] shrink-0" aria-hidden="true" />
+          <Store className="w-5 h-5 text-[var(--color-texto-oscuro-suave)] shrink-0" aria-hidden="true" />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
@@ -165,7 +184,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
             <div>
               <label
                 htmlFor="perfil-nombre-tatuador"
-                className="block text-xs font-medium text-[#181818] mb-1"
+                className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
               >
                 Nombre del tatuador *
               </label>
@@ -185,7 +204,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
             <div>
               <label
                 htmlFor="perfil-correo"
-                className="block text-xs font-medium text-[#181818] mb-1"
+                className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
               >
                 Correo del estudio
               </label>
@@ -202,7 +221,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
             <div>
               <label
                 htmlFor="perfil-telefono"
-                className="block text-xs font-medium text-[#181818] mb-1"
+                className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
               >
                 Teléfono
               </label>
@@ -218,7 +237,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
             <div>
               <label
                 htmlFor="perfil-whatsapp"
-                className="block text-xs font-medium text-[#181818] mb-1"
+                className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
               >
                 WhatsApp (número)
               </label>
@@ -234,7 +253,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
             <div>
               <label
                 htmlFor="perfil-instagram"
-                className="block text-xs font-medium text-[#181818] mb-1"
+                className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
               >
                 Instagram (usuario)
               </label>
@@ -243,7 +262,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 type="text"
                 value={form.instagram}
                 onChange={(e) => setForm({ ...form, instagram: e.target.value })}
-                placeholder="@dinkytattoo"
+                placeholder={BRAND_CONFIG.redesSociales.instagram}
                 className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
               />
             </div>
@@ -251,7 +270,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
             <div className="md:col-span-2">
               <label
                 htmlFor="perfil-direccion"
-                className="block text-xs font-medium text-[#181818] mb-1"
+                className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
               >
                 Dirección del estudio
               </label>
@@ -267,14 +286,14 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
 
             <div className="md:col-span-2 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#181818]">
+                <span className="text-xs font-medium text-[var(--color-texto-oscuro)]">
                   Horario y estado laboral (reloj único)
                 </span>
                 {onIrAHoy && (
                   <button
                     type="button"
                     onClick={onIrAHoy}
-                    className="text-xs font-medium text-[#9E2A2B] hover:underline inline-flex items-center gap-1"
+                    className="text-xs font-medium text-[var(--color-acento-secundario)] hover:underline inline-flex items-center gap-1"
                   >
                     Editar estado y reloj en Hoy
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -289,38 +308,38 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 tema="papel"
                 size={84}
               />
-              <p className="text-[11px] text-[#55534D]">
+              <p className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
                 Este mismo reloj controla tanto tu horario en la Cédula como la activación automática de tu enlace de invitación (cualquier estado en laburo mantiene el enlace abierto).
               </p>
             </div>
 
             {/* Apoyo voluntario / Donaciones */}
-            <div className="md:col-span-2 pt-4 mt-1 border-t border-[#181818]/15 space-y-4">
+            <div className="md:col-span-2 pt-4 mt-1 border-t border-[var(--color-texto-oscuro)]/15 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
-                  <h3 className="font-heading text-xs sm:text-sm font-semibold uppercase tracking-wide text-[#181818] inline-flex items-center gap-1.5">
-                    <Heart className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
+                  <h3 className="font-heading text-xs sm:text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)] inline-flex items-center gap-1.5">
+                    <Heart className="w-3.5 h-3.5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
                     Apoyo voluntario (Donaciones)
                   </h3>
-                  <p className="text-[11px] text-[#55534D] mt-0.5">
+                  <p className="text-[11px] text-[var(--color-texto-oscuro-suave)] mt-0.5">
                     Configura tus enlaces de PayPal y Binance. Se muestran automáticamente en el portal del cliente y en el pie de página.
                   </p>
                 </div>
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#181818] cursor-pointer shrink-0 select-none">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--color-texto-oscuro)] cursor-pointer shrink-0 select-none">
                   <input
                     type="checkbox"
                     checked={form.donacionesActivas !== false}
                     onChange={(e) =>
                       setForm({ ...form, donacionesActivas: e.target.checked })
                     }
-                    className="h-4 w-4 accent-[#9E2A2B] rounded-[3px]"
+                    className="h-4 w-4 accent-[var(--color-acento-secundario)] rounded-[3px]"
                   />
                   Mostrar sección de donaciones
                 </label>
               </div>
 
               {!(form.paypalUrl ?? '').trim() && !(form.binanceUrl ?? '').trim() && (
-                <p className="text-[11px] text-[#55534D] bg-[#F7F3EA] border border-[#181818]/10 rounded-[4px] px-3 py-2">
+                <p className="text-[11px] text-[var(--color-texto-oscuro-suave)] bg-[var(--color-papel-crema)] border border-[var(--color-texto-oscuro)]/10 rounded-[4px] px-3 py-2">
                   Los botones de donación permanecen ocultos en el pie de página hasta que configures al menos un enlace real de PayPal o Binance aquí.
                 </p>
               )}
@@ -329,7 +348,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 <div>
                   <label
                     htmlFor="perfil-paypal-url"
-                    className="block text-xs font-medium text-[#181818] mb-1"
+                    className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
                   >
                     Enlace de PayPal.me
                   </label>
@@ -348,7 +367,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 <div>
                   <label
                     htmlFor="perfil-binance-url"
-                    className="block text-xs font-medium text-[#181818] mb-1"
+                    className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
                   >
                     Enlace de Binance Pay
                   </label>
@@ -367,7 +386,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 <div className="md:col-span-2">
                   <label
                     htmlFor="perfil-donaciones-nota"
-                    className="block text-xs font-medium text-[#181818] mb-1"
+                    className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
                   >
                     Mensaje de agradecimiento
                   </label>
@@ -386,15 +405,15 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
               </div>
 
               {form.donacionesActivas !== false && (
-                <div className="p-3 dinky-paper-inset rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#55534D]">
+                <div className="p-3 dinky-paper-inset rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--color-texto-oscuro-suave)]">
                   <span>Vista previa rápida de botones:</span>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2.5 py-1 rounded-[4px] border border-[#181818]/25 bg-white text-[#181818] font-medium inline-flex items-center gap-1.5">
-                      <Heart className="w-3 h-3 text-[#9E2A2B]" aria-hidden="true" />
+                    <span className="px-2.5 py-1 rounded-[4px] border border-[var(--color-texto-oscuro)]/25 bg-white text-[var(--color-texto-oscuro)] font-medium inline-flex items-center gap-1.5">
+                      <Heart className="w-3 h-3 text-[var(--color-acento-secundario)]" aria-hidden="true" />
                       Apóyanos con una donación
                     </span>
-                    <span className="px-2.5 py-1 rounded-[4px] border border-[#8C6D46]/45 bg-[#F4F1EA] text-[#181818] font-medium inline-flex items-center gap-1.5">
-                      <Coins className="w-3 h-3 text-[#8C6D46]" aria-hidden="true" />
+                    <span className="px-2.5 py-1 rounded-[4px] border border-[var(--color-tinta-acento-claro)]/45 bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro)] font-medium inline-flex items-center gap-1.5">
+                      <Coins className="w-3 h-3 text-[var(--color-tinta-acento-claro)]" aria-hidden="true" />
                       Donar con Binance
                     </span>
                   </div>
@@ -404,14 +423,14 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
           </div>
 
           {error && (
-            <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
+            <div className="p-3 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]">
               {error}
             </div>
           )}
 
           {guardadoOk && (
-            <div className="p-3 dinky-paper-inset rounded-[4px] text-xs text-[#181818] flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#9E2A2B] shrink-0" aria-hidden="true" />
+            <div className="p-3 dinky-paper-inset rounded-[4px] text-xs text-[var(--color-texto-oscuro)] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[var(--color-acento-secundario)] shrink-0" aria-hidden="true" />
               <span>
                 {avisoPersistencia ||
                   `${TONO_DINKY.guardado} Perfil del estudio actualizado.`}
@@ -419,11 +438,11 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-end pt-2 border-t border-[#181818]/15">
+          <div className="flex items-center justify-end pt-2 border-t border-[var(--color-texto-oscuro)]/15">
             <DinkyMotionButton
               type="submit"
               disabled={guardando}
-              className="px-5 py-2.5 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+              className="px-5 py-2.5 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap"
             >
               <Save className="w-4 h-4" aria-hidden="true" />
               {guardando ? TONO_DINKY.cargando : 'Guardar perfil del estudio'}
@@ -435,21 +454,21 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
       {/* Vista previa del sello del estudio en Cédula de Autor */}
       <section className="dinky-paper-sheet p-6 space-y-3">
         <BinderClip />
-        <div className="text-xs font-heading font-semibold text-[#55534D] uppercase tracking-wider">
+        <div className="text-xs font-heading font-semibold text-[var(--color-texto-oscuro-suave)] uppercase tracking-wider">
           Vista previa · Sello en la Cédula de Autor
         </div>
         <div className="p-4 dinky-paper-inset rounded-[4px] space-y-1">
-          <div className="text-sm font-semibold text-[#181818]">
+          <div className="text-sm font-semibold text-[var(--color-texto-oscuro)]">
             {selloPreview.titulo}
           </div>
           {selloPreview.contacto && (
-            <div className="text-xs text-[#55534D]">{selloPreview.contacto}</div>
+            <div className="text-xs text-[var(--color-texto-oscuro-suave)]">{selloPreview.contacto}</div>
           )}
           {selloPreview.ubicacion && (
-            <div className="text-xs text-[#55534D]">{selloPreview.ubicacion}</div>
+            <div className="text-xs text-[var(--color-texto-oscuro-suave)]">{selloPreview.ubicacion}</div>
           )}
           {!selloPreview.contacto && !selloPreview.ubicacion && (
-            <div className="text-xs text-[#55534D]">
+            <div className="text-xs text-[var(--color-texto-oscuro-suave)]">
               Completa tus datos de contacto y ubicación para incluirlos en el sello.
             </div>
           )}
@@ -462,11 +481,11 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
       {/* Enlace y QR de invitación en modo invitado */}
       <section className="dinky-paper-sheet p-6 space-y-3">
         <BinderClip />
-        <div className="text-xs font-heading font-semibold text-[#55534D] uppercase tracking-wider">
+        <div className="text-xs font-heading font-semibold text-[var(--color-texto-oscuro-suave)] uppercase tracking-wider">
           Invitación pública sin acceso de tatuador
         </div>
         <InvitacionQrCard
-          codigoSugerido="dinky"
+          codigoSugerido={BRAND_CONFIG.slugInvitacion}
           artistaId=""
           nombrePublico={form.nombreTatuador || BRAND_CONFIG.nombreEstudio}
           nombreEstudio={BRAND_CONFIG.nombreEstudio}

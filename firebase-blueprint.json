@@ -1988,6 +1988,12 @@
             "ciudad": { "type": "string", "maxLength": 80 }
           }
         },
+        "categorias": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "description": "Categorías personalizadas del estudio (id, nombre, orden)."
+        },
         "actualizadoEn": { "type": "string", "maxLength": 64 },
         "actualizadoPor": { "type": "string", "maxLength": 180 }
       },
@@ -2001,8 +2007,9 @@
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "estudioId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "orden": { "type": "number" },
-        "categoria": { "type": "string", "enum": ["promocion", "lienzo", "referido", "personalizado"] },
+        "categoria": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "codigo": { "type": "string", "maxLength": 32 },
+        "slug": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9\\-]*$" },
         "titulo": { "type": "string", "minLength": 1, "maxLength": 120 },
         "subtitulo": { "type": "string", "maxLength": 180 },
         "destacado": { "type": "boolean" },
@@ -2010,6 +2017,9 @@
         "imagenUrl": { "type": "string", "maxLength": 280000 },
         "precioEtiqueta": { "type": "string", "maxLength": 60 },
         "precioUsd": { "type": "number" },
+        "fechaVencimiento": { "type": "string", "format": "date-time", "description": "Timestamp opcional de vencimiento en Firestore (fin del día seleccionado)." },
+        "cupoDisponible": { "type": "number", "description": "Cupos restantes opcionales (número >= 0 y <= 10000)." },
+        "cupoTotal": { "type": "number", "description": "Cupo total opcional para mostrar 'Quedan X de Y cupos' (número >= 0 y <= 10000)." },
         "explicacionCliente": { "type": "string", "maxLength": 600 },
         "incluyeCliente": { "type": "array", "maxItems": 10 },
         "condicionesCliente": { "type": "string", "maxLength": 500 },
@@ -2031,6 +2041,44 @@
         "actualizadoEn": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "estudioId", "guiaTatuador", "checklistTatuador", "actualizadoEn"]
+    },
+    "ConsultaServicio": {
+      "title": "ConsultaServicio",
+      "description": "Solicitudes recibidas desde el formulario público de servicios y su embudo privado de seguimiento.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "correo": { "type": "string", "minLength": 3, "maxLength": 200, "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$" },
+        "telefono": { "type": "string", "maxLength": 40 },
+        "interes": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "servicioInteresId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "servicioInteresTitulo": { "type": "string", "maxLength": 120 },
+        "estado": { "type": "string", "enum": ["nueva", "en_conversacion", "agendada", "archivada"] },
+        "notasPrivadas": { "type": "string", "maxLength": 1500 },
+        "fechaUltimoContacto": { "type": "string", "format": "date-time", "description": "Timestamp opcional en Firestore de la última vez que el tatuador respondió o contactó al consultante." },
+        "clienteId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "sesionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "convertidaEn": { "type": "string", "maxLength": 64 },
+        "actualizadaEn": { "type": "string", "maxLength": 64 },
+        "creadaEn": { "type": "string", "maxLength": 64 },
+        "correoEnviado": { "type": "boolean" }
+      },
+      "required": ["id", "nombre", "correo", "interes", "estado", "notasPrivadas", "creadaEn", "correoEnviado"]
+    },
+    "CategoriaServicio": {
+      "title": "CategoriaServicio",
+      "description": "Categoría personalizada de servicios por estudio (clave de documento: {estudioId}__{id}).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "orden": { "type": "number" },
+        "activa": { "type": "boolean" },
+        "estudioId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actualizadoEn": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "nombre", "orden", "activa", "estudioId"]
     }
   },
   "firestore": {
@@ -2153,6 +2201,14 @@
     "/configuracion_servicios/{estudioId}/guias/{servicioId}": {
       "schema": { "$ref": "#/entities/GuiaServicioInterna" },
       "description": "Guías y checklists internos privados de cada estudio."
+    },
+    "/consultas_servicios/{consultaId}": {
+      "schema": { "$ref": "#/entities/ConsultaServicio" },
+      "description": "Consultas recibidas desde el portal público con seguimiento privado solo para el dueño del estudio."
+    },
+    "/categorias_servicio/{categoriaDocId}": {
+      "schema": { "$ref": "#/entities/CategoriaServicio" },
+      "description": "Categorías personalizadas de servicios por estudio. Lectura pública de categorías activas; escritura solo por el dueño del estudio."
     }
   }
 }

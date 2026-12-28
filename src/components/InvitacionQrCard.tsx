@@ -102,7 +102,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
   compact = false,
   onEstadoChange,
 }) => {
-  const codigoNormalizado = normalizarCodigoInvitacion(codigoSugerido) || 'dinky';
+  const codigoNormalizado = normalizarCodigoInvitacion(codigoSugerido) || BRAND_CONFIG.slugInvitacion;
   const [activo, setActivo] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -337,15 +337,15 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
         <div className="flex items-start gap-3 min-w-0">
           <DinkyLogo className="h-11 w-11 shrink-0 mt-0.5" />
           <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2 text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
-              <Link2 className="w-3.5 h-3.5 text-[#9E2A2B] shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2 text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
+              <Link2 className="w-3.5 h-3.5 text-[var(--color-acento-secundario)] shrink-0" aria-hidden="true" />
               <span>
                 {artistaId
                   ? `Enlace y QR de invitación · ${nombrePublico}`
                   : 'Enlace y QR de invitación del estudio'}
               </span>
             </div>
-          <p className="text-xs text-[#55534D] leading-relaxed max-w-xl">
+          <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed max-w-xl">
             Quien abra este enlace o escanee el QR entra directo en modo invitado para descubrir su arquetipo y agendar{' '}
             {artistaId ? 'contigo ' : ''}sin iniciar sesión ni ver el panel de tatuador.
           </p>
@@ -354,14 +354,14 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
 
         <div className="text-xs font-medium shrink-0">
           {cargando ? (
-            <span className="inline-flex items-center gap-1.5 text-[#55534D]">
+            <span className="inline-flex items-center gap-1.5 text-[var(--color-texto-oscuro-suave)]">
               <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
               Verificando...
             </span>
           ) : (
             <span
               className={
-                activo ? 'text-[#166534] font-semibold' : 'text-[#7C2D12] font-semibold'
+                activo ? 'text-[var(--color-exito)] font-semibold' : 'text-[var(--color-cobre-oscuro)] font-semibold'
               }
             >
               {activo
@@ -382,34 +382,34 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
               alt={`Código QR de invitación para ${nombrePublico}`}
               width={compact ? 128 : 160}
               height={compact ? 128 : 160}
-              className={`border border-[#181818]/20 rounded-[4px] bg-[#F4F1EA] p-1.5 ${
+              className={`border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-[var(--color-papel-claro)] p-1.5 ${
                 compact ? 'w-32 h-32' : 'w-40 h-40'
               }`}
             />
           ) : (
             <div
-              className={`border border-[#181818]/20 rounded-[4px] bg-[#F4F1EA] flex flex-col items-center justify-center gap-1.5 text-xs text-[#55534D] ${
+              className={`border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-[var(--color-papel-claro)] flex flex-col items-center justify-center gap-1.5 text-xs text-[var(--color-texto-oscuro-suave)] ${
                 compact ? 'w-32 h-32' : 'w-40 h-40'
               }`}
             >
-              <QrCode className="w-6 h-6 text-[#55534D]" aria-hidden="true" />
+              <QrCode className="w-6 h-6 text-[var(--color-texto-oscuro-suave)]" aria-hidden="true" />
               <span>{errorQr ? 'QR no disponible' : 'Generando QR...'}</span>
             </div>
           )}
         </div>
 
         <div className="flex-1 min-w-0 space-y-3 w-full">
-          <div className="px-3 py-2 border border-[#181818]/15 bg-white/80 rounded-[4px] text-xs font-mono text-[#181818] break-all select-all">
+          <div className="px-3 py-2 border border-[var(--color-texto-oscuro)]/15 bg-white/80 rounded-[4px] text-xs font-mono text-[var(--color-texto-oscuro)] break-all select-all">
             {urlInvitacion}
           </div>
 
-          <div className="text-[11px] text-[#55534D] leading-relaxed">
+          <div className="text-[11px] text-[var(--color-texto-oscuro-suave)] leading-relaxed">
             Destino de respuestas exportadas:{' '}
-            <strong className="text-[#181818]">
+            <strong className="text-[var(--color-texto-oscuro)]">
               {whatsappPublico.trim() ? `WhatsApp ${whatsappPublico.trim()}` : 'sin WhatsApp'}
             </strong>
             {' · '}
-            <strong className="text-[#181818]">
+            <strong className="text-[var(--color-texto-oscuro)]">
               {correoPublico.trim() ? correoPublico.trim() : 'sin correo'}
             </strong>
           </div>
@@ -421,8 +421,8 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
               onClick={() => void persistirPerfil(!activo)}
               className={`px-3.5 py-2 text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 ${
                 activo
-                  ? 'border border-[#7C2D12]/35 bg-[#FEF2F2] text-[#7C2D12] hover:bg-[#FEE2E2]'
-                  : 'bg-[#181818] text-[#F4F1EA] hover:bg-[#2E2E2B]'
+                  ? 'border border-[var(--color-cobre-oscuro)]/35 bg-[var(--color-error-fondo)] text-[var(--color-cobre-oscuro)] hover:bg-[var(--color-error-borde)]'
+                  : 'bg-[var(--color-texto-oscuro)] text-[var(--color-papel-claro)] hover:bg-[var(--color-superficie-borde)]'
               }`}
             >
               {guardando ? (
@@ -454,11 +454,11 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
                   })
                   .catch(() => {});
               }}
-              className="px-3 py-2 border border-[#181818]/20 bg-white/85 hover:bg-white text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              className="px-3 py-2 border border-[var(--color-texto-oscuro)]/20 bg-white/85 hover:bg-white text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
               {copiado ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-[#166534]" aria-hidden="true" />
+                  <Check className="w-3.5 h-3.5 text-[var(--color-exito)]" aria-hidden="true" />
                   Enlace copiado
                 </>
               ) : (
@@ -473,7 +473,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
               <a
                 href={qrDataUrl}
                 download={`${BRAND_CONFIG.prefijoArchivo}-invitacion-${codigoNormalizado}.png`}
-                className="px-3 py-2 border border-[#181818]/20 bg-white/85 hover:bg-white text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                className="px-3 py-2 border border-[var(--color-texto-oscuro)]/20 bg-white/85 hover:bg-white text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 Descargar QR
@@ -484,7 +484,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3 py-2 border border-[#166534]/35 bg-[#F0FDF4] hover:bg-[#DCFCE7] text-xs font-semibold text-[#166534] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              className="px-3 py-2 border border-[var(--color-exito)]/35 bg-[var(--color-exito-fondo)] hover:bg-[var(--color-exito-borde)] text-xs font-semibold text-[var(--color-exito)] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
               <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
               Compartir por WhatsApp
@@ -492,7 +492,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
           </div>
 
           {!activo && !cargando && (
-            <p className="text-[11px] text-[#7C2D12] leading-relaxed">
+            <p className="text-[11px] text-[var(--color-cobre-oscuro)] leading-relaxed">
               Pulsa <strong>{registrado ? 'Reactivar enlace' : 'Activar enlace y QR'}</strong> antes de compartirlo para que las citas y arquetipos queden asociados a este perfil.
             </p>
           )}
@@ -500,17 +500,17 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
       </div>
 
       {/* Editor desplegable de Instagram, portafolio y hasta 4 fotos recientes */}
-      <div className="pt-3 border-t border-[#181818]/12 space-y-3">
+      <div className="pt-3 border-t border-[var(--color-texto-oscuro)]/12 space-y-3">
         <button
           type="button"
           onClick={() => setPortafolioAbierto((prev) => !prev)}
-          className="w-full flex items-center justify-between gap-2 text-xs font-medium text-[#181818] hover:text-[#9E2A2B] transition-colors"
+          className="w-full flex items-center justify-between gap-2 text-xs font-medium text-[var(--color-texto-oscuro)] hover:text-[var(--color-acento-secundario)] transition-colors"
         >
           <span className="inline-flex items-center gap-1.5">
-            <Instagram className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
+            <Instagram className="w-3.5 h-3.5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
             Portafolio, estilos y condiciones visibles
             {(fotosEdit.length > 0 || portafolioUrlEdit || instagramEdit || estilosTrabajaEdit.length > 0) && (
-              <span className="text-[11px] font-normal text-[#55534D]">
+              <span className="text-[11px] font-normal text-[var(--color-texto-oscuro-suave)]">
                 ({fotosEdit.length}/{MAX_FOTOS_PORTAFOLIO} fotos)
               </span>
             )}
@@ -524,13 +524,13 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
 
         {portafolioAbierto && (
           <div className="space-y-3 pt-1">
-            <p className="text-[11px] text-[#55534D] leading-relaxed">
+            <p className="text-[11px] text-[var(--color-texto-oscuro-suave)] leading-relaxed">
               Se muestra justo debajo de «Conoce a tu tatuador». Etiqueta cada foto con su arquetipo para que el cliente vea primero trabajos alineados con su resultado.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-[#181818]">Instagram</span>
+                <span className="text-[11px] font-medium text-[var(--color-texto-oscuro)]">Instagram</span>
                 <input
                   type="text"
                   maxLength={80}
@@ -542,7 +542,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-[#181818]">Link de portafolio / web</span>
+                <span className="text-[11px] font-medium text-[var(--color-texto-oscuro)]">Link de portafolio / web</span>
                 <input
                   type="text"
                   maxLength={300}
@@ -554,7 +554,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
               </label>
 
               <label className="block space-y-1 sm:col-span-2">
-                <span className="text-[11px] font-medium text-[#181818]">Ubicación breve</span>
+                <span className="text-[11px] font-medium text-[var(--color-texto-oscuro)]">Ubicación breve</span>
                 <input
                   type="text"
                   maxLength={160}
@@ -566,7 +566,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
               </label>
 
               <label className="block space-y-1 sm:col-span-2">
-                <span className="text-[11px] font-medium text-[#181818]">Especialidad principal</span>
+                <span className="text-[11px] font-medium text-[var(--color-texto-oscuro)]">Especialidad principal</span>
                 <input
                   type="text"
                   maxLength={120}
@@ -578,7 +578,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
               </label>
 
               <label className="block space-y-1 sm:col-span-2">
-                <span className="text-[11px] font-medium text-[#181818]">Descripción / presentación breve</span>
+                <span className="text-[11px] font-medium text-[var(--color-texto-oscuro)]">Descripción / presentación breve</span>
                 <textarea
                   rows={2}
                   maxLength={280}
@@ -591,12 +591,12 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
             </div>
 
             {/* Checklist interactivo de estilos (sí trabaja / no trabaja) */}
-            <div className="space-y-2 pt-2 border-t border-[#181818]/10">
+            <div className="space-y-2 pt-2 border-t border-[var(--color-texto-oscuro)]/10">
               <div className="flex flex-wrap items-center justify-between gap-1">
-                <span className="text-[11px] font-semibold text-[#181818]">
+                <span className="text-[11px] font-semibold text-[var(--color-texto-oscuro)]">
                   Checklist de estilos (toca para cambiar)
                 </span>
-                <span className="text-[10px] text-[#55534D]">
+                <span className="text-[10px] text-[var(--color-texto-oscuro-suave)]">
                   1 toque: Sí trabajo · 2 toques: No trabajo · 3 toques: Quitar
                 </span>
               </div>
@@ -625,10 +625,10 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
                       onClick={alternar}
                       className={`px-2 py-1 rounded-[3px] border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
                         enSi
-                          ? 'bg-[#F0FDF4] border-[#166534]/50 text-[#166534]'
+                          ? 'bg-[var(--color-exito-fondo)] border-[var(--color-exito)]/50 text-[var(--color-exito)]'
                           : enNo
-                            ? 'bg-[#EFECE3] border-[#181818]/25 text-[#55534D] line-through'
-                            : 'bg-white border-[#181818]/15 text-[#55534D] hover:border-[#181818]/40'
+                            ? 'bg-[var(--color-papel-crema)] border-[var(--color-texto-oscuro)]/25 text-[var(--color-texto-oscuro-suave)] line-through'
+                            : 'bg-white border-[var(--color-texto-oscuro)]/15 text-[var(--color-texto-oscuro-suave)] hover:border-[var(--color-texto-oscuro)]/40'
                       }`}
                     >
                       {enSi && <Check className="w-3 h-3 shrink-0" aria-hidden="true" />}
@@ -641,8 +641,8 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
             </div>
 
             {/* Modalidades y condiciones de servicio modificables por artista */}
-            <div className="space-y-2 pt-2 border-t border-[#181818]/10">
-              <span className="block text-[11px] font-semibold text-[#181818]">
+            <div className="space-y-2 pt-2 border-t border-[var(--color-texto-oscuro)]/10">
+              <span className="block text-[11px] font-semibold text-[var(--color-texto-oscuro)]">
                 Modalidades y sistemas que ofreces
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -662,15 +662,15 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
                       }
                       className={`px-2.5 py-1.5 rounded-[3px] border text-[11px] font-medium text-left flex items-center gap-2 transition-colors ${
                         activoMod
-                          ? 'bg-[#FAF0EE] border-[#9E2A2B]/45 text-[#9E2A2B]'
-                          : 'bg-white/80 border-[#181818]/15 text-[#55534D] hover:border-[#181818]/35'
+                          ? 'bg-[var(--color-acento-secundario-fondo)] border-[var(--color-acento-secundario)]/45 text-[var(--color-acento-secundario)]'
+                          : 'bg-white/80 border-[var(--color-texto-oscuro)]/15 text-[var(--color-texto-oscuro-suave)] hover:border-[var(--color-texto-oscuro)]/35'
                       }`}
                     >
                       <span
                         className={`w-3.5 h-3.5 rounded-[2px] border flex items-center justify-center shrink-0 ${
                           activoMod
-                            ? 'bg-[#9E2A2B] border-[#9E2A2B] text-white'
-                            : 'bg-white border-[#181818]/30'
+                            ? 'bg-[var(--color-acento-secundario)] border-[var(--color-acento-secundario)] text-white'
+                            : 'bg-white border-[var(--color-texto-oscuro)]/30'
                         }`}
                         aria-hidden="true"
                       >
@@ -683,7 +683,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
               </div>
 
               <label className="block space-y-1 pt-1">
-                <span className="text-[11px] font-medium text-[#181818]">
+                <span className="text-[11px] font-medium text-[var(--color-texto-oscuro)]">
                   Condiciones personalizadas (abonos, cambios, referidos)
                 </span>
                 <textarea
@@ -699,11 +699,11 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
 
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-[#181818]">
+                <span className="text-[11px] font-medium text-[var(--color-texto-oscuro)]">
                   Últimos trabajos ({fotosEdit.length}/{MAX_FOTOS_PORTAFOLIO})
                 </span>
                 {fotosEdit.length < MAX_FOTOS_PORTAFOLIO && (
-                  <label className="cursor-pointer px-2.5 py-1 border border-[#181818]/20 bg-white hover:bg-[#F4F1EA] rounded-[4px] text-[11px] font-medium text-[#181818] inline-flex items-center gap-1.5">
+                  <label className="cursor-pointer px-2.5 py-1 border border-[var(--color-texto-oscuro)]/20 bg-white hover:bg-[var(--color-papel-claro)] rounded-[4px] text-[11px] font-medium text-[var(--color-texto-oscuro)] inline-flex items-center gap-1.5">
                     {comprimiendoFoto ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                     ) : (
@@ -726,7 +726,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {fotosEdit.map((src, idx) => (
                     <div key={idx} className="space-y-1.5">
-                      <div className="relative aspect-square rounded-[4px] overflow-hidden border border-[#181818]/15 bg-[#F4F1EA]">
+                      <div className="relative aspect-square rounded-[4px] overflow-hidden border border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)]">
                         <img
                           src={src}
                           alt={`Trabajo ${idx + 1}`}
@@ -739,7 +739,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
                             setFotosEdit((prev) => prev.filter((_, i) => i !== idx));
                             setEtiquetasEdit((prev) => prev.filter((_, i) => i !== idx));
                           }}
-                          className="absolute top-1 right-1 p-0.5 rounded-full bg-black/75 text-white hover:bg-[#9E2A2B]"
+                          className="absolute top-1 right-1 p-0.5 rounded-full bg-black/75 text-white hover:bg-[var(--color-acento-secundario)]"
                         >
                           <X className="w-3 h-3" aria-hidden="true" />
                         </button>
@@ -779,7 +779,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
                     'Portafolio y presentación guardados para tus invitados.',
                   )
                 }
-                className="px-3.5 py-1.5 bg-[#181818] hover:bg-[#2E2E2B] text-[#F4F1EA] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60"
+                className="px-3.5 py-1.5 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-borde)] text-[var(--color-papel-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60"
               >
                 {guardando ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -796,7 +796,7 @@ export const InvitacionQrCard: React.FC<InvitacionQrCardProps> = ({
       {mensaje && (
         <p
           className={`text-xs ${
-            mensaje.tipo === 'ok' ? 'text-[#166534]' : 'text-[#9E2A2B]'
+            mensaje.tipo === 'ok' ? 'text-[var(--color-exito)]' : 'text-[var(--color-acento-secundario)]'
           }`}
         >
           {mensaje.texto}

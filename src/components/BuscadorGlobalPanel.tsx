@@ -224,7 +224,7 @@ export const BuscadorGlobalPanel: React.FC<BuscadorGlobalPanelProps> = ({
       </label>
       <div className="relative flex items-center">
         <Search
-          className="w-4 h-4 text-[#B8BCC2] pointer-events-none absolute left-3"
+          className="w-4 h-4 text-[var(--color-texto-claro-suave)] pointer-events-none absolute left-3"
           aria-hidden="true"
         />
         <input
@@ -249,7 +249,7 @@ export const BuscadorGlobalPanel: React.FC<BuscadorGlobalPanelProps> = ({
           }}
           onKeyDown={handleKeyDown}
           placeholder="Buscar cliente, correo, ID, código o arquetipo..."
-          className="w-full pl-9 pr-8 py-2 bg-[#141517] border border-[#6E7378]/60 rounded-[4px] text-xs text-[#F5F5F3] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#D4A373] transition-colors"
+          className="w-full pl-9 pr-8 py-2 bg-[var(--color-fondo-oscuro)] border border-[var(--color-borde)]/60 rounded-[4px] text-xs text-[var(--color-texto-claro)] placeholder:text-[var(--color-texto-meta)] focus:outline-none focus:border-[var(--color-acento)] transition-colors"
         />
         {consulta && (
           <button
@@ -261,7 +261,7 @@ export const BuscadorGlobalPanel: React.FC<BuscadorGlobalPanelProps> = ({
               inputRef.current?.focus();
             }}
             aria-label="Limpiar búsqueda"
-            className="absolute right-2 p-0.5 text-[#B8BCC2] hover:text-[#F5F5F3] rounded transition-colors"
+            className="absolute right-2 p-0.5 text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] rounded transition-colors"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -273,21 +273,21 @@ export const BuscadorGlobalPanel: React.FC<BuscadorGlobalPanelProps> = ({
           id={listboxId}
           role="listbox"
           aria-label="Resultados de búsqueda global"
-          className="absolute left-0 right-0 mt-1.5 bg-[#F4F1EA] border border-[#181818]/25 rounded-[4px] shadow-xl max-h-[70vh] overflow-y-auto z-50 text-[#181818]"
+          className="absolute left-0 right-0 mt-1.5 bg-[var(--color-papel-claro)] border border-[var(--color-texto-oscuro)]/25 rounded-[4px] shadow-xl max-h-[70vh] overflow-y-auto z-50 text-[var(--color-texto-oscuro)]"
         >
           {cargando && totalResultados === 0 ? (
-            <div className="px-4 py-5 text-xs text-[#55534D] text-center">
+            <div className="px-4 py-5 text-xs text-[var(--color-texto-oscuro-suave)] text-center">
               {obtenerMensajeCargaAleatorio()}
             </div>
           ) : totalResultados === 0 ? (
-            <div className="px-4 py-5 text-xs text-[#55534D] text-center">
+            <div className="px-4 py-5 text-xs text-[var(--color-texto-oscuro-suave)] text-center">
               {TONO_DINKY.sinDatos}
             </div>
           ) : (
-            <div className="divide-y divide-[#181818]/15">
+            <div className="divide-y divide-[var(--color-texto-oscuro)]/15">
               {clientesCoincidentes.length > 0 && (
                 <div className="py-1.5">
-                  <div className="px-3.5 py-1.5 flex items-center justify-between text-[11px] font-heading font-semibold uppercase tracking-wider text-[#55534D]">
+                  <div className="px-3.5 py-1.5 flex items-center justify-between text-[11px] font-heading font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                     <span>Clientes</span>
                     <span className="font-mono tabular-nums">
                       {clientesCoincidentes.length}
@@ -311,29 +311,29 @@ export const BuscadorGlobalPanel: React.FC<BuscadorGlobalPanelProps> = ({
                           })
                         }
                         className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 transition-colors ${
-                          activo ? 'bg-[#E6DEC8]' : 'hover:bg-[#E6DEC8]/60'
+                          activo ? 'bg-[var(--color-papel)]' : 'hover:bg-[var(--color-papel)]/60'
                         }`}
                       >
                         <div className="flex items-start gap-2.5 min-w-0">
                           <User
-                            className="w-4 h-4 text-[#9E2A2B] shrink-0 mt-0.5"
+                            className="w-4 h-4 text-[var(--color-acento-secundario)] shrink-0 mt-0.5"
                             aria-hidden="true"
                           />
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-[#181818] truncate">
+                            <div className="text-xs font-semibold text-[var(--color-texto-oscuro)] truncate">
                               {cliente.Nombre || 'Sin nombre'}
                             </div>
-                            <div className="text-[11px] text-[#55534D] truncate">
+                            <div className="text-[11px] text-[var(--color-texto-oscuro-suave)] truncate">
                               {cliente.Correo || 'Sin correo'}
                             </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="font-mono text-[10px] text-[#55534D] tabular-nums">
+                          <span className="font-mono text-[10px] text-[var(--color-texto-oscuro-suave)] tabular-nums">
                             {cliente.ID_cliente}
                           </span>
                           <ArrowRight
-                            className="w-3.5 h-3.5 text-[#55534D]"
+                            className="w-3.5 h-3.5 text-[var(--color-texto-oscuro-suave)]"
                             aria-hidden="true"
                           />
                         </div>
@@ -345,7 +345,7 @@ export const BuscadorGlobalPanel: React.FC<BuscadorGlobalPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => setVerTodosClientes(true)}
-                        className="w-full px-3.5 py-2 text-left text-[11px] font-medium text-[#9E2A2B] hover:bg-[#E6DEC8]/50 transition-colors"
+                        className="w-full px-3.5 py-2 text-left text-[11px] font-medium text-[var(--color-acento-secundario)] hover:bg-[var(--color-papel)]/50 transition-colors"
                       >
                         Ver {clientesCoincidentes.length - LIMITE_INICIAL_GRUPO}{' '}
                         clientes más
@@ -356,7 +356,7 @@ export const BuscadorGlobalPanel: React.FC<BuscadorGlobalPanelProps> = ({
 
               {sesionesCoincidentes.length > 0 && (
                 <div className="py-1.5">
-                  <div className="px-3.5 py-1.5 flex items-center justify-between text-[11px] font-heading font-semibold uppercase tracking-wider text-[#55534D]">
+                  <div className="px-3.5 py-1.5 flex items-center justify-between text-[11px] font-heading font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                     <span>Sesiones</span>
                     <span className="font-mono tabular-nums">
                       {sesionesCoincidentes.length}
@@ -383,31 +383,31 @@ export const BuscadorGlobalPanel: React.FC<BuscadorGlobalPanelProps> = ({
                           })
                         }
                         className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 transition-colors ${
-                          activo ? 'bg-[#E6DEC8]' : 'hover:bg-[#E6DEC8]/60'
+                          activo ? 'bg-[var(--color-papel)]' : 'hover:bg-[var(--color-papel)]/60'
                         }`}
                       >
                         <div className="flex items-start gap-2.5 min-w-0">
                           <Calendar
-                            className="w-4 h-4 text-[#9E2A2B] shrink-0 mt-0.5"
+                            className="w-4 h-4 text-[var(--color-acento-secundario)] shrink-0 mt-0.5"
                             aria-hidden="true"
                           />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-mono text-xs font-semibold text-[#181818] tabular-nums">
+                              <span className="font-mono text-xs font-semibold text-[var(--color-texto-oscuro)] tabular-nums">
                                 {sesion.ID_sesion}
                               </span>
                               {codigo && (
-                                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-[2px] border border-[#181818]/20 bg-[#EFECE3] text-[#181818] tabular-nums">
+                                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-[2px] border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-crema)] text-[var(--color-texto-oscuro)] tabular-nums">
                                   {codigo}
                                 </span>
                               )}
                               {sesion.Arquetipo && (
-                                <span className="text-[11px] font-medium text-[#55534D] truncate">
+                                <span className="text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] truncate">
                                   · {sesion.Arquetipo}
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-[#55534D] truncate mt-0.5">
+                            <div className="text-[11px] text-[var(--color-texto-oscuro-suave)] truncate mt-0.5">
                               {nombreCliente || sesion.Correo_cliente || 'Sin cliente'}
                               {sesion.Fecha_sesión
                                 ? ` · ${sesion.Fecha_sesión}`
@@ -418,7 +418,7 @@ export const BuscadorGlobalPanel: React.FC<BuscadorGlobalPanelProps> = ({
                         <div className="flex items-center gap-2 shrink-0">
                           <EstadoMetalBadge estado={sesion.Estado} />
                           <ArrowRight
-                            className="w-3.5 h-3.5 text-[#55534D]"
+                            className="w-3.5 h-3.5 text-[var(--color-texto-oscuro-suave)]"
                             aria-hidden="true"
                           />
                         </div>
@@ -430,7 +430,7 @@ export const BuscadorGlobalPanel: React.FC<BuscadorGlobalPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => setVerTodasSesiones(true)}
-                        className="w-full px-3.5 py-2 text-left text-[11px] font-medium text-[#9E2A2B] hover:bg-[#E6DEC8]/50 transition-colors"
+                        className="w-full px-3.5 py-2 text-left text-[11px] font-medium text-[var(--color-acento-secundario)] hover:bg-[var(--color-papel)]/50 transition-colors"
                       >
                         Ver {sesionesCoincidentes.length - LIMITE_INICIAL_GRUPO}{' '}
                         sesiones más

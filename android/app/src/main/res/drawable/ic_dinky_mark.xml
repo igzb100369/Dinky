@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícono vectorial provisional de DINKY (fácil de reemplazar en Android Studio Image Asset Studio) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Marco geométrico dorado exterior -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#D4A373"
+        android:strokeWidth="2.2"
+        android:pathData="M54,18 L86,54 L54,90 L22,54 Z" />
+
+    <!-- Marco interno sutil -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#6E7378"
+        android:strokeWidth="1"
+        android:strokeAlpha="0.65"
+        android:pathData="M54,25 L79,54 L54,83 L29,54 Z" />
+
+    <!-- Monograma "D" de autor en papel claro -->
+    <path
+        android:fillColor="#F4F1EA"
+        android:pathData="M42,36 L55,36 C65.5,36 72,43.2 72,54 C72,64.8 65.5,72 55,72 L42,72 Z M49.5,43 L49.5,65 L54.5,65 C60.8,65 64.5,60.8 64.5,54 C64.5,47.2 60.8,43 54.5,43 Z" />
+
+    <!-- Acento carmesí superior (firma de marca) -->
+    <path
+        android:fillColor="#9E2A2B"
+        android:pathData="M54,12 A3.5,3.5 0 1,0 54,19 A3.5,3.5 0 1,0 54,12 Z" />
+
+    <!-- Acento cobre inferior -->
+    <path
+        android:fillColor="#C87D55"
+        android:pathData="M54,89 A2.6,2.6 0 1,0 54,94.2 A2.6,2.6 0 1,0 54,89 Z" />
+</vector>

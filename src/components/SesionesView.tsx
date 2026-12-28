@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -33,8 +33,12 @@ import {
   sesionTieneArquetipoPendienteDeAnalizar,
 } from '../types/dinky';
 import { CapturasInvitadosPanel } from './CapturasInvitadosPanel';
-import { CedulaAutorCard } from './CedulaAutorCard';
 import { ImportarInvitacionModal } from './ImportarInvitacionModal';
+import { LazyViewFallback } from './LazyViewFallback';
+
+const CedulaAutorCard = React.lazy(() =>
+  import('./CedulaAutorCard').then((m) => ({ default: m.CedulaAutorCard })),
+);
 import {
   CODIGO_PAIS_POR_DEFECTO,
   validarTelefonoOpcional,
@@ -94,19 +98,19 @@ const INFO_SEMAFORO_POR_CALIDAD: Record<
     semaforo: 'valido',
     etiqueta: 'Válido',
     claseDot: 'bg-emerald-600',
-    claseTexto: 'text-[#166534]',
+    claseTexto: 'text-[var(--color-exito)]',
   },
   'Resultado con apoyo': {
     semaforo: 'a_validar',
     etiqueta: 'A validar',
     claseDot: 'bg-amber-500',
-    claseTexto: 'text-[#92400E]',
+    claseTexto: 'text-[var(--color-advertencia)]',
   },
   'Resultado a validar en consulta': {
     semaforo: 'azaroso',
     etiqueta: 'Azaroso',
-    claseDot: 'bg-[#9E2A2B]',
-    claseTexto: 'text-[#991B1B]',
+    claseDot: 'bg-[var(--color-acento-secundario)]',
+    claseTexto: 'text-[var(--color-error)]',
   },
 };
 
@@ -718,7 +722,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
   };
 
   return (
-    <div className="space-y-8">
+    <div className="w-full max-w-full min-w-0 overflow-x-clip space-y-6 sm:space-y-8">
       <ImportarInvitacionModal
         abierto={modalImportarAbierto}
         onCerrar={() => setModalImportarAbierto(false)}
@@ -734,13 +738,13 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
         }}
       />
       {mensajeNotificacion && (
-        <div className="no-print dinky-paper-sheet px-4 py-3 text-sm text-[#181818] flex items-center justify-between gap-3">
+        <div className="no-print dinky-paper-sheet px-4 py-3 text-sm text-[var(--color-texto-oscuro)] flex items-center justify-between gap-3">
           <span>{mensajeNotificacion}</span>
           {onLimpiarMensajeNotificacion && (
             <button
               type="button"
               onClick={onLimpiarMensajeNotificacion}
-              className="text-xs text-[#55534D] hover:text-[#181818] whitespace-nowrap"
+              className="text-xs text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] whitespace-nowrap"
             >
               Cerrar
             </button>
@@ -757,18 +761,18 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
             <BinderClip />
             <div className="flex items-start gap-3">
               {ultimaSesionGuardada.Arquetipo === 'No definido' ? (
-                <Info className="w-5 h-5 text-[#55534D] shrink-0 mt-0.5" aria-hidden="true" />
+                <Info className="w-5 h-5 text-[var(--color-texto-oscuro-suave)] shrink-0 mt-0.5" aria-hidden="true" />
               ) : (
                 <CheckCircle2
-                  className="w-5 h-5 text-[#9E2A2B] shrink-0 mt-0.5"
+                  className="w-5 h-5 text-[var(--color-acento-secundario)] shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
               )}
               <div>
-                <div className="text-sm font-semibold text-[#181818]">
+                <div className="text-sm font-semibold text-[var(--color-texto-oscuro)]">
                   Sesión {ultimaSesionGuardada.ID_sesion} guardada
                 </div>
-                <div className="text-xs text-[#55534D]">
+                <div className="text-xs text-[var(--color-texto-oscuro-suave)]">
                   {ultimaSesionGuardada.Arquetipo === 'No definido'
                     ? 'Falta uno o más bloques (I–IV): el arquetipo quedó sin definir y el diagnóstico automático vacío.'
                     : 'Cálculo determinista completado en el servidor.'}
@@ -779,7 +783,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
               <DinkyMotionButton
                 type="button"
                 onClick={() => onVerDetalleSesion(ultimaSesionGuardada.ID_sesion)}
-                className="px-3.5 py-2 bg-[#181818] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:bg-[#232629] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="px-3.5 py-2 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 Ver detalle completo
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -790,7 +794,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                   setUltimaSesionGuardada(null);
                   setAvisoCalendar(null);
                 }}
-                className="text-xs text-[#55534D] hover:text-[#181818] whitespace-nowrap"
+                className="text-xs text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] whitespace-nowrap"
               >
                 Cerrar
               </button>
@@ -801,8 +805,8 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
             <div
               className={`no-print p-3 border rounded-[4px] text-xs ${
                 avisoCorreo.enviado
-                  ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
-                  : 'bg-[#FFFBEB] border-[#D97706] text-[#92400E]'
+                  ? 'bg-[var(--color-exito-fondo)] border-[var(--color-exito-borde)] text-[var(--color-exito)]'
+                  : 'bg-[var(--color-advertencia-fondo)] border-[var(--color-advertencia-media)] text-[var(--color-advertencia)]'
               }`}
             >
               {avisoCorreo.mensaje}
@@ -814,10 +818,10 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
               role={avisoCalendar.tipo === 'ok' ? 'status' : 'alert'}
               className={`no-print p-3 border rounded-[4px] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
                 avisoCalendar.tipo === 'ok'
-                  ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
+                  ? 'bg-[var(--color-exito-fondo)] border-[var(--color-exito-borde)] text-[var(--color-exito)]'
                   : avisoCalendar.tipo === 'error'
-                    ? 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
-                    : 'bg-[#FFFBEB] border-[#D97706] text-[#92400E]'
+                    ? 'bg-[var(--color-error-fondo)] border-[var(--color-error-borde)] text-[var(--color-error)]'
+                    : 'bg-[var(--color-advertencia-fondo)] border-[var(--color-advertencia-media)] text-[var(--color-advertencia)]'
               }`}
             >
               <span>{avisoCalendar.texto}</span>
@@ -836,23 +840,25 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
           {sesionTieneArquetipoPendienteDeAnalizar(ultimaSesionGuardada) && (
             <div
               role="status"
-              className="no-print p-4 bg-[#FFFBEB] border border-[#D97706] rounded-[4px] flex items-start gap-3"
+              className="no-print p-4 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] rounded-[4px] flex items-start gap-3"
             >
               <AlertTriangle
-                className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5"
+                className="w-5 h-5 text-[var(--color-advertencia)] shrink-0 mt-0.5"
                 aria-hidden="true"
               />
-              <p className="text-sm font-medium text-[#92400E]">
+              <p className="text-sm font-medium text-[var(--color-advertencia)]">
                 Arquetipo pendiente de analizar. Este cliente hizo el descubrimiento. Completa los bloques V en la sesión.
               </p>
             </div>
           )}
 
-          <CedulaAutorCard
-            sesion={ultimaSesionGuardada}
-            cliente={mapaClientes.get(ultimaSesionGuardada.Cliente_ID) ?? null}
-            perfilEstudio={perfilEstudio}
-          />
+          <Suspense fallback={<LazyViewFallback variant="card" />}>
+            <CedulaAutorCard
+              sesion={ultimaSesionGuardada}
+              cliente={mapaClientes.get(ultimaSesionGuardada.Cliente_ID) ?? null}
+              perfilEstudio={perfilEstudio}
+            />
+          </Suspense>
         </section>
       )}
 
@@ -873,14 +879,14 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
       {/* NUEVA.1 — Asistente paso a paso de nueva sesión con ramas */}
       <section className="no-print dinky-paper-sheet p-5 sm:p-6">
         <BinderClip />
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#181818]/15 pb-4 mb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[var(--color-texto-oscuro)]/15 pb-4 mb-5">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9E2A2B]">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-acento-secundario)]">
                 Paso {pasoNueva} de 3
               </span>
               {modoRitualNueva && (
-                <span className="text-[11px] px-2 py-0.5 rounded-[4px] bg-[#F4F1EA] border border-[#181818]/15 text-[#181818] font-medium">
+                <span className="text-[11px] px-2 py-0.5 rounded-[4px] bg-[var(--color-papel-claro)] border border-[var(--color-texto-oscuro)]/15 text-[var(--color-texto-oscuro)] font-medium">
                   {modoRitualNueva === 'si_hecho'
                     ? 'Ya hizo el ritual'
                     : modoRitualNueva === 'hacer_ahora'
@@ -889,10 +895,10 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                 </span>
               )}
             </div>
-            <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818] mt-1">
+            <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)] mt-1">
               Nueva sesión
             </h2>
-            <p className="text-xs text-[#55534D] mt-0.5">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
               Responde si el cliente ya realizó el ritual para mostrar solo los pasos que aplican.
             </p>
           </div>
@@ -900,12 +906,12 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
             <DinkyMotionButton
               type="button"
               onClick={() => setModalImportarAbierto(true)}
-              className="px-3.5 py-2 border border-[#181818]/25 bg-white hover:bg-[#F4F1EA] text-xs font-semibold text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              className="px-3.5 py-2 border border-[var(--color-texto-oscuro)]/25 bg-white hover:bg-[var(--color-papel-claro)] text-xs font-semibold text-[var(--color-texto-oscuro)] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
-              <FileDown className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
+              <FileDown className="w-3.5 h-3.5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
               Importar de WhatsApp / Correo
             </DinkyMotionButton>
-            <CalendarPlus className="w-5 h-5 text-[#55534D] shrink-0 hidden sm:block" aria-hidden="true" />
+            <CalendarPlus className="w-5 h-5 text-[var(--color-texto-oscuro-suave)] shrink-0 hidden sm:block" aria-hidden="true" />
           </div>
         </div>
 
@@ -915,7 +921,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
             <div
               key={n}
               className={`h-1.5 flex-1 rounded-full transition-colors ${
-                n <= pasoNueva ? 'bg-[#9E2A2B]' : 'bg-[#181818]/15'
+                n <= pasoNueva ? 'bg-[var(--color-acento-secundario)]' : 'bg-[var(--color-texto-oscuro)]/15'
               }`}
             />
           ))}
@@ -926,13 +932,13 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
           {pasoNueva === 1 && (
             <div className="space-y-4">
               <div>
-                <h3 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                <h3 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                   ¿El cliente ya hizo el ritual?
                 </h3>
                 {clienteSeleccionado && (
-                  <p className="text-xs text-[#55534D] mt-1">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-1">
                     Cliente preseleccionado:{' '}
-                    <strong className="text-[#181818]">
+                    <strong className="text-[var(--color-texto-oscuro)]">
                       {clienteSeleccionado.Nombre}
                     </strong>{' '}
                     ({normalizarCorreo(clienteSeleccionado.Correo)})
@@ -949,22 +955,22 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                   }}
                   className={`p-4 rounded-[4px] border-2 text-left transition-all space-y-2 ${
                     modoRitualNueva === 'si_hecho'
-                      ? 'border-[#9E2A2B] bg-[#FDF8F6]'
-                      : 'border-[#181818]/15 bg-white/75 hover:border-[#181818]/35'
+                      ? 'border-[var(--color-acento-secundario)] bg-[var(--color-acento-secundario-fondo)]'
+                      : 'border-[var(--color-texto-oscuro)]/15 bg-white/75 hover:border-[var(--color-texto-oscuro)]/35'
                   }`}
                 >
                   <CheckCircle2
                     className={`w-5 h-5 ${
                       modoRitualNueva === 'si_hecho'
-                        ? 'text-[#9E2A2B]'
-                        : 'text-[#55534D]'
+                        ? 'text-[var(--color-acento-secundario)]'
+                        : 'text-[var(--color-texto-oscuro-suave)]'
                     }`}
                     aria-hidden="true"
                   />
-                  <div className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                  <div className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                     Sí, ya lo hizo
                   </div>
-                  <p className="text-xs text-[#55534D] leading-relaxed">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
                     Busca al cliente, revisa sus bloques I–IV y verbalización en lectura y pasa a los datos operativos.
                   </p>
                 </button>
@@ -977,22 +983,22 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                   }}
                   className={`p-4 rounded-[4px] border-2 text-left transition-all space-y-2 ${
                     modoRitualNueva === 'hacer_ahora'
-                      ? 'border-[#9E2A2B] bg-[#FDF8F6]'
-                      : 'border-[#181818]/15 bg-white/75 hover:border-[#181818]/35'
+                      ? 'border-[var(--color-acento-secundario)] bg-[var(--color-acento-secundario-fondo)]'
+                      : 'border-[var(--color-texto-oscuro)]/15 bg-white/75 hover:border-[var(--color-texto-oscuro)]/35'
                   }`}
                 >
                   <Sparkles
                     className={`w-5 h-5 ${
                       modoRitualNueva === 'hacer_ahora'
-                        ? 'text-[#9E2A2B]'
-                        : 'text-[#55534D]'
+                        ? 'text-[var(--color-acento-secundario)]'
+                        : 'text-[var(--color-texto-oscuro-suave)]'
                     }`}
                     aria-hidden="true"
                   />
-                  <div className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                  <div className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                     No, lo haremos ahora
                   </div>
-                  <p className="text-xs text-[#55534D] leading-relaxed">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
                     Abre el ritual público en el móvil o tablet del estudio y luego selecciona al cliente creado.
                   </p>
                 </button>
@@ -1006,22 +1012,22 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                   }}
                   className={`p-4 rounded-[4px] border-2 text-left transition-all space-y-2 ${
                     modoRitualNueva === 'sin_ritual'
-                      ? 'border-[#9E2A2B] bg-[#FDF8F6]'
-                      : 'border-[#181818]/15 bg-white/75 hover:border-[#181818]/35'
+                      ? 'border-[var(--color-acento-secundario)] bg-[var(--color-acento-secundario-fondo)]'
+                      : 'border-[var(--color-texto-oscuro)]/15 bg-white/75 hover:border-[var(--color-texto-oscuro)]/35'
                   }`}
                 >
                   <XCircle
                     className={`w-5 h-5 ${
                       modoRitualNueva === 'sin_ritual'
-                        ? 'text-[#9E2A2B]'
-                        : 'text-[#55534D]'
+                        ? 'text-[var(--color-acento-secundario)]'
+                        : 'text-[var(--color-texto-oscuro-suave)]'
                     }`}
                     aria-hidden="true"
                   />
-                  <div className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                  <div className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                     No, no se hará ritual
                   </div>
-                  <p className="text-xs text-[#55534D] leading-relaxed">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
                     Elige o crea un cliente y registra solo los datos operativos. El arquetipo quedará como «No definido».
                   </p>
                 </button>
@@ -1033,12 +1039,12 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
           {pasoNueva === 2 && (
             <div className="space-y-5">
               {modoRitualNueva === 'hacer_ahora' && (
-                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#D4A373]/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-acento)]/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="space-y-1">
-                    <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                    <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                       Paso guiado: abre el ritual con el cliente
                     </h3>
-                    <p className="text-xs text-[#55534D] leading-relaxed">
+                    <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
                       Se abrirá el formulario público en una pestaña nueva para completarlo en el móvil o tablet del estudio. Al terminar, regresa aquí y selecciona al cliente.
                     </p>
                   </div>
@@ -1046,7 +1052,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                     href="/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="self-start sm:self-auto px-4 py-2.5 bg-[#9E2A2B] hover:bg-[#7F1D1D] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+                    className="self-start sm:self-auto px-4 py-2.5 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
                   >
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                     Abrir el ritual
@@ -1058,15 +1064,15 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
               {modoRitualNueva === 'sin_ritual' && (
                 <div
                   role="note"
-                  className="p-3.5 rounded-[4px] border border-[#181818]/20 bg-[#F4F1EA] text-xs text-[#55534D] flex items-start gap-2.5"
+                  className="p-3.5 rounded-[4px] border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] text-xs text-[var(--color-texto-oscuro-suave)] flex items-start gap-2.5"
                 >
                   <Info
-                    className="w-4 h-4 text-[#9E2A2B] shrink-0 mt-0.5"
+                    className="w-4 h-4 text-[var(--color-acento-secundario)] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
                   <span>
                     Esta sesión se creará sin ritual: el arquetipo quedará como{' '}
-                    <strong className="text-[#181818]">«No definido»</strong> y no se mostrarán bloques I–IV ni verbalización.
+                    <strong className="text-[var(--color-texto-oscuro)]">«No definido»</strong> y no se mostrarán bloques I–IV ni verbalización.
                   </span>
                 </div>
               )}
@@ -1076,7 +1082,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <label
                     htmlFor="nueva-sesion-buscar-cliente"
-                    className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]"
+                    className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]"
                   >
                     Selecciona al cliente
                   </label>
@@ -1087,7 +1093,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                         setErrorCrearCliente(null);
                         setMostrarCrearClienteInline((v) => !v);
                       }}
-                      className="self-start sm:self-auto px-3 py-1.5 border border-[#181818]/25 bg-white hover:bg-[#181818] hover:text-[#F5F5F3] text-[#181818] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 transition-colors"
+                      className="self-start sm:self-auto px-3 py-1.5 border border-[var(--color-texto-oscuro)]/25 bg-white hover:bg-[var(--color-texto-oscuro)] hover:text-[var(--color-texto-claro)] text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 transition-colors"
                     >
                       <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
                       {mostrarCrearClienteInline
@@ -1098,13 +1104,13 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                 </div>
 
                 {mostrarCrearClienteInline && modoRitualNueva === 'sin_ritual' ? (
-                  <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/20 space-y-3">
-                    <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818]">
+                  <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/20 space-y-3">
+                    <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
                       Crear cliente nuevo
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-medium text-[#181818] mb-1">
+                        <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                           Nombre *
                         </label>
                         <input
@@ -1116,7 +1122,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-[#181818] mb-1">
+                        <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                           Correo *
                         </label>
                         <input
@@ -1128,7 +1134,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-[#181818] mb-1">
+                        <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                           Teléfono
                         </label>
                         <TelefonoInput
@@ -1139,7 +1145,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-[#181818] mb-1">
+                        <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                           Edad (opcional)
                         </label>
                         <input
@@ -1163,20 +1169,20 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                         onChange={(e) =>
                           setNuevoCliConsentimiento(e.target.checked)
                         }
-                        className="mt-0.5 w-4 h-4 accent-[#9E2A2B] rounded-[2px] cursor-pointer"
+                        className="mt-0.5 w-4 h-4 accent-[var(--color-acento-secundario)] rounded-[2px] cursor-pointer"
                       />
-                      <span className="text-xs text-[#181818] leading-snug">
+                      <span className="text-xs text-[var(--color-texto-oscuro)] leading-snug">
                         <span className="font-semibold">
                           Consentimiento aceptado
                         </span>
-                        <span className="block text-[11px] text-[#55534D]">
+                        <span className="block text-[11px] text-[var(--color-texto-oscuro-suave)]">
                           Márcalo si el cliente otorgó su consentimiento en
                           persona.
                         </span>
                       </span>
                     </label>
                     {errorCrearCliente && (
-                      <p className="text-xs text-[#991B1B]" role="alert">
+                      <p className="text-xs text-[var(--color-error)]" role="alert">
                         {errorCrearCliente}
                       </p>
                     )}
@@ -1185,7 +1191,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                         type="button"
                         disabled={creandoCliente}
                         onClick={() => void handleCrearClienteInline()}
-                        className="px-4 py-2 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-semibold rounded-[4px] disabled:opacity-60"
+                        className="px-4 py-2 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] disabled:opacity-60"
                       >
                         {creandoCliente
                           ? TONO_DINKY.cargando
@@ -1197,7 +1203,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                   <div className="space-y-2.5">
                     <div className="relative">
                       <Search
-                        className="w-4 h-4 text-[#55534D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        className="w-4 h-4 text-[var(--color-texto-oscuro-suave)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                         aria-hidden="true"
                       />
                       <input
@@ -1229,9 +1235,9 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                 )}
 
                 {clienteSeleccionado && (
-                  <p className="text-xs font-mono text-[#55534D] tabular-nums">
+                  <p className="text-xs font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums">
                     Cliente seleccionado:{' '}
-                    <strong className="text-[#181818] font-sans">
+                    <strong className="text-[var(--color-texto-oscuro)] font-sans">
                       {clienteSeleccionado.Nombre}
                     </strong>{' '}
                     · {normalizarCorreo(clienteSeleccionado.Correo)}
@@ -1243,54 +1249,54 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
               {clienteSeleccionado &&
                 (modoRitualNueva === 'si_hecho' ||
                   modoRitualNueva === 'hacer_ahora') && (
-                  <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#181818]/10 pb-2">
-                      <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818]">
+                  <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-texto-oscuro)]/10 pb-2">
+                      <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
                         Lectura del ritual (solo lectura)
                       </h4>
                       {sesionRitualCargadaId && (
-                        <span className="font-mono text-[11px] text-[#9E2A2B]">
+                        <span className="font-mono text-[11px] text-[var(--color-acento-secundario)]">
                           Cargado desde {sesionRitualCargadaId}
                         </span>
                       )}
                     </div>
 
                     {!tieneRitualCargado ? (
-                      <p className="text-xs text-[#55534D]">
+                      <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                         Este cliente todavía no tiene bloques I–IV ni verbalización registrados. Puedes continuar y completarlos luego en el Detalle de Sesión (o esperar a que termine el ritual público).
                       </p>
                     ) : (
                       <div className="space-y-3">
                         <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-                          <div className="p-2.5 bg-white rounded-[4px] border border-[#181818]/10">
-                            <dt className="text-[10px] uppercase tracking-wider text-[#55534D]">
+                          <div className="p-2.5 bg-white rounded-[4px] border border-[var(--color-texto-oscuro)]/10">
+                            <dt className="text-[10px] uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                               Bloque I
                             </dt>
-                            <dd className="font-medium text-[#181818] mt-0.5">
+                            <dd className="font-medium text-[var(--color-texto-oscuro)] mt-0.5">
                               {bloqueI || '—'}
                             </dd>
                           </div>
-                          <div className="p-2.5 bg-white rounded-[4px] border border-[#181818]/10">
-                            <dt className="text-[10px] uppercase tracking-wider text-[#55534D]">
+                          <div className="p-2.5 bg-white rounded-[4px] border border-[var(--color-texto-oscuro)]/10">
+                            <dt className="text-[10px] uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                               Bloque II
                             </dt>
-                            <dd className="font-medium text-[#181818] mt-0.5">
+                            <dd className="font-medium text-[var(--color-texto-oscuro)] mt-0.5">
                               {bloqueII || '—'}
                             </dd>
                           </div>
-                          <div className="p-2.5 bg-white rounded-[4px] border border-[#181818]/10">
-                            <dt className="text-[10px] uppercase tracking-wider text-[#55534D]">
+                          <div className="p-2.5 bg-white rounded-[4px] border border-[var(--color-texto-oscuro)]/10">
+                            <dt className="text-[10px] uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                               Bloque III
                             </dt>
-                            <dd className="font-medium text-[#181818] mt-0.5">
+                            <dd className="font-medium text-[var(--color-texto-oscuro)] mt-0.5">
                               {bloqueIII || '—'}
                             </dd>
                           </div>
-                          <div className="p-2.5 bg-white rounded-[4px] border border-[#181818]/10">
-                            <dt className="text-[10px] uppercase tracking-wider text-[#55534D]">
+                          <div className="p-2.5 bg-white rounded-[4px] border border-[var(--color-texto-oscuro)]/10">
+                            <dt className="text-[10px] uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                               Bloque IV
                             </dt>
-                            <dd className="font-medium text-[#181818] mt-0.5">
+                            <dd className="font-medium text-[var(--color-texto-oscuro)] mt-0.5">
                               {bloqueIV || '—'}
                             </dd>
                           </div>
@@ -1300,24 +1306,24 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                           verbalizacionCargada.Intento_2 ||
                           verbalizacionCargada.Intento_3 ||
                           verbalizacionCargada.Sintesis_figura) && (
-                          <div className="p-3 bg-white rounded-[4px] border border-[#181818]/10 text-xs space-y-1">
-                            <span className="block text-[10px] font-heading uppercase tracking-wider text-[#55534D] font-semibold">
+                          <div className="p-3 bg-white rounded-[4px] border border-[var(--color-texto-oscuro)]/10 text-xs space-y-1">
+                            <span className="block text-[10px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)] font-semibold">
                               Verbalización registrada
                             </span>
                             {verbalizacionCargada.Sintesis_figura && (
-                              <p className="text-[#181818]">
+                              <p className="text-[var(--color-texto-oscuro)]">
                                 <strong>Síntesis:</strong>{' '}
                                 {verbalizacionCargada.Sintesis_figura}
                               </p>
                             )}
                             {verbalizacionCargada.Intento_1 && (
-                              <p className="text-[#55534D]">
+                              <p className="text-[var(--color-texto-oscuro-suave)]">
                                 <strong>Intento 1:</strong>{' '}
                                 {verbalizacionCargada.Intento_1}
                               </p>
                             )}
                             {verbalizacionCargada.Intento_2 && (
-                              <p className="text-[#55534D]">
+                              <p className="text-[var(--color-texto-oscuro-suave)]">
                                 <strong>Intento 2:</strong>{' '}
                                 {verbalizacionCargada.Intento_2}
                               </p>
@@ -1334,14 +1340,14 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
           {/* PASO 3 — DATOS OPERATIVOS */}
           {pasoNueva === 3 && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#181818]/10">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--color-texto-oscuro)]/10">
                 <div>
-                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[#181818]">
+                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
                     Datos operativos de la sesión
                   </h3>
-                  <p className="text-xs text-[#55534D]">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                     Cliente:{' '}
-                    <strong className="text-[#181818]">
+                    <strong className="text-[var(--color-texto-oscuro)]">
                       {clienteSeleccionado?.Nombre || '—'}
                     </strong>
                     {modoRitualNueva === 'sin_ritual'
@@ -1355,7 +1361,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#181818] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                     Fecha de sesión
                   </label>
                   <input
@@ -1370,7 +1376,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                 <TamanoSelectField value={tamano} onChange={setTamano} />
 
                 <div>
-                  <label className="block text-xs font-medium text-[#181818] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                     Sesiones estimadas
                   </label>
                   <input
@@ -1382,7 +1388,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#181818] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                     Nivel de detalle
                   </label>
                   <input
@@ -1394,7 +1400,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#181818] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                     Cover up
                   </label>
                   <select
@@ -1408,7 +1414,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#181818] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                     Estado
                   </label>
                   <select
@@ -1436,7 +1442,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                 />
 
                 <div className="sm:col-span-2 lg:col-span-4">
-                  <label className="block text-xs font-medium text-[#181818] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                     Notas de la sesión
                   </label>
                   <textarea
@@ -1457,14 +1463,14 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
           {errorForm && (
             <div
               role="alert"
-              className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]"
+              className="p-3 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]"
             >
               {errorForm}
             </div>
           )}
 
           {/* Navegación del asistente */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#181818]/15">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[var(--color-texto-oscuro)]/15">
             <div className="flex items-center gap-2">
               {pasoNueva > 1 && (
                 <DinkyMotionButton
@@ -1474,7 +1480,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                     setErrorForm(null);
                     setPasoNueva((p) => (p === 3 ? 2 : 1));
                   }}
-                  className="px-4 py-2 border border-[#181818]/25 bg-white hover:bg-[#F4F1EA] text-[#181818] text-xs sm:text-sm font-medium rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-4 py-2 border border-[var(--color-texto-oscuro)]/25 bg-white hover:bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro)] text-xs sm:text-sm font-medium rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                   Atrás
@@ -1483,7 +1489,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
               <button
                 type="button"
                 onClick={limpiarFormulario}
-                className="px-3 py-2 text-xs sm:text-sm font-medium text-[#55534D] hover:text-[#181818] whitespace-nowrap"
+                className="px-3 py-2 text-xs sm:text-sm font-medium text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] whitespace-nowrap"
               >
                 Reiniciar
               </button>
@@ -1493,7 +1499,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
               <DinkyMotionButton
                 type="button"
                 onClick={handleAvanzarPaso}
-                className="px-5 py-2.5 bg-[#181818] text-[#F5F5F3] text-xs sm:text-sm font-medium rounded-[4px] hover:bg-[#232629] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+                className="px-5 py-2.5 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-xs sm:text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
               >
                 Siguiente
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -1502,7 +1508,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
               <DinkyMotionButton
                 type="submit"
                 disabled={guardando || !clienteSeleccionado}
-                className="px-5 py-2.5 bg-[#9E2A2B] text-[#F5F5F3] text-xs sm:text-sm font-semibold rounded-[4px] hover:bg-[#7F1D1D] disabled:opacity-60 transition-colors whitespace-nowrap"
+                className="px-5 py-2.5 bg-[var(--color-acento-secundario)] text-[var(--color-texto-claro)] text-xs sm:text-sm font-semibold rounded-[4px] hover:bg-[var(--color-acento-secundario-oscuro)] disabled:opacity-60 transition-colors whitespace-nowrap"
               >
                 {guardando ? TONO_DINKY.cargando : 'Guardar sesión y calcular'}
               </DinkyMotionButton>
@@ -1512,22 +1518,22 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
       </section>
 
       {/* Historial de sesiones filtrable por cliente, estado o arquetipo */}
-      <section className="no-print dinky-paper-sheet">
+      <section className="no-print dinky-paper-sheet w-full max-w-full min-w-0 overflow-x-clip">
         <BinderClip />
-        <div className="px-6 py-4 border-b border-[#181818]/15 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div>
-            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+        <div className="px-3.5 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--color-texto-oscuro)]/15 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
+            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               Todas las sesiones
             </h2>
-            <p className="text-xs text-[#55534D] mt-0.5 tabular-nums">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5 tabular-nums">
               {sesionesFiltradas.length} sesiones mostradas
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0 w-full lg:w-auto">
+            <div className="relative w-full sm:w-auto min-w-0">
               <Search
-                className="w-3.5 h-3.5 text-[#55534D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-[var(--color-texto-oscuro-suave)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -1544,7 +1550,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
               value={filtroClienteId}
               onChange={(e) => setFiltroClienteId(e.target.value)}
               aria-label="Filtrar por cliente"
-              className="dinky-input-paper px-3 py-2 text-xs"
+              className="dinky-input-paper w-full sm:w-auto px-3 py-2 text-xs"
             >
               <option value="TODOS">Todos los clientes</option>
               {clientes.map((c) => (
@@ -1585,7 +1591,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
             <div className="flex items-center gap-1.5">
               <label
                 htmlFor="filtro-semaforo-validez"
-                className="text-xs font-medium text-[#55534D] whitespace-nowrap"
+                className="text-xs font-medium text-[var(--color-texto-oscuro-suave)] whitespace-nowrap"
               >
                 Semáforo de validez
               </label>
@@ -1609,7 +1615,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
         {filtroEspecial && (
           <div
             role="status"
-            className="mx-6 mt-4 px-4 py-2.5 bg-[#E6DEC8]/65 border border-[#181818]/20 rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-xs text-[#181818]"
+            className="mx-6 mt-4 px-4 py-2.5 bg-[var(--color-papel)]/65 border border-[var(--color-texto-oscuro)]/20 rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-texto-oscuro)]"
           >
             <span className="font-medium">
               Filtro activo: {ETIQUETAS_FILTRO_ESPECIAL_SESION[filtroEspecial]}
@@ -1617,7 +1623,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
             <button
               type="button"
               onClick={() => setFiltroEspecial(null)}
-              className="font-medium text-[#9E2A2B] hover:underline whitespace-nowrap"
+              className="font-medium text-[var(--color-acento-secundario)] hover:underline whitespace-nowrap"
             >
               Quitar filtro
             </button>
@@ -1627,14 +1633,14 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
         {sesionesPendientesAnalizar.length > 0 && (
           <div
             role="status"
-            className="mx-6 mt-4 p-4 bg-[#FFFBEB] border border-[#D97706] rounded-[4px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+            className="mx-6 mt-4 p-4 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] rounded-[4px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
           >
             <div className="flex items-start gap-3">
               <AlertTriangle
-                className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5"
+                className="w-5 h-5 text-[var(--color-advertencia)] shrink-0 mt-0.5"
                 aria-hidden="true"
               />
-              <p className="text-sm font-medium text-[#92400E]">
+              <p className="text-sm font-medium text-[var(--color-advertencia)]">
                 Arquetipo pendiente de analizar. Este cliente hizo el descubrimiento. Completa los bloques V en la sesión.
               </p>
             </div>
@@ -1644,13 +1650,13 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                   key={s.ID_sesion}
                   type="button"
                   onClick={() => onVerDetalleSesion(s.ID_sesion)}
-                  className="px-2.5 py-1 bg-[#F4F1EA] border border-[#D97706] text-[#92400E] hover:bg-[#FEF3C7] rounded-[4px] font-mono text-xs tabular-nums transition-colors whitespace-nowrap"
+                  className="px-2.5 py-1 bg-[var(--color-papel-claro)] border border-[var(--color-advertencia-media)] text-[var(--color-advertencia)] hover:bg-[var(--color-advertencia-fondo)] rounded-[4px] font-mono text-xs tabular-nums transition-colors whitespace-nowrap"
                 >
                   {s.ID_sesion}
                 </button>
               ))}
               {sesionesPendientesAnalizar.length > 4 && (
-                <span className="text-xs font-medium text-[#92400E] tabular-nums">
+                <span className="text-xs font-medium text-[var(--color-advertencia)] tabular-nums">
                   +{sesionesPendientesAnalizar.length - 4} más
                 </span>
               )}
@@ -1660,20 +1666,20 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
 
         {cargando ? (
           <div className="p-8 space-y-3">
-            <div className="h-10 bg-[#F4F1EA] rounded animate-pulse" />
-            <div className="h-10 bg-[#F4F1EA] rounded animate-pulse" />
+            <div className="h-10 bg-[var(--color-papel-claro)] rounded animate-pulse" />
+            <div className="h-10 bg-[var(--color-papel-claro)] rounded animate-pulse" />
           </div>
         ) : sesionesFiltradas.length === 0 ? (
-          <div className="p-10 text-center text-sm text-[#55534D]">
+          <div className="p-10 text-center text-sm text-[var(--color-texto-oscuro-suave)]">
             {filtroSemaforo !== 'TODOS'
               ? 'No hay sesiones con ese semáforo.'
               : 'No hay sesiones que coincidan con los filtros seleccionados.'}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="w-full max-w-full overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#181818]/15 bg-[#F4F1EA]/70 text-xs font-medium text-[#55534D]">
+                <tr className="border-b border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)]/70 text-xs font-medium text-[var(--color-texto-oscuro-suave)]">
                   <th className="py-3 px-4 whitespace-nowrap">Sesión</th>
                   <th className="py-3 px-4 whitespace-nowrap">Cliente</th>
                   <th className="py-3 px-4 whitespace-nowrap">Fecha</th>
@@ -1684,7 +1690,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                   <th className="py-3 px-4 text-right whitespace-nowrap">Acción</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#181818]/12 text-sm">
+              <tbody className="divide-y divide-[var(--color-texto-oscuro)]/12 text-sm">
                 {sesionesFiltradas.map((s) => {
                   const cli = buscarClienteDeSesion(s, mapaClientesIndice);
                   const infoSemaforo = semaforoPorSesion.get(s.ID_sesion) ?? null;
@@ -1700,18 +1706,18 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                     <tr
                       key={s.ID_sesion}
                       onClick={() => onVerDetalleSesion(s.ID_sesion)}
-                      className="cursor-pointer hover:bg-[#F4F1EA]/65 transition-colors"
+                      className="cursor-pointer hover:bg-[var(--color-papel-claro)]/65 transition-colors"
                     >
                       <td className="py-3 px-4">
-                        <div className="font-mono text-xs text-[#181818] tabular-nums flex items-center gap-1.5">
+                        <div className="font-mono text-xs text-[var(--color-texto-oscuro)] tabular-nums flex items-center gap-1.5">
                           <span>{s.ID_sesion}</span>
                           {codigoSesion && (
-                            <span className="px-1.5 py-0.5 bg-[#F4F1EA] border border-[#181818]/20 rounded-[4px] text-[11px] text-[#55534D]">
+                            <span className="px-1.5 py-0.5 bg-[var(--color-papel-claro)] border border-[var(--color-texto-oscuro)]/20 rounded-[4px] text-[11px] text-[var(--color-texto-oscuro-suave)]">
                               {codigoSesion}
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-[#55534D] truncate max-w-[200px]">
+                        <div className="text-xs text-[var(--color-texto-oscuro-suave)] truncate max-w-[200px]">
                           {s.Zona || 'Zona sin definir'}
                           {s.Piezas && s.Piezas.length > 1
                             ? ` (${s.Piezas.length} piezas)`
@@ -1728,10 +1734,10 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                                 });
                               }}
                               title={`${diagInfo.motivo} Haz clic para ver las recomendaciones de consulta.`}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#FFFBEB] border border-[#D97706] hover:bg-[#FEF3C7] text-[#92400E] rounded-[4px] text-[11px] font-semibold transition-colors whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] hover:bg-[var(--color-advertencia-fondo)] text-[var(--color-advertencia)] rounded-[4px] text-[11px] font-semibold transition-colors whitespace-nowrap"
                             >
                               <AlertTriangle
-                                className="w-3 h-3 text-[#B45309] shrink-0"
+                                className="w-3 h-3 text-[var(--color-advertencia)] shrink-0"
                                 aria-hidden="true"
                               />
                               <span>Sesión diagnóstica</span>
@@ -1740,31 +1746,31 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                         )}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-medium text-[#181818]">
+                        <div className="font-medium text-[var(--color-texto-oscuro)]">
                           {cli?.Nombre ?? 'Cliente'}
                         </div>
-                        <div className="text-xs font-mono text-[#55534D]">
+                        <div className="text-xs font-mono text-[var(--color-texto-oscuro-suave)]">
                           {s.Correo_cliente}
                         </div>
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs tabular-nums text-[#55534D] whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono text-xs tabular-nums text-[var(--color-texto-oscuro-suave)] whitespace-nowrap">
                         {s.Fecha_sesión || '—'}
                       </td>
                       <td className="py-3 px-4 text-xs whitespace-nowrap">
                         <EstadoMetalBadge estado={s.Estado} />
                       </td>
                       <td className="py-3 px-4">
-                        <div className="text-sm font-medium text-[#181818] whitespace-nowrap">
+                        <div className="text-sm font-medium text-[var(--color-texto-oscuro)] whitespace-nowrap">
                           {s.Arquetipo || 'No definido'}
                         </div>
                         {!s.Fecha_sesión && s.Arquetipo && s.Arquetipo !== 'No definido' && (
-                          <div className="mt-0.5 text-[11px] font-medium text-[#9E2A2B] whitespace-nowrap">
+                          <div className="mt-0.5 text-[11px] font-medium text-[var(--color-acento-secundario)] whitespace-nowrap">
                             Sin fecha · Enviar arquetipo
                           </div>
                         )}
                         {sesionTieneArquetipoPendienteDeAnalizar(s) && (
                           <div
-                            className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-[#B45309] whitespace-nowrap"
+                            className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--color-advertencia)] whitespace-nowrap"
                             title="Arquetipo pendiente de analizar. Este cliente hizo el descubrimiento. Completa los bloques V en la sesión."
                           >
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1772,7 +1778,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-xs text-[#55534D] whitespace-nowrap">
+                      <td className="py-3 px-4 text-xs text-[var(--color-texto-oscuro-suave)] whitespace-nowrap">
                         <div>{s.Consistencia || '—'}</div>
                         {infoSemaforo && (
                           <div
@@ -1787,16 +1793,16 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs tabular-nums text-[#181818] whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono text-xs tabular-nums text-[var(--color-texto-oscuro)] whitespace-nowrap">
                         <div>{s.Presupuesto_estimado || '—'}</div>
                         {tooltipPresupuestoAtipico && (
                           <div className="mt-1">
                             <span
                               title={tooltipPresupuestoAtipico}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] rounded-[4px] font-sans text-[11px] font-semibold whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 bg-[var(--color-error-fondo)] border border-[var(--color-error-claro)] text-[var(--color-error)] rounded-[4px] font-sans text-[11px] font-semibold whitespace-nowrap"
                             >
                               <AlertTriangle
-                                className="w-3 h-3 text-[#991B1B] shrink-0"
+                                className="w-3 h-3 text-[var(--color-error)] shrink-0"
                                 aria-hidden="true"
                               />
                               <span>Presupuesto atípico</span>
@@ -1805,7 +1811,7 @@ export const SesionesView: React.FC<SesionesViewProps> = ({
                         )}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <span className="text-xs font-medium text-[#9E2A2B] hover:underline">
+                        <span className="text-xs font-medium text-[var(--color-acento-secundario)] hover:underline">
                           Ver diagnóstico
                         </span>
                       </td>

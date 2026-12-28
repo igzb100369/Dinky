@@ -112,13 +112,13 @@ export const SeguimientoView: React.FC<SeguimientoViewProps> = ({
       <section className="dinky-paper-sheet p-5 sm:p-6 space-y-6">
         <BinderClip />
 
-        <div className="border-b border-[#181818]/15 pb-4 flex items-center gap-2.5">
-          <ClipboardCheck className="w-5 h-5 text-[#9E2A2B]" aria-hidden="true" />
+        <div className="border-b border-[var(--color-texto-oscuro)]/15 pb-4 flex items-center gap-2.5">
+          <ClipboardCheck className="w-5 h-5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
           <div>
-            <h2 className="font-heading text-xl font-semibold uppercase tracking-wide text-[#181818]">
+            <h2 className="font-heading text-xl font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               Seguimiento de diseño y post-cuidado
             </h2>
-            <p className="text-xs text-[#55534D]">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
               Sesiones con boceto pendiente, esperando aprobación del cliente o con fecha de retoque programada.
             </p>
           </div>
@@ -134,14 +134,14 @@ export const SeguimientoView: React.FC<SeguimientoViewProps> = ({
                 onClick={() => setFiltro(p.id)}
                 className={`px-3.5 py-2 rounded-[4px] border text-xs font-medium inline-flex items-center gap-2 transition-colors ${
                   activo
-                    ? 'bg-[#181818] text-[#F5F5F3] border-[#181818]'
-                    : 'bg-[#F4F1EA] text-[#181818] border-[#181818]/20 hover:bg-[#E6DEC8]'
+                    ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] border-[var(--color-texto-oscuro)]'
+                    : 'bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro)] border-[var(--color-texto-oscuro)]/20 hover:bg-[var(--color-papel)]'
                 }`}
               >
                 <span>{p.label}</span>
                 <span
                   className={`font-mono text-[11px] px-1.5 py-0.5 rounded tabular-nums ${
-                    activo ? 'bg-white/15 text-white' : 'bg-white text-[#181818]'
+                    activo ? 'bg-white/15 text-white' : 'bg-white text-[var(--color-texto-oscuro)]'
                   }`}
                 >
                   {p.count}
@@ -153,11 +153,11 @@ export const SeguimientoView: React.FC<SeguimientoViewProps> = ({
 
         {cargando ? (
           <div className="space-y-3">
-            <div className="h-20 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
-            <div className="h-20 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+            <div className="h-20 bg-[var(--color-papel-claro)] rounded-[4px] animate-pulse" />
+            <div className="h-20 bg-[var(--color-papel-claro)] rounded-[4px] animate-pulse" />
           </div>
         ) : visibles.length === 0 ? (
-          <div className="p-8 bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] flex items-center gap-3 text-sm text-[#166534]">
+          <div className="p-8 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] flex items-center gap-3 text-sm text-[var(--color-exito)]">
             <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span>No hay sesiones pendientes en esta categoría.</span>
           </div>
@@ -183,14 +183,14 @@ export const SeguimientoView: React.FC<SeguimientoViewProps> = ({
               return (
                 <li
                   key={s.ID_sesion}
-                  className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 flex flex-col md:flex-row md:items-center md:justify-between gap-4"
+                  className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 flex flex-col md:flex-row md:items-center md:justify-between gap-4"
                 >
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-[#181818]">
+                      <span className="font-mono text-xs font-semibold text-[var(--color-texto-oscuro)]">
                         {s.ID_sesion}
                       </span>
-                      <span className="text-sm font-semibold text-[#181818] truncate">
+                      <span className="text-sm font-semibold text-[var(--color-texto-oscuro)] truncate">
                         {cli?.Nombre ?? s.Correo_cliente}
                       </span>
                       <EstadoMetalBadge estado={s.Estado} />
@@ -203,7 +203,7 @@ export const SeguimientoView: React.FC<SeguimientoViewProps> = ({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-[#55534D]">
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--color-texto-oscuro-suave)]">
                       <span>Fecha sesión: {s.Fecha_sesión || 'Sin fecha'}</span>
                       <span>·</span>
                       <span>Zona: {s.Zona || 'Por definir'}</span>
@@ -215,8 +215,8 @@ export const SeguimientoView: React.FC<SeguimientoViewProps> = ({
                     </div>
 
                     {(s.Boceto_notas || s.Curacion_notas) && (
-                      <p className="text-xs text-[#55534D] line-clamp-2 flex items-start gap-1.5">
-                        <PenTool className="w-3 h-3 shrink-0 mt-0.5 text-[#7A4A2E]" />
+                      <p className="text-xs text-[var(--color-texto-oscuro-suave)] line-clamp-2 flex items-start gap-1.5">
+                        <PenTool className="w-3 h-3 shrink-0 mt-0.5 text-[var(--color-cobre-oscuro)]" />
                         <span>{s.Boceto_notas || s.Curacion_notas}</span>
                       </p>
                     )}
@@ -225,7 +225,7 @@ export const SeguimientoView: React.FC<SeguimientoViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onVerDetalleSesion(s.ID_sesion)}
-                    className="self-start md:self-auto px-3 py-1.5 border border-[#181818]/25 bg-white hover:bg-[#181818] hover:text-[#F5F5F3] text-[#181818] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                    className="self-start md:self-auto px-3 py-1.5 border border-[var(--color-texto-oscuro)]/25 bg-white hover:bg-[var(--color-texto-oscuro)] hover:text-[var(--color-texto-claro)] text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
                   >
                     Gestionar
                     <ExternalLink className="w-3.5 h-3.5" />

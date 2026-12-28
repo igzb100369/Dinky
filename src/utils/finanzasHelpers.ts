@@ -1,3 +1,5 @@
+import { formatMoneda } from './formatoRegional';
+
 export function parsearMontoNumerico(valor: string | undefined | null): number | null {
   const limpio = (valor ?? '').trim();
   if (!limpio) return null;
@@ -19,12 +21,16 @@ export function parsearMontoNumerico(valor: string | undefined | null): number |
 
 export function formatearMonto(valor: number, moneda?: string): string {
   const redondeado = Math.round(valor * 100) / 100;
-  const fmt = redondeado.toLocaleString('es-VE', {
-    minimumFractionDigits: redondeado % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  });
-  if (moneda === 'Bs a tasa BCV') return `Bs ${fmt}`;
-  return `$${fmt}`;
+  const minFrac = redondeado % 1 === 0 ? 0 : 2;
+  return formatMoneda(
+    redondeado,
+    moneda === 'Bs a tasa BCV' ? 'VES' : 'USD',
+    undefined,
+    {
+      minimumFractionDigits: minFrac,
+      maximumFractionDigits: 2,
+    },
+  );
 }
 
 export function formatearDuracionMinutos(min: number | null | undefined): string {

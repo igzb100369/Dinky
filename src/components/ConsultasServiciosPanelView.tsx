@@ -1,18 +1,27 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  CalendarClock,
+  CalendarPlus,
+  Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   FileText,
+  FolderKanban,
   ImagePlus,
   Inbox,
+  Link2,
   Mail,
+  MessageCircle,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -21,20 +30,41 @@ import {
   Settings2,
   ShieldAlert,
   Sliders,
+  StickyNote,
   Trash2,
   Upload,
+  UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { auth } from '../firebase';
+import { BRAND_CONFIG } from '../config/marca';
+import { translateNow, useTranslation } from '../i18n';
+import { formatFechaHora } from '../utils/formatoRegional';
 import {
   type CatalogoServiciosEstudio,
+  type CategoriaServicioConfig,
   type CategoriaServicioEstudio,
   clonarCatalogoServiciosDefault,
+  construirEnlaceWhatsAppPromo,
+  construirUrlDirectaServicio,
+  evaluarEstadoVigenciaServicio,
+  formatearTextoCupos,
+  generarSlugUnicoServicio,
+  normalizarSlugServicio,
+  obtenerCategoriasCatalogo,
+  obtenerNombreCategoria,
+  obtenerSlugServicio,
+  sumarDiasFechaIso,
   type ServicioEstudioItem,
 } from '../data/serviciosEstudio';
 import {
+  buscarClienteIdPorCorreo,
+  crearCliente,
+  crearSesion,
   guardarCatalogoServiciosEstudio,
   obtenerCatalogoServiciosEstudio,
+  SERVICIOS_ESTUDIO_PRINCIPAL_ID,
 } from '../services/dinkyDb';
 import {
   anotarMontosUsdConBs,
@@ -46,32 +76,83 @@ import {
   TONO_DINKY,
 } from '../utils/personalidadDinky';
 import { BinderClip, DinkyMotionButton, MetalBadge } from './DinkyMotifs';
+import { LazyViewFallback } from './LazyViewFallback';
+
+const CategoriasServicioPanel = React.lazy(() =>
+  import('./CategoriasServicioPanel').then((m) => ({
+    default: m.CategoriasServicioPanel,
+  })),
+);
 
 interface ConsultasServiciosPanelViewProps {
   tasaBcvActual?: number;
   onIrAParametros?: () => void;
+  onIrAClientes?: () => void;
+  onAbrirSesion?: (sesionId: string) => void;
 }
+
+type EstadoConsultaServicio =
+  | 'nueva'
+  | 'en_conversacion'
+  | 'agendada'
+  | 'archivada';
 
 interface ConsultaServicioRegistro {
   id: string;
   nombre: string;
   correo: string;
+  telefono?: string;
   interes: string;
+  servicioInteresId?: string;
+  servicioInteresTitulo?: string;
+  estado: EstadoConsultaServicio;
+  notasPrivadas: string;
+  fechaUltimoContacto?: string;
+  clienteId?: string;
+  sesionId?: string;
+  convertidaEn?: string;
+  actualizadaEn?: string;
   creadaEn: string;
   correoEnviado: boolean;
 }
 
-type PestanaServiciosPanel = 'catalogo' | 'marca' | 'consultas';
+type PestanaServiciosPanel = 'catalogo' | 'categorias' | 'marca' | 'consultas';
 type SubPestanaEditor = 'general' | 'cliente' | 'interna';
 type FiltroCategoria = 'todas' | CategoriaServicioEstudio;
-type FiltroConsulta = 'todas' | 'correo' | 'registro';
+type FiltroEstadoServicio = 'todos' | 'visibles' | 'pausados' | 'vencidos' | 'agotados';
+type FiltroEstadoConsulta = 'todas' | EstadoConsultaServicio;
 
-const CATEGORIA_LABEL: Record<CategoriaServicioEstudio, string> = {
-  promocion: 'Promoción',
-  lienzo: 'Lienzo',
-  referido: 'Beneficio',
-  personalizado: 'Personalizado',
-};
+const ESTADOS_CONSULTA_CONFIG: ReadonlyArray<{
+  id: EstadoConsultaServicio;
+  etiqueta: string;
+  badgeClass: string;
+  acentoFiltro: string;
+}> = [
+  {
+    id: 'nueva',
+    etiqueta: 'Nueva',
+    badgeClass: 'bg-blue-100 text-blue-800 border-blue-200',
+    acentoFiltro: 'border-blue-400/60',
+  },
+  {
+    id: 'en_conversacion',
+    etiqueta: 'En conversación',
+    badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
+    acentoFiltro: 'border-amber-400/70',
+  },
+  {
+    id: 'agendada',
+    etiqueta: 'Agendada',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    acentoFiltro: 'border-emerald-500/60',
+  },
+  {
+    id: 'archivada',
+    etiqueta: 'Archivada',
+    badgeClass: 'bg-gray-100 text-gray-700 border-gray-300',
+    acentoFiltro: 'border-gray-400/60',
+  },
+];
 
 const MAX_IMAGE_DATA_URL_CHARS = 240_000;
 
@@ -169,17 +250,32 @@ function normalizarCatalogoSnapshot(cat: CatalogoServiciosEstudio): string {
   });
 }
 
+function normalizarNumeroWa(tel?: string): string {
+  return (tel ?? '').replace(/[^0-9]/g, '');
+}
+
 export const ConsultasServiciosPanelView: React.FC<
   ConsultasServiciosPanelViewProps
-> = ({ tasaBcvActual, onIrAParametros }) => {
+> = ({ tasaBcvActual, onIrAParametros, onIrAClientes, onAbrirSesion }) => {
+  const { regionLocale } = useTranslation();
   const [pestana, setPestana] = useState<PestanaServiciosPanel>('catalogo');
   const [consultas, setConsultas] = useState<ConsultaServicioRegistro[]>([]);
   const [cargandoConsultas, setCargandoConsultas] = useState(true);
   const [errorConsultas, setErrorConsultas] = useState<string | null>(null);
+  const [avisoConsultas, setAvisoConsultas] = useState<string | null>(null);
   const [busquedaConsultas, setBusquedaConsultas] = useState('');
-  const [filtroConsultas, setFiltroConsultas] =
-    useState<FiltroConsulta>('todas');
+  const [filtroEstadoConsulta, setFiltroEstadoConsulta] =
+    useState<FiltroEstadoConsulta>('todas');
   const [correoCopiadoId, setCorreoCopiadoId] = useState<string | null>(null);
+  const [enlaceCopiadoId, setEnlaceCopiadoId] = useState<string | null>(null);
+  const [igCopiadoId, setIgCopiadoId] = useState<string | null>(null);
+  const [notasDraft, setNotasDraft] = useState<Record<string, string>>({});
+  const [telefonoDraft, setTelefonoDraft] = useState<Record<string, string>>({});
+  const [notasExpandidas, setNotasExpandidas] = useState<Record<string, boolean>>({});
+  const [actualizandoConsultaId, setActualizandoConsultaId] = useState<string | null>(null);
+  const [convirtiendoConsultaId, setConvirtiendoConsultaId] = useState<string | null>(null);
+  const [convirtiendoSesionId, setConvirtiendoSesionId] = useState<string | null>(null);
+  const [categoriasExisteEnDb, setCategoriasExisteEnDb] = useState(false);
 
   const [catalogo, setCatalogo] = useState<CatalogoServiciosEstudio>(
     clonarCatalogoServiciosDefault,
@@ -201,6 +297,12 @@ export const ConsultasServiciosPanelView: React.FC<
   const [subPestana, setSubPestana] = useState<SubPestanaEditor>('general');
   const [filtroCategoria, setFiltroCategoria] =
     useState<FiltroCategoria>('todas');
+  const [filtroEstadoServicio, setFiltroEstadoServicio] =
+    useState<FiltroEstadoServicio>('todos');
+  const [reactivarFechaDraft, setReactivarFechaDraft] = useState<string>(() =>
+    sumarDiasFechaIso(30),
+  );
+  const [reactivarCupoDraft, setReactivarCupoDraft] = useState<string>('5');
   const [busquedaServicio, setBusquedaServicio] = useState('');
   const [confirmarEliminarId, setConfirmarEliminarId] = useState<string | null>(
     null,
@@ -236,7 +338,33 @@ export const ConsultasServiciosPanelView: React.FC<
           data.error || 'No pudimos cargar las consultas de servicios.',
         );
       }
-      setConsultas(Array.isArray(data.consultas) ? data.consultas : []);
+      const lista = Array.isArray(data.consultas)
+        ? data.consultas.map((c) => ({
+            ...c,
+            estado:
+              c.estado === 'en_conversacion' ||
+              c.estado === 'agendada' ||
+              c.estado === 'archivada'
+                ? c.estado
+                : ('nueva' as EstadoConsultaServicio),
+            notasPrivadas: typeof c.notasPrivadas === 'string' ? c.notasPrivadas : '',
+          }))
+        : [];
+      setConsultas(lista);
+      setNotasDraft((prev) => {
+        const next = { ...prev };
+        for (const c of lista) {
+          if (next[c.id] === undefined) next[c.id] = c.notasPrivadas;
+        }
+        return next;
+      });
+      setTelefonoDraft((prev) => {
+        const next = { ...prev };
+        for (const c of lista) {
+          if (next[c.id] === undefined) next[c.id] = c.telefono ?? '';
+        }
+        return next;
+      });
     } catch (err) {
       setErrorConsultas(
         err instanceof Error
@@ -252,10 +380,12 @@ export const ConsultasServiciosPanelView: React.FC<
     setCargandoCatalogo(true);
     setErrorCatalogo(null);
     try {
-      const { catalogo: remoto } = await obtenerCatalogoServiciosEstudio({
-        soloActivos: false,
-      });
+      const { catalogo: remoto, categoriasExisteEnDb: catsEnDb } =
+        await obtenerCatalogoServiciosEstudio({
+          soloActivos: false,
+        });
       setCatalogo(remoto);
+      setCategoriasExisteEnDb(catsEnDb);
       setSnapshotGuardado(normalizarCatalogoSnapshot(remoto));
       setServicioSeleccionadoId((prev) =>
         prev && remoto.servicios.some((s) => s.id === prev)
@@ -270,6 +400,7 @@ export const ConsultasServiciosPanelView: React.FC<
       );
       const base = clonarCatalogoServiciosDefault();
       setCatalogo(base);
+      setCategoriasExisteEnDb(false);
       setSnapshotGuardado(normalizarCatalogoSnapshot(base));
       setServicioSeleccionadoId(base.servicios[0]?.id ?? null);
     } finally {
@@ -315,6 +446,13 @@ export const ConsultasServiciosPanelView: React.FC<
       if (filtroCategoria !== 'todas' && s.categoria !== filtroCategoria) {
         return false;
       }
+      if (filtroEstadoServicio !== 'todos') {
+        const vig = evaluarEstadoVigenciaServicio(s);
+        if (filtroEstadoServicio === 'visibles' && vig.estado !== 'activo') return false;
+        if (filtroEstadoServicio === 'pausados' && vig.estado !== 'pausado') return false;
+        if (filtroEstadoServicio === 'vencidos' && vig.estado !== 'vencido') return false;
+        if (filtroEstadoServicio === 'agotados' && vig.estado !== 'agotado') return false;
+      }
       if (!q) return true;
       return (
         s.titulo.toLowerCase().includes(q) ||
@@ -323,7 +461,7 @@ export const ConsultasServiciosPanelView: React.FC<
         s.precioEtiqueta.toLowerCase().includes(q)
       );
     });
-  }, [catalogo.servicios, filtroCategoria, busquedaServicio]);
+  }, [catalogo.servicios, filtroCategoria, filtroEstadoServicio, busquedaServicio]);
 
   const servicioActivo = useMemo(
     () =>
@@ -342,19 +480,61 @@ export const ConsultasServiciosPanelView: React.FC<
     [catalogo.servicios, servicioActivo],
   );
 
+  const categorias = useMemo(
+    () => obtenerCategoriasCatalogo(catalogo),
+    [catalogo],
+  );
+
+  const conteosVigencia = useMemo(() => {
+    let activos = 0;
+    let vencidos = 0;
+    let agotados = 0;
+    let pausados = 0;
+    for (const s of catalogo.servicios) {
+      const ev = evaluarEstadoVigenciaServicio(s);
+      if (ev.estado === 'activo') activos += 1;
+      else if (ev.estado === 'vencido') vencidos += 1;
+      else if (ev.estado === 'agotado') agotados += 1;
+      else pausados += 1;
+    }
+    return { activos, vencidos, agotados, pausados };
+  }, [catalogo.servicios]);
+
+  const conteosEmbudo = useMemo(() => {
+    const base: Record<FiltroEstadoConsulta, number> = {
+      todas: consultas.length,
+      nueva: 0,
+      en_conversacion: 0,
+      agendada: 0,
+      archivada: 0,
+    };
+    for (const c of consultas) {
+      const est = c.estado ?? 'nueva';
+      base[est] = (base[est] ?? 0) + 1;
+    }
+    return base;
+  }, [consultas]);
+
   const consultasFiltradas = useMemo(() => {
     const q = busquedaConsultas.trim().toLowerCase();
     return consultas.filter((c) => {
-      if (filtroConsultas === 'correo' && !c.correoEnviado) return false;
-      if (filtroConsultas === 'registro' && c.correoEnviado) return false;
+      if (
+        filtroEstadoConsulta !== 'todas' &&
+        (c.estado ?? 'nueva') !== filtroEstadoConsulta
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         c.nombre.toLowerCase().includes(q) ||
         c.correo.toLowerCase().includes(q) ||
-        c.interes.toLowerCase().includes(q)
+        (c.telefono ?? '').toLowerCase().includes(q) ||
+        c.interes.toLowerCase().includes(q) ||
+        (c.servicioInteresTitulo ?? '').toLowerCase().includes(q) ||
+        (c.notasPrivadas ?? '').toLowerCase().includes(q)
       );
     });
-  }, [consultas, filtroConsultas, busquedaConsultas]);
+  }, [consultas, filtroEstadoConsulta, busquedaConsultas]);
 
   const actualizarServicio = (
     id: string,
@@ -386,10 +566,13 @@ export const ConsultasServiciosPanelView: React.FC<
 
   const duplicarServicio = (item: ServicioEstudioItem) => {
     setAvisoCatalogo(null);
+    const nuevoId = `srv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+    const nuevoTitulo = `${item.titulo} (copia)`;
     const copia: ServicioEstudioItem = {
       ...JSON.parse(JSON.stringify(item)),
-      id: `srv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-      titulo: `${item.titulo} (copia)`,
+      id: nuevoId,
+      slug: generarSlugUnicoServicio(nuevoTitulo, nuevoId),
+      titulo: nuevoTitulo,
       activo: false,
       destacado: false,
     };
@@ -420,9 +603,11 @@ export const ConsultasServiciosPanelView: React.FC<
     });
   };
 
-  const agregarServicio = (categoria: CategoriaServicioEstudio = 'promocion') => {
+  const agregarServicio = (categoria?: CategoriaServicioEstudio) => {
     setAvisoCatalogo(null);
-    const nuevo = crearNuevoServicio(categoria);
+    const catFinal = categoria || categorias[0]?.id || 'promocion';
+    const nuevo = crearNuevoServicio(catFinal);
+    nuevo.slug = generarSlugUnicoServicio(nuevo.titulo, nuevo.id);
     setCatalogo((prev) => ({
       ...prev,
       servicios: [...prev.servicios, nuevo],
@@ -432,6 +617,20 @@ export const ConsultasServiciosPanelView: React.FC<
     setServicioSeleccionadoId(nuevo.id);
     setSubPestana('general');
     setEditorMovilAbierto(true);
+  };
+
+  const handleCategoriasActualizadas = (
+    siguientes: CategoriaServicioConfig[],
+    existeEnDb: boolean,
+  ) => {
+    setCategoriasExisteEnDb(existeEnDb);
+    setCatalogo((prev) => ({ ...prev, categorias: siguientes }));
+    if (
+      filtroCategoria !== 'todas' &&
+      !siguientes.some((c) => c.id === filtroCategoria)
+    ) {
+      setFiltroCategoria('todas');
+    }
   };
 
   const descartarCambios = () => {
@@ -751,10 +950,252 @@ export const ConsultasServiciosPanelView: React.FC<
     }
   };
 
-  const totalActivos = useMemo(
-    () => catalogo.servicios.filter((s) => s.activo).length,
-    [catalogo.servicios],
-  );
+  const copiarEnlaceServicio = async (item: ServicioEstudioItem) => {
+    try {
+      const url = construirUrlDirectaServicio(item);
+      await navigator.clipboard.writeText(url);
+      setEnlaceCopiadoId(item.id);
+      setIgCopiadoId(null);
+      window.setTimeout(() => setEnlaceCopiadoId(null), 2000);
+    } catch {
+      // Ignorar si el navegador bloquea el portapapeles
+    }
+  };
+
+  const copiarEnlaceParaInstagram = async (item: ServicioEstudioItem) => {
+    try {
+      const url = construirUrlDirectaServicio(item);
+      await navigator.clipboard.writeText(url);
+      setIgCopiadoId(item.id);
+      setEnlaceCopiadoId(null);
+      setAvisoCatalogo(
+        'Enlace copiado. Pega este enlace en tu historia de Instagram.',
+      );
+      window.setTimeout(() => setIgCopiadoId(null), 3500);
+    } catch {
+      // Ignorar si el navegador bloquea el portapapeles
+    }
+  };
+
+  const actualizarConsultaRemota = async (
+    id: string,
+    patch: Partial<
+      Pick<
+        ConsultaServicioRegistro,
+        | 'estado'
+        | 'notasPrivadas'
+        | 'telefono'
+        | 'clienteId'
+        | 'sesionId'
+        | 'convertidaEn'
+        | 'fechaUltimoContacto'
+      >
+    > & { marcarUltimoContacto?: boolean },
+    mensajeOk?: string,
+  ): Promise<ConsultaServicioRegistro | null> => {
+    setErrorConsultas(null);
+    if (mensajeOk) setAvisoConsultas(null);
+    setActualizandoConsultaId(id);
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) throw new Error('Sesión de tatuador no disponible.');
+      const res = await fetch(`/api/consultas-servicios/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(patch),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        consulta?: Partial<ConsultaServicioRegistro>;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo actualizar la consulta.');
+      }
+      const { marcarUltimoContacto, ...patchLocal } = patch;
+      let actualizadaFinal: ConsultaServicioRegistro | null = null;
+      setConsultas((prev) =>
+        prev.map((c) => {
+          if (c.id !== id) return c;
+          const merged: ConsultaServicioRegistro = {
+            ...c,
+            ...patchLocal,
+            ...(marcarUltimoContacto && !data.consulta?.fechaUltimoContacto
+              ? { fechaUltimoContacto: new Date().toISOString() }
+              : {}),
+            ...(data.consulta ?? {}),
+          };
+          actualizadaFinal = merged;
+          return merged;
+        }),
+      );
+      if (mensajeOk) {
+        setAvisoConsultas(mensajeOk);
+        window.setTimeout(() => setAvisoConsultas(null), 3500);
+      }
+      return actualizadaFinal;
+    } catch (err) {
+      setErrorConsultas(
+        err instanceof Error ? err.message : 'No se pudo actualizar la consulta.',
+      );
+      return null;
+    } finally {
+      setActualizandoConsultaId(null);
+    }
+  };
+
+  const asegurarClienteDesdeConsulta = async (
+    item: ConsultaServicioRegistro,
+  ): Promise<{ clienteId: string; eraExistente: boolean; tel: string; notaPriv: string }> => {
+    const tel = (telefonoDraft[item.id] ?? item.telefono ?? '').trim();
+    const notaPriv = (notasDraft[item.id] ?? item.notasPrivadas ?? '').trim();
+
+    let clienteId = item.clienteId || (await buscarClienteIdPorCorreo(item.correo));
+    let eraExistente = Boolean(clienteId);
+
+    if (!clienteId) {
+      const notaPartes = [
+        `Origen: Consulta de servicios (${item.id})`,
+        ...(item.servicioInteresTitulo ? [`Oferta: ${item.servicioInteresTitulo}`] : []),
+        item.interes,
+        ...(notaPriv ? [`Nota privada: ${notaPriv}`] : []),
+      ];
+      const nuevo = await crearCliente({
+        Nombre: item.nombre.trim().slice(0, 160) || 'Cliente',
+        Correo: item.correo.trim().toLowerCase(),
+        Teléfono: tel.slice(0, 40),
+        Nro_cedula: '',
+        Edad: null,
+        Género: '',
+        Canal_captacion: 'Consulta de servicios',
+        Alergias: '',
+        Consentimiento: false,
+        Tipo_cliente: 'Nuevo',
+        Notas: notaPartes.join('\n').slice(0, 2000),
+        Estilo_deseado: '',
+        Color_deseado: '',
+        Nivel_detalle_deseado: '',
+        Imagen_referencia_url: '',
+      });
+      clienteId = nuevo.ID_cliente;
+      eraExistente = false;
+    }
+
+    return { clienteId, eraExistente, tel, notaPriv };
+  };
+
+  const convertirConsultaACliente = async (item: ConsultaServicioRegistro) => {
+    setErrorConsultas(null);
+    setAvisoConsultas(null);
+    setConvirtiendoConsultaId(item.id);
+    try {
+      const { clienteId, eraExistente, tel, notaPriv } =
+        await asegurarClienteDesdeConsulta(item);
+
+      const ahoraIso = new Date().toISOString();
+      await actualizarConsultaRemota(
+        item.id,
+        {
+          clienteId,
+          convertidaEn: ahoraIso,
+          estado: item.estado === 'archivada' ? 'archivada' : 'agendada',
+          ...(tel ? { telefono: tel } : {}),
+          notasPrivadas: notaPriv,
+          marcarUltimoContacto: true,
+        },
+        eraExistente
+          ? `Vinculada al cliente existente (${clienteId}) y marcada como Agendada.`
+          : `Ficha de cliente creada (${clienteId}) y consulta marcada como Agendada.`,
+      );
+    } catch (err) {
+      setErrorConsultas(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo convertir la consulta en ficha de cliente.',
+      );
+    } finally {
+      setConvirtiendoConsultaId(null);
+    }
+  };
+
+  const convertirConsultaASesion = async (item: ConsultaServicioRegistro) => {
+    setErrorConsultas(null);
+    setAvisoConsultas(null);
+    setConvirtiendoSesionId(item.id);
+    try {
+      const { clienteId, tel, notaPriv } = await asegurarClienteDesdeConsulta(item);
+
+      const notasSesion = [
+        `Origen: Consulta de servicios (${item.id})`,
+        ...(item.servicioInteresTitulo
+          ? [`Oferta de interés: ${item.servicioInteresTitulo}`]
+          : []),
+        item.interes,
+      ]
+        .join('\n')
+        .slice(0, 4000);
+
+      const sesionCreada = await crearSesion(
+        {
+          Cliente_ID: clienteId,
+          Correo_cliente: item.correo.trim().toLowerCase(),
+          Fecha_sesión: '',
+          Bloque_I: '',
+          Bloque_II: '',
+          Bloque_III: '',
+          Bloque_IV: '',
+          Matiz_III: '',
+          Detalle_V: '',
+          Origen_V: '',
+          Transformación_V: '',
+          Nombre_V: '',
+          Notas_sesión: notasSesion,
+          ...(notaPriv ? { Notas_internas: notaPriv.slice(0, 4000) } : {}),
+          Estilo: '',
+          Tamaño: '',
+          Zona: '',
+          Sesiones_estimadas: '',
+          Nivel_detalle: '',
+          Cover_up: 'No',
+          Monto_acordado: '',
+          Tipo_monto: '',
+          Notas_pago: '',
+          Presupuesto_cliente: '',
+          Analisis_presupuesto: '',
+          Estado: 'Pendiente',
+          Pendiente_consulta: true,
+        },
+        { nombreCliente: item.nombre.trim().slice(0, 160) || 'Cliente' },
+      );
+
+      const ahoraIso = new Date().toISOString();
+      await actualizarConsultaRemota(
+        item.id,
+        {
+          clienteId,
+          sesionId: sesionCreada.ID_sesion,
+          convertidaEn: ahoraIso,
+          estado: 'agendada',
+          ...(tel ? { telefono: tel } : {}),
+          notasPrivadas: notaPriv,
+          marcarUltimoContacto: true,
+        },
+        `Sesión creada (${sesionCreada.ID_sesion}) y consulta marcada como Agendada.`,
+      );
+
+      onAbrirSesion?.(sesionCreada.ID_sesion);
+    } catch (err) {
+      setErrorConsultas(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo convertir la consulta en sesión.',
+      );
+    } finally {
+      setConvirtiendoSesionId(null);
+    }
+  };
 
   return (
     <section className="space-y-4">
@@ -763,49 +1204,68 @@ export const ConsultasServiciosPanelView: React.FC<
         <BinderClip />
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-heading text-base sm:text-lg font-semibold uppercase tracking-wide text-[#181818]">
+            <h2 className="font-heading text-base sm:text-lg font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               Servicios, flyers y consultas
             </h2>
-            <p className="text-xs text-[#55534D] mt-0.5">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
               Selecciona una modalidad de la lista para editarla sin recorrer toda la página.{' '}
-              <span className="font-mono text-[11px] text-[#8C6D46]">
-                {totalActivos}/{catalogo.servicios.length} visibles · {tamanoCatalogoKb} KB
+              <span className="font-mono text-[11px] text-[var(--color-tinta-acento)]">
+                {conteosVigencia.activos}/{catalogo.servicios.length} visibles
+                {conteosVigencia.vencidos > 0
+                  ? ` · ${conteosVigencia.vencidos} vencido${conteosVigencia.vencidos === 1 ? '' : 's'}`
+                  : ''}
+                {conteosVigencia.agotados > 0
+                  ? ` · ${conteosVigencia.agotados} agotado${conteosVigencia.agotados === 1 ? '' : 's'}`
+                  : ''}
+                {' '}· {tamanoCatalogoKb} KB
               </span>
             </p>
           </div>
 
-          <div className="flex flex-wrap rounded-[4px] border border-[#181818]/20 bg-[#F4F1EA] p-1 gap-1 w-full lg:w-auto">
+          <div className="flex flex-wrap rounded-[4px] border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] p-1 gap-1 w-full lg:w-auto">
             <button
               type="button"
               onClick={() => setPestana('catalogo')}
               className={`px-2.5 sm:px-3 py-1.5 rounded-[3px] text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors flex-1 sm:flex-none ${
                 pestana === 'catalogo'
-                  ? 'bg-[#181818] text-[#F5F5F3]'
-                  : 'text-[#55534D] hover:text-[#181818]'
+                  ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)]'
+                  : 'text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]'
               }`}
             >
               <Sliders className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              Catálogo y flyers
+              Catálogo
+            </button>
+            <button
+              type="button"
+              onClick={() => setPestana('categorias')}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-[3px] text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors flex-1 sm:flex-none ${
+                pestana === 'categorias'
+                  ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)]'
+                  : 'text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]'
+              }`}
+            >
+              <FolderKanban className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              Categorías ({categorias.length})
             </button>
             <button
               type="button"
               onClick={() => setPestana('marca')}
               className={`px-2.5 sm:px-3 py-1.5 rounded-[3px] text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors flex-1 sm:flex-none ${
                 pestana === 'marca'
-                  ? 'bg-[#181818] text-[#F5F5F3]'
-                  : 'text-[#55534D] hover:text-[#181818]'
+                  ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)]'
+                  : 'text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]'
               }`}
             >
               <Settings2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              Marca y condiciones
+              Marca
             </button>
             <button
               type="button"
               onClick={() => setPestana('consultas')}
               className={`px-2.5 sm:px-3 py-1.5 rounded-[3px] text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors flex-1 sm:flex-none ${
                 pestana === 'consultas'
-                  ? 'bg-[#181818] text-[#F5F5F3]'
-                  : 'text-[#55534D] hover:text-[#181818]'
+                  ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)]'
+                  : 'text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]'
               }`}
             >
               <Inbox className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -817,13 +1277,13 @@ export const ConsultasServiciosPanelView: React.FC<
 
       {/* Avisos de estado */}
       {pestana !== 'consultas' && errorCatalogo && (
-        <div className="p-3.5 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B] flex items-start gap-2">
+        <div className="p-3.5 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)] flex items-start gap-2">
           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{errorCatalogo}</span>
         </div>
       )}
       {pestana !== 'consultas' && avisoCatalogo && (
-        <div className="p-3 bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] text-xs text-[#166534] flex items-center gap-2">
+        <div className="p-3 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] text-xs text-[var(--color-exito)] flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{avisoCatalogo}</span>
         </div>
@@ -831,8 +1291,8 @@ export const ConsultasServiciosPanelView: React.FC<
 
       {/* Barra fija de cambios sin guardar */}
       {pestana !== 'consultas' && hayCambiosSinGuardar && (
-        <div className="sticky top-2 z-20 rounded-[5px] border border-[#D4A373]/70 bg-[#181818] text-[#F5F5F3] px-4 py-2.5 shadow-[0_10px_24px_rgba(0,0,0,0.38)] flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-[#E8D5BA]">
+        <div className="sticky top-2 z-20 rounded-[5px] border border-[var(--color-acento)]/70 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] px-4 py-2.5 shadow-[0_10px_24px_rgba(0,0,0,0.38)] flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-medium text-[var(--color-acento-suave)]">
             Tienes cambios sin guardar en el catálogo.
           </span>
           <div className="flex items-center gap-2">
@@ -840,7 +1300,7 @@ export const ConsultasServiciosPanelView: React.FC<
               type="button"
               disabled={guardandoCatalogo}
               onClick={descartarCambios}
-              className="px-3 py-1.5 rounded-[4px] border border-white/20 text-xs text-[#D5D7DB] hover:text-white hover:border-white/40 transition-colors"
+              className="px-3 py-1.5 rounded-[4px] border border-white/20 text-xs text-[var(--color-borde-claro)] hover:text-white hover:border-white/40 transition-colors"
             >
               Descartar
             </button>
@@ -848,7 +1308,7 @@ export const ConsultasServiciosPanelView: React.FC<
               type="button"
               disabled={guardandoCatalogo}
               onClick={() => void handleGuardarCatalogo()}
-              className="px-4 py-1.5 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
+              className="px-4 py-1.5 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
             >
               <Save className="w-3.5 h-3.5" aria-hidden="true" />
               {guardandoCatalogo ? 'Guardando...' : 'Guardar cambios'}
@@ -859,7 +1319,7 @@ export const ConsultasServiciosPanelView: React.FC<
 
       {pestana === 'catalogo' ? (
         cargandoCatalogo ? (
-          <div className="dinky-paper-sheet p-10 text-center text-sm text-[#55534D]">
+          <div className="dinky-paper-sheet p-10 text-center text-sm text-[var(--color-texto-oscuro-suave)]">
             <BinderClip />
             {obtenerMensajeCargaAleatorio()}
           </div>
@@ -872,15 +1332,15 @@ export const ConsultasServiciosPanelView: React.FC<
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818]">
+                <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
                   Modalidades ({serviciosFiltrados.length})
                 </h3>
                 <button
                   type="button"
                   onClick={() => agregarServicio('promocion')}
-                  className="px-2.5 py-1.5 bg-[#181818] hover:bg-[#2A2C30] text-[#F5F5F3] text-[11px] font-semibold rounded-[4px] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                  className="px-2.5 py-1.5 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-borde)] text-[var(--color-texto-claro)] text-[11px] font-semibold rounded-[4px] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                 >
-                  <Plus className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
+                  <Plus className="w-3.5 h-3.5 text-[var(--color-acento)]" aria-hidden="true" />
                   Nuevo
                 </button>
               </div>
@@ -888,11 +1348,12 @@ export const ConsultasServiciosPanelView: React.FC<
               {/* Buscador */}
               <div className="relative">
                 <Search
-                  className="w-3.5 h-3.5 text-[#8D929A] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-3.5 h-3.5 text-[var(--color-superficie-media)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
                   type="text"
+                  aria-label="Buscar servicio o promoción"
                   value={busquedaServicio}
                   onChange={(e) => setBusquedaServicio(e.target.value)}
                   placeholder="Buscar servicio o promo..."
@@ -900,44 +1361,88 @@ export const ConsultasServiciosPanelView: React.FC<
                 />
               </div>
 
-              {/* Filtros por categoría */}
-              <div className="flex flex-wrap gap-1">
+              {/* Filtros por estado de vigencia */}
+              <div className="flex flex-wrap gap-2 items-center">
                 {(
                   [
-                    ['todas', 'Todas'],
-                    ['promocion', 'Promos'],
-                    ['lienzo', 'Lienzos'],
-                    ['referido', 'Beneficio'],
-                    ['personalizado', 'Autor'],
+                    { id: 'todos', label: 'Todos', count: catalogo.servicios.length },
+                    { id: 'visibles', label: 'Visibles', count: conteosVigencia.activos },
+                    { id: 'pausados', label: 'Pausados', count: conteosVigencia.pausados },
+                    { id: 'vencidos', label: 'Vencidos', count: conteosVigencia.vencidos },
+                    { id: 'agotados', label: 'Agotados', count: conteosVigencia.agotados },
                   ] as const
-                ).map(([clave, etiqueta]) => (
+                ).map((est) => (
                   <button
-                    key={clave}
+                    key={est.id}
                     type="button"
-                    onClick={() => setFiltroCategoria(clave)}
+                    onClick={() => setFiltroEstadoServicio(est.id)}
                     className={`px-2 py-1 rounded-[3px] text-[10px] font-medium border transition-colors ${
-                      filtroCategoria === clave
-                        ? 'bg-[#181818] border-[#181818] text-[#F5F5F3]'
-                        : 'bg-white/60 border-[#181818]/15 text-[#55534D] hover:border-[#8C6D46]'
+                      filtroEstadoServicio === est.id
+                        ? est.id === 'vencidos'
+                          ? 'bg-red-700 border-red-700 text-white'
+                          : est.id === 'agotados'
+                            ? 'bg-amber-600 border-amber-600 text-white'
+                            : 'bg-[var(--color-acento-secundario)] border-[var(--color-acento-secundario)] text-[var(--color-texto-claro)]'
+                        : 'bg-white/70 border-[var(--color-texto-oscuro)]/15 text-[var(--color-texto-oscuro-suave)] hover:border-[var(--color-tinta-acento-claro)]'
                     }`}
                   >
-                    {etiqueta}
+                    {est.label} ({est.count})
                   </button>
                 ))}
+              </div>
+
+              {/* Filtros dinámicos por categoría */}
+              <div className="flex flex-wrap gap-2 items-center">
+                <button
+                  type="button"
+                  onClick={() => setFiltroCategoria('todas')}
+                  className={`px-2 py-1 rounded-[3px] text-[10px] font-medium border transition-colors ${
+                    filtroCategoria === 'todas'
+                      ? 'bg-[var(--color-texto-oscuro)] border-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)]'
+                      : 'bg-white/60 border-[var(--color-texto-oscuro)]/15 text-[var(--color-texto-oscuro-suave)] hover:border-[var(--color-tinta-acento-claro)]'
+                  }`}
+                >
+                  Todas
+                </button>
+                {categorias.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setFiltroCategoria(cat.id)}
+                    className={`px-2 py-1 rounded-[3px] text-[10px] font-medium border transition-colors ${
+                      filtroCategoria === cat.id
+                        ? 'bg-[var(--color-texto-oscuro)] border-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)]'
+                        : cat.activa === false
+                          ? 'bg-[var(--color-papel-crema)] border-[var(--color-texto-oscuro)]/15 text-[var(--color-texto-terciario)] hover:border-[var(--color-tinta-acento-claro)]'
+                          : 'bg-white/60 border-[var(--color-texto-oscuro)]/15 text-[var(--color-texto-oscuro-suave)] hover:border-[var(--color-tinta-acento-claro)]'
+                    }`}
+                  >
+                    {cat.nombre}
+                    {cat.activa === false ? ' (oculta)' : ''}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setPestana('categorias')}
+                  title="Gestionar categorías"
+                  className="px-2 py-1 min-h-[28px] rounded-[3px] text-[10px] font-medium border border-dashed border-[var(--color-tinta-acento)]/60 text-[var(--color-tinta-acento)] hover:bg-[var(--color-acento-fondo)] transition-colors"
+                >
+                  + Editar
+                </button>
               </div>
 
               {/* Lista de ítems */}
               {serviciosFiltrados.length === 0 ? (
                 <div className="dinky-paper-inset p-5 text-center space-y-2 rounded-[4px]">
-                  <p className="text-xs text-[#55534D]">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                     {catalogo.servicios.length === 0
                       ? 'Aún no tienes servicios ni promociones cargadas.'
                       : 'Ninguna modalidad coincide con tu filtro.'}
                   </p>
                   <button
                     type="button"
-                    onClick={() => agregarServicio('promocion')}
-                    className="px-3 py-1.5 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1"
+                    onClick={() => agregarServicio(categorias[0]?.id)}
+                    className="px-3 py-1.5 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                     Crear primera modalidad
@@ -947,56 +1452,102 @@ export const ConsultasServiciosPanelView: React.FC<
                 <ul className="space-y-1.5 max-h-[62vh] overflow-y-auto pr-0.5">
                   {serviciosFiltrados.map((item) => {
                     const seleccionado = servicioActivo?.id === item.id;
+                    const vig = evaluarEstadoVigenciaServicio(item);
+                    const dotColor =
+                      vig.estado === 'activo'
+                        ? 'bg-emerald-500'
+                        : vig.estado === 'vencido'
+                          ? 'bg-red-600'
+                          : vig.estado === 'agotado'
+                            ? 'bg-amber-500'
+                            : 'bg-[var(--color-texto-meta)]';
                     return (
                       <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setServicioSeleccionadoId(item.id);
-                            setConfirmarEliminarId(null);
-                            setEditorMovilAbierto(true);
-                          }}
-                          className={`w-full text-left p-2 rounded-[5px] border transition-all flex items-center gap-2.5 ${
+                        <div
+                          className={`w-full p-2 rounded-[5px] border transition-all flex items-center gap-2 ${
                             seleccionado
-                              ? 'bg-[#FFFDF8] border-[#9E2A2B] shadow-[0_3px_10px_rgba(158,42,43,0.12)]'
-                              : 'bg-white/60 border-[#181818]/12 hover:border-[#8C6D46]/70 hover:bg-white'
+                              ? 'bg-[var(--color-papel-suave)] border-[var(--color-acento-secundario)] shadow-[0_3px_10px_rgba(158,42,43,0.12)]'
+                              : 'bg-white/60 border-[var(--color-texto-oscuro)]/12 hover:border-[var(--color-tinta-acento-claro)]/70 hover:bg-white'
                           }`}
                         >
-                          <div className="w-10 h-12 rounded-[3px] bg-[#141517] border border-[#181818]/20 overflow-hidden shrink-0 flex items-center justify-center">
-                            {item.imagenUrl ? (
-                              <img
-                                src={item.imagenUrl}
-                                alt=""
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <FileText
-                                className="w-4 h-4 text-[#8D929A]"
-                                aria-hidden="true"
-                              />
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-[9px] font-mono uppercase tracking-wider text-[#8C6D46] truncate">
-                                {CATEGORIA_LABEL[item.categoria]}
-                                {item.codigo ? ` · ${item.codigo}` : ''}
-                              </span>
-                              <span
-                                title={item.activo ? 'Visible' : 'Pausado'}
-                                className={`w-2 h-2 rounded-full shrink-0 ${
-                                  item.activo ? 'bg-emerald-500' : 'bg-[#9CA3AF]'
-                                }`}
-                              />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setServicioSeleccionadoId(item.id);
+                              setConfirmarEliminarId(null);
+                              setEditorMovilAbierto(true);
+                            }}
+                            className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                          >
+                            <div className="w-10 h-12 rounded-[3px] bg-[var(--color-fondo-oscuro)] border border-[var(--color-texto-oscuro)]/20 overflow-hidden shrink-0 flex items-center justify-center">
+                              {item.imagenUrl ? (
+                                <img
+                                  src={item.imagenUrl}
+                                  alt={`Flyer de ${item.titulo}`}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <FileText
+                                  className="w-4 h-4 text-[var(--color-texto-meta)]"
+                                  aria-hidden="true"
+                                />
+                              )}
                             </div>
-                            <p className="text-xs font-semibold text-[#181818] truncate leading-tight">
-                              {item.titulo}
-                            </p>
-                            <p className="text-[11px] text-[#55534D] truncate">
-                              {item.precioEtiqueta || item.subtitulo || 'Sin etiqueta'}
-                            </p>
-                          </div>
-                        </button>
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[9px] font-mono uppercase tracking-wider text-[var(--color-tinta-acento)] truncate">
+                                  {obtenerNombreCategoria(catalogo, item.categoria)}
+                                  {item.codigo ? ` · ${item.codigo}` : ''}
+                                </span>
+                                <span
+                                  title={vig.etiqueta}
+                                  className={`w-2 h-2 rounded-full shrink-0 ${dotColor}`}
+                                />
+                              </div>
+                              <p className="text-xs font-semibold text-[var(--color-texto-oscuro)] truncate leading-tight">
+                                {item.titulo}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                                <span className="text-[var(--color-texto-oscuro-suave)] truncate">
+                                  {item.precioEtiqueta || item.subtitulo || 'Sin etiqueta'}
+                                </span>
+                                {(vig.vencido || vig.agotado) && (
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded-[2px] font-mono uppercase font-semibold ${
+                                      vig.vencido
+                                        ? 'bg-red-100 text-red-800'
+                                        : 'bg-amber-100 text-amber-800'
+                                    }`}
+                                  >
+                                    {vig.etiqueta}
+                                  </span>
+                                )}
+                                {!vig.vencido &&
+                                  !vig.agotado &&
+                                  typeof item.cupoDisponible === 'number' && (
+                                    <span className="px-1.5 py-0.5 rounded-[2px] bg-[var(--color-acento-fondo)] text-[var(--color-tinta-acento)] font-mono">
+                                      {typeof item.cupoTotal === 'number' && item.cupoTotal > 0
+                                        ? `${item.cupoDisponible}/${item.cupoTotal} cup.`
+                                        : `${item.cupoDisponible} cup.`}
+                                    </span>
+                                  )}
+                              </div>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void copiarEnlaceServicio(item)}
+                            title="Copiar enlace directo para compartir"
+                            aria-label={`Copiar enlace de ${item.titulo}`}
+                            className="p-1.5 min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-[4px] border border-[var(--color-texto-oscuro)]/20 bg-white hover:border-[var(--color-tinta-acento)] text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] shrink-0"
+                          >
+                            {enlaceCopiadoId === item.id ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                            ) : (
+                              <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
                       </li>
                     );
                   })}
@@ -1013,15 +1564,15 @@ export const ConsultasServiciosPanelView: React.FC<
               {!servicioActivo ? (
                 <div className="dinky-paper-sheet p-10 text-center space-y-3">
                   <BinderClip />
-                  <p className="text-sm text-[#55534D]">
+                  <p className="text-sm text-[var(--color-texto-oscuro-suave)]">
                     Selecciona una modalidad de la lista o crea una nueva para editarla aquí.
                   </p>
                   <button
                     type="button"
                     onClick={() => agregarServicio('promocion')}
-                    className="px-4 py-2 bg-[#181818] hover:bg-[#2A2C30] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5"
+                    className="px-4 py-2 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-borde)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5"
                   >
-                    <Plus className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
+                    <Plus className="w-3.5 h-3.5 text-[var(--color-acento)]" aria-hidden="true" />
                     Agregar promoción o servicio
                   </button>
                 </div>
@@ -1032,7 +1583,7 @@ export const ConsultasServiciosPanelView: React.FC<
                     <button
                       type="button"
                       onClick={() => setEditorMovilAbierto(false)}
-                      className="text-xs font-medium text-[#9E2A2B] inline-flex items-center gap-1 hover:underline"
+                      className="text-xs font-medium text-[var(--color-acento-secundario)] inline-flex items-center gap-1 hover:underline"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                       Volver a la lista
@@ -1040,29 +1591,170 @@ export const ConsultasServiciosPanelView: React.FC<
                   </div>
 
                   {/* Barra superior del ítem seleccionado */}
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-[#181818]/15 pb-3">
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-3">
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <MetalBadge
-                          label={servicioActivo.activo ? 'Visible' : 'Pausado'}
-                          tono={servicioActivo.activo ? 'ok' : 'neutral'}
-                        />
+                        {(() => {
+                          const vig = evaluarEstadoVigenciaServicio(servicioActivo);
+                          return (
+                            <MetalBadge
+                              label={vig.etiqueta}
+                              tono={
+                                vig.estado === 'activo'
+                                  ? 'ok'
+                                  : vig.estado === 'vencido'
+                                    ? 'alerta'
+                                    : vig.estado === 'agotado'
+                                      ? 'cobre'
+                                      : 'neutral'
+                              }
+                            />
+                          );
+                        })()}
                         {servicioActivo.destacado && (
                           <MetalBadge label="Destacado" tono="cobre" />
                         )}
                       </div>
-                      <h3 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wide text-[#181818] leading-snug">
+                      {(() => {
+                        const vig = evaluarEstadoVigenciaServicio(servicioActivo);
+                        if (!vig.vencido && !vig.agotado) return null;
+                        return (
+                          <div
+                            className={`mt-2 p-2.5 rounded-[5px] border flex flex-col gap-2 ${
+                              vig.vencido
+                                ? 'bg-red-50 border-red-200 text-red-900'
+                                : 'bg-amber-50 border-amber-200 text-amber-900'
+                            }`}
+                          >
+                            <p className="text-[11px] font-medium">
+                              {vig.vencido
+                                ? `Este servicio venció${vig.detalleFecha ? ` el ${vig.detalleFecha}` : ''} y no aparece en el portal público.`
+                                : 'Este servicio no tiene cupos disponibles (0) y está oculto en el portal público.'}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {vig.vencido && (
+                                <>
+                                  <input
+                                    type="date"
+                                    value={reactivarFechaDraft}
+                                    onChange={(e) => setReactivarFechaDraft(e.target.value)}
+                                    className="dinky-input-paper bg-white px-2 py-1 text-[11px] font-mono"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => setReactivarFechaDraft(sumarDiasFechaIso(30))}
+                                    className="px-2 py-1 rounded-[3px] border border-red-300 bg-white text-[10px] font-semibold hover:bg-red-100"
+                                  >
+                                    +30 días
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      actualizarServicio(servicioActivo.id, {
+                                        fechaVencimiento: reactivarFechaDraft || sumarDiasFechaIso(30),
+                                        activo: true,
+                                        ...(vig.agotado
+                                          ? { cupoDisponible: servicioActivo.cupoTotal && servicioActivo.cupoTotal > 0 ? servicioActivo.cupoTotal : 5 }
+                                          : {}),
+                                      });
+                                      setAvisoCatalogo(
+                                        'Servicio reactivado. Pulsa Guardar cambios para publicarlo en Firestore.',
+                                      );
+                                    }}
+                                    className="px-2.5 py-1 rounded-[3px] bg-red-700 hover:bg-red-800 text-white text-[10px] font-semibold"
+                                  >
+                                    Reactivar fecha
+                                  </button>
+                                </>
+                              )}
+                              {!vig.vencido && vig.agotado && (
+                                <>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    max="10000"
+                                    step="1"
+                                    value={reactivarCupoDraft}
+                                    onChange={(e) => setReactivarCupoDraft(e.target.value)}
+                                    placeholder={
+                                      servicioActivo.cupoTotal
+                                        ? String(servicioActivo.cupoTotal)
+                                        : '5'
+                                    }
+                                    className="dinky-input-paper bg-white w-20 px-2 py-1 text-[11px] font-mono text-center"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const parsed = Math.max(
+                                        1,
+                                        Math.min(
+                                          10000,
+                                          Math.floor(
+                                            Number(reactivarCupoDraft) ||
+                                              servicioActivo.cupoTotal ||
+                                              5,
+                                          ),
+                                        ),
+                                      );
+                                      actualizarServicio(servicioActivo.id, {
+                                        cupoDisponible: parsed,
+                                        ...(typeof servicioActivo.cupoTotal === 'number' &&
+                                        servicioActivo.cupoTotal > 0
+                                          ? {
+                                              cupoTotal: Math.max(
+                                                servicioActivo.cupoTotal,
+                                                parsed,
+                                              ),
+                                            }
+                                          : {}),
+                                        activo: true,
+                                      });
+                                      setAvisoCatalogo(
+                                        `Servicio reactivado con ${parsed} ${parsed === 1 ? 'cupo' : 'cupos'}. Pulsa Guardar cambios.`,
+                                      );
+                                    }}
+                                    className="px-2.5 py-1 rounded-[3px] bg-amber-700 hover:bg-amber-800 text-white text-[10px] font-semibold"
+                                  >
+                                    Reactivar cupo
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                      <h3 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wide text-[var(--color-texto-oscuro)] leading-snug">
                         {servicioActivo.titulo}
                       </h3>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void copiarEnlaceServicio(servicioActivo)}
+                        title="Copiar enlace directo para compartir"
+                        className="px-2.5 py-1.5 min-h-[32px] rounded-[4px] border border-[var(--color-tinta-acento)]/50 bg-[var(--color-acento-fondo)] hover:bg-[var(--color-acento-suave)] text-[11px] font-semibold text-[var(--color-tinta-acento)] inline-flex items-center gap-1"
+                      >
+                        {enlaceCopiadoId === servicioActivo.id ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-700" aria-hidden="true" />
+                            Copiado
+                          </>
+                        ) : (
+                          <>
+                            <Link2 className="w-3 h-3" aria-hidden="true" />
+                            Copiar enlace
+                          </>
+                        )}
+                      </button>
                       <button
                         type="button"
                         disabled={indiceServicioActivo <= 0}
                         onClick={() => moverServicio(servicioActivo.id, -1)}
                         title="Subir en el orden"
-                        className="p-1.5 rounded-[4px] border border-[#181818]/20 bg-white hover:border-[#8C6D46] disabled:opacity-35 text-[#181818]"
+                        aria-label="Subir servicio en el orden"
+                        className="p-1.5 min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-[4px] border border-[var(--color-texto-oscuro)]/25 bg-white hover:border-[var(--color-tinta-acento)] disabled:opacity-35 text-[var(--color-texto-oscuro)]"
                       >
                         <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -1074,7 +1766,8 @@ export const ConsultasServiciosPanelView: React.FC<
                         }
                         onClick={() => moverServicio(servicioActivo.id, 1)}
                         title="Bajar en el orden"
-                        className="p-1.5 rounded-[4px] border border-[#181818]/20 bg-white hover:border-[#8C6D46] disabled:opacity-35 text-[#181818]"
+                        aria-label="Bajar servicio en el orden"
+                        className="p-1.5 min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-[4px] border border-[var(--color-texto-oscuro)]/25 bg-white hover:border-[var(--color-tinta-acento)] disabled:opacity-35 text-[var(--color-texto-oscuro)]"
                       >
                         <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -1082,7 +1775,7 @@ export const ConsultasServiciosPanelView: React.FC<
                         type="button"
                         onClick={() => duplicarServicio(servicioActivo)}
                         title="Duplicar modalidad"
-                        className="px-2.5 py-1.5 rounded-[4px] border border-[#181818]/20 bg-white hover:border-[#8C6D46] text-[11px] font-medium text-[#181818] inline-flex items-center gap-1"
+                        className="px-2.5 py-1.5 min-h-[32px] rounded-[4px] border border-[var(--color-texto-oscuro)]/25 bg-white hover:border-[var(--color-tinta-acento)] text-[11px] font-medium text-[var(--color-texto-oscuro)] inline-flex items-center gap-1"
                       >
                         <Copy className="w-3 h-3" aria-hidden="true" />
                         Duplicar
@@ -1094,7 +1787,7 @@ export const ConsultasServiciosPanelView: React.FC<
                             activo: !servicioActivo.activo,
                           })
                         }
-                        className="px-2.5 py-1.5 rounded-[4px] border border-[#181818]/20 bg-white hover:border-[#9E2A2B] text-[11px] font-medium text-[#181818] inline-flex items-center gap-1"
+                        className="px-2.5 py-1.5 min-h-[32px] rounded-[4px] border border-[var(--color-texto-oscuro)]/25 bg-white hover:border-[var(--color-acento-secundario)] text-[11px] font-medium text-[var(--color-texto-oscuro)] inline-flex items-center gap-1"
                       >
                         {servicioActivo.activo ? (
                           <>
@@ -1113,7 +1806,7 @@ export const ConsultasServiciosPanelView: React.FC<
 
                   {/* Sub-pestañas dentro del editor para evitar scroll largo */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="inline-flex rounded-[4px] border border-[#181818]/18 bg-[#F4F1EA] p-0.5">
+                    <div className="inline-flex rounded-[4px] border border-[var(--color-texto-oscuro)]/18 bg-[var(--color-papel-claro)] p-0.5">
                       {(
                         [
                           ['general', 'General y flyer'],
@@ -1127,8 +1820,8 @@ export const ConsultasServiciosPanelView: React.FC<
                           onClick={() => setSubPestana(clave)}
                           className={`px-3 py-1.5 rounded-[3px] text-xs font-medium transition-colors whitespace-nowrap ${
                             subPestana === clave
-                              ? 'bg-[#181818] text-[#F5F5F3]'
-                              : 'text-[#55534D] hover:text-[#181818]'
+                              ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)]'
+                              : 'text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]'
                           }`}
                         >
                           {etiqueta}
@@ -1139,7 +1832,7 @@ export const ConsultasServiciosPanelView: React.FC<
                     <button
                       type="button"
                       onClick={() => setMostrarVistaPrevia((prev) => !prev)}
-                      className="text-[11px] font-medium text-[#8C6D46] hover:text-[#181818] inline-flex items-center gap-1 underline underline-offset-4"
+                      className="text-[11px] font-medium text-[var(--color-tinta-acento)] hover:text-[var(--color-texto-oscuro)] inline-flex items-center gap-1 underline underline-offset-4 min-h-[28px]"
                     >
                       <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                       {mostrarVistaPrevia ? 'Ocultar vista previa' : 'Ver cómo lo ve el cliente'}
@@ -1148,28 +1841,28 @@ export const ConsultasServiciosPanelView: React.FC<
 
                   {/* Vista previa instantánea opcional */}
                   {mostrarVistaPrevia && (
-                    <div className="dinky-paper-inset p-4 rounded-[6px] border-[#9E2A2B]/35 space-y-2.5 bg-[#FFFDF8]">
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-[#9E2A2B]">
+                    <div className="dinky-paper-inset p-4 rounded-[6px] border-[var(--color-acento-secundario)]/35 space-y-2.5 bg-[var(--color-papel-suave)]">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--color-acento-secundario)]">
                         Vista previa aproximada en el portal del cliente
                       </div>
                       <div className="flex flex-col sm:flex-row gap-3 items-start">
                         {servicioActivo.imagenUrl && (
                           <img
                             src={servicioActivo.imagenUrl}
-                            alt=""
-                            className="w-24 h-30 rounded-[4px] object-cover border border-[#181818]/20 shrink-0"
+                            alt={`Flyer de ${servicioActivo.titulo}`}
+                            className="w-24 h-30 rounded-[4px] object-cover border border-[var(--color-texto-oscuro)]/20 shrink-0"
                           />
                         )}
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <p className="text-[10px] font-mono uppercase text-[#8C6D46]">
+                              <p className="text-[10px] font-mono uppercase text-[var(--color-tinta-acento)]">
                                 {servicioActivo.codigo}
                               </p>
-                              <h4 className="font-heading text-sm font-bold uppercase text-[#181818]">
+                              <h4 className="font-heading text-sm font-bold uppercase text-[var(--color-texto-oscuro)]">
                                 {servicioActivo.titulo}
                               </h4>
-                              <p className="text-[11px] text-[#55534D]">
+                              <p className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
                                 {servicioActivo.subtitulo}
                               </p>
                             </div>
@@ -1181,11 +1874,11 @@ export const ConsultasServiciosPanelView: React.FC<
                               );
                               return (
                                 <div className="flex flex-col items-end gap-0.5 shrink-0">
-                                  <span className="px-2 py-0.5 rounded-[3px] bg-[#181818] text-[#D4A373] font-display text-xs font-bold">
+                                  <span className="px-2 py-0.5 rounded-[3px] bg-[var(--color-texto-oscuro)] text-[var(--color-acento)] font-display text-xs font-bold">
                                     {servicioActivo.precioEtiqueta}
                                   </span>
                                   {eqBs && (
-                                    <span className="text-[10px] font-mono text-[#55534D]">
+                                    <span className="text-[10px] font-mono text-[var(--color-texto-oscuro-suave)]">
                                       {eqBs}
                                     </span>
                                   )}
@@ -1193,7 +1886,7 @@ export const ConsultasServiciosPanelView: React.FC<
                               );
                             })()}
                           </div>
-                          <p className="text-xs text-[#181818] leading-relaxed">
+                          <p className="text-xs text-[var(--color-texto-oscuro)] leading-relaxed">
                             {servicioActivo.explicacionCliente}
                           </p>
                           {servicioActivo.variables.length > 0 && (
@@ -1201,7 +1894,7 @@ export const ConsultasServiciosPanelView: React.FC<
                               {servicioActivo.variables.slice(0, 4).map((v, i) => (
                                 <span
                                   key={`${v.clave}-${i}`}
-                                  className="text-[10px] font-mono px-1.5 py-0.5 rounded-[3px] border border-[#181818]/15 bg-[#F7F3EA] text-[#45433E]"
+                                  className="text-[10px] font-mono px-1.5 py-0.5 rounded-[3px] border border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-crema)] text-[var(--color-superficie-media)]"
                                 >
                                   {v.etiqueta}: {anotarMontosUsdConBs(v.valor, tasaBcvUnificada)}
                                 </span>
@@ -1218,7 +1911,7 @@ export const ConsultasServiciosPanelView: React.FC<
                     <div className="space-y-4">
                       {/* Flyer / imagen editable */}
                       <div className="dinky-paper-inset p-3.5 rounded-[5px] flex flex-col sm:flex-row gap-4 items-start">
-                        <div className="w-full sm:w-[120px] shrink-0 aspect-[4/5] rounded-[4px] border border-[#181818]/20 bg-[#141517] overflow-hidden flex items-center justify-center">
+                        <div className="w-full sm:w-[120px] shrink-0 aspect-[4/5] rounded-[4px] border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-fondo-oscuro)] overflow-hidden flex items-center justify-center">
                           {servicioActivo.imagenUrl ? (
                             <img
                               src={servicioActivo.imagenUrl}
@@ -1226,17 +1919,17 @@ export const ConsultasServiciosPanelView: React.FC<
                               className="w-full h-full object-contain"
                             />
                           ) : (
-                            <span className="text-[10px] font-mono uppercase text-[#8D929A] px-2 text-center">
+                            <span className="text-[10px] font-mono uppercase text-[var(--color-texto-meta)] px-2 text-center">
                               Solo texto
                             </span>
                           )}
                         </div>
                         <div className="flex-1 min-w-0 space-y-2.5 w-full">
                           <div>
-                            <div className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                            <div className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
                               Flyer o imagen (opcional)
                             </div>
-                            <p className="text-[11px] text-[#55534D]">
+                            <p className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
                               Sube tu propio diseño, pega un enlace público o déjalo vacío para una tarjeta sin foto.
                             </p>
                           </div>
@@ -1256,10 +1949,10 @@ export const ConsultasServiciosPanelView: React.FC<
                             />
                             <label
                               htmlFor={`flyer-upload-${servicioActivo.id}`}
-                              className="px-3 py-1.5 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                              className="px-3 py-1.5 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                             >
                               <Upload
-                                className="w-3.5 h-3.5 text-[#D4A373]"
+                                className="w-3.5 h-3.5 text-[var(--color-acento)]"
                                 aria-hidden="true"
                               />
                               {subiendoImagenId === servicioActivo.id
@@ -1276,7 +1969,7 @@ export const ConsultasServiciosPanelView: React.FC<
                                     imagenUrl: undefined,
                                   })
                                 }
-                                className="px-2.5 py-1.5 border border-[#181818]/20 bg-white hover:border-[#9E2A2B] hover:text-[#9E2A2B] text-[#55534D] text-xs font-medium rounded-[4px] inline-flex items-center gap-1"
+                                className="px-2.5 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-white hover:border-[var(--color-acento-secundario)] hover:text-[var(--color-acento-secundario)] text-[var(--color-texto-oscuro-suave)] text-xs font-medium rounded-[4px] inline-flex items-center gap-1"
                               >
                                 <X className="w-3.5 h-3.5" aria-hidden="true" />
                                 Quitar
@@ -1310,7 +2003,7 @@ export const ConsultasServiciosPanelView: React.FC<
                       {/* Campos principales */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="sm:col-span-2">
-                          <label className="block text-[11px] font-mono uppercase text-[#55534D] mb-1">
+                          <label className="block text-[11px] font-mono uppercase text-[var(--color-texto-oscuro-suave)] mb-1">
                             Título visible
                           </label>
                           <input
@@ -1325,33 +2018,28 @@ export const ConsultasServiciosPanelView: React.FC<
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-mono uppercase text-[#55534D] mb-1">
+                          <label className="block text-[11px] font-mono uppercase text-[var(--color-texto-oscuro-suave)] mb-1">
                             Categoría
                           </label>
                           <select
                             value={servicioActivo.categoria}
                             onChange={(e) =>
                               actualizarServicio(servicioActivo.id, {
-                                categoria: e.target
-                                  .value as CategoriaServicioEstudio,
+                                categoria: e.target.value,
                               })
                             }
                             className="dinky-input-paper w-full px-3 py-2 text-xs"
                           >
-                            <option value="promocion">Promoción</option>
-                            <option value="lienzo">
-                              Convocatoria de lienzo
-                            </option>
-                            <option value="referido">
-                              Beneficio / Referido
-                            </option>
-                            <option value="personalizado">
-                              Pieza personalizada
-                            </option>
+                            {categorias.map((cat) => (
+                              <option key={cat.id} value={cat.id}>
+                                {cat.nombre}
+                                {cat.activa === false ? ' (Oculta)' : ''}
+                              </option>
+                            ))}
                           </select>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-mono uppercase text-[#55534D] mb-1">
+                          <label className="block text-[11px] font-mono uppercase text-[var(--color-texto-oscuro-suave)] mb-1">
                             Código / Etiqueta
                           </label>
                           <input
@@ -1366,7 +2054,7 @@ export const ConsultasServiciosPanelView: React.FC<
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-mono uppercase text-[#55534D] mb-1">
+                          <label className="block text-[11px] font-mono uppercase text-[var(--color-texto-oscuro-suave)] mb-1">
                             Precio / Etiqueta destacada
                           </label>
                           <input
@@ -1381,7 +2069,7 @@ export const ConsultasServiciosPanelView: React.FC<
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-mono uppercase text-[#55534D] mb-1">
+                          <label className="block text-[11px] font-mono uppercase text-[var(--color-texto-oscuro-suave)] mb-1">
                             Monto USD (cálculo automático Bs)
                           </label>
                           <div className="flex items-center gap-2">
@@ -1419,7 +2107,7 @@ export const ConsultasServiciosPanelView: React.FC<
                                 tasaBcvUnificada,
                               );
                               return eqBs ? (
-                                <span className="text-[10px] font-mono text-[#8C6D46] whitespace-nowrap">
+                                <span className="text-[10px] font-mono text-[var(--color-tinta-acento)] whitespace-nowrap">
                                   {eqBs}
                                 </span>
                               ) : null;
@@ -1427,7 +2115,7 @@ export const ConsultasServiciosPanelView: React.FC<
                           </div>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-mono uppercase text-[#55534D] mb-1">
+                          <label className="block text-[11px] font-mono uppercase text-[var(--color-texto-oscuro-suave)] mb-1">
                             Mensaje WhatsApp
                           </label>
                           <input
@@ -1442,7 +2130,7 @@ export const ConsultasServiciosPanelView: React.FC<
                           />
                         </div>
                         <div className="sm:col-span-2">
-                          <label className="block text-[11px] font-mono uppercase text-[#55534D] mb-1">
+                          <label className="block text-[11px] font-mono uppercase text-[var(--color-texto-oscuro-suave)] mb-1">
                             Subtítulo
                           </label>
                           <input
@@ -1456,10 +2144,284 @@ export const ConsultasServiciosPanelView: React.FC<
                             className="dinky-input-paper w-full px-3 py-2 text-xs"
                           />
                         </div>
+
+                        {/* Vigencia (fecha vencimiento), Cupo disponible, Cupo total */}
+                        <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-[5px] border border-[var(--color-texto-oscuro)]/12 bg-[var(--color-papel-suave)]">
+                          <div>
+                            <label className="flex items-center gap-1 text-[11px] font-mono uppercase text-[var(--color-texto-oscuro-suave)] mb-1">
+                              <CalendarClock className="w-3 h-3 text-[var(--color-tinta-acento)]" aria-hidden="true" />
+                              Vence el (opcional)
+                            </label>
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="date"
+                                value={servicioActivo.fechaVencimiento ?? ''}
+                                onChange={(e) =>
+                                  actualizarServicio(servicioActivo.id, {
+                                    fechaVencimiento: e.target.value || undefined,
+                                  })
+                                }
+                                className="dinky-input-paper w-full px-2.5 py-2 text-xs font-mono bg-white"
+                              />
+                              {servicioActivo.fechaVencimiento && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    actualizarServicio(servicioActivo.id, {
+                                      fechaVencimiento: undefined,
+                                    })
+                                  }
+                                  title="Quitar vencimiento"
+                                  className="p-2 border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-white hover:border-[var(--color-acento-secundario)] text-[var(--color-texto-oscuro-suave)]"
+                                >
+                                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="flex items-center gap-1 text-[11px] font-mono uppercase text-[var(--color-texto-oscuro-suave)] mb-1">
+                              <Users className="w-3 h-3 text-[var(--color-tinta-acento)]" aria-hidden="true" />
+                              Cupo disponible
+                            </label>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const actual = servicioActivo.cupoDisponible ?? 1;
+                                  actualizarServicio(servicioActivo.id, {
+                                    cupoDisponible: Math.max(0, actual - 1),
+                                  });
+                                }}
+                                className="px-2 py-2 border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-white hover:border-[var(--color-tinta-acento-claro)] text-xs font-bold"
+                                title="Restar 1 cupo"
+                              >
+                                -
+                              </button>
+                              <input
+                                type="number"
+                                min="0"
+                                max="10000"
+                                step="1"
+                                value={
+                                  typeof servicioActivo.cupoDisponible === 'number'
+                                    ? servicioActivo.cupoDisponible
+                                    : ''
+                                }
+                                placeholder="Sin límite"
+                                onChange={(e) => {
+                                  const raw = e.target.value.trim();
+                                  if (!raw) {
+                                    actualizarServicio(servicioActivo.id, {
+                                      cupoDisponible: undefined,
+                                    });
+                                    return;
+                                  }
+                                  const n = Math.max(0, Math.min(10000, Math.floor(Number(raw))));
+                                  if (Number.isFinite(n)) {
+                                    actualizarServicio(servicioActivo.id, {
+                                      cupoDisponible: n,
+                                    });
+                                  }
+                                }}
+                                className="dinky-input-paper w-full px-2 py-2 text-xs font-mono text-center bg-white"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const actual = servicioActivo.cupoDisponible ?? 0;
+                                  actualizarServicio(servicioActivo.id, {
+                                    cupoDisponible: Math.min(10000, actual + 1),
+                                  });
+                                }}
+                                className="px-2 py-2 border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-white hover:border-[var(--color-tinta-acento-claro)] text-xs font-bold"
+                                title="Sumar 1 cupo"
+                              >
+                                +
+                              </button>
+                              {typeof servicioActivo.cupoDisponible === 'number' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    actualizarServicio(servicioActivo.id, {
+                                      cupoDisponible: undefined,
+                                    })
+                                  }
+                                  title="Dejar cupos ilimitados"
+                                  className="p-2 border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-white hover:border-[var(--color-acento-secundario)] text-[var(--color-texto-oscuro-suave)]"
+                                >
+                                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="flex items-center gap-1 text-[11px] font-mono uppercase text-[var(--color-texto-oscuro-suave)] mb-1">
+                              Cupo total (opcional)
+                            </label>
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                min="0"
+                                max="10000"
+                                step="1"
+                                value={
+                                  typeof servicioActivo.cupoTotal === 'number'
+                                    ? servicioActivo.cupoTotal
+                                    : ''
+                                }
+                                placeholder="Ej. 10"
+                                onChange={(e) => {
+                                  const raw = e.target.value.trim();
+                                  if (!raw) {
+                                    actualizarServicio(servicioActivo.id, {
+                                      cupoTotal: undefined,
+                                    });
+                                    return;
+                                  }
+                                  const n = Math.max(0, Math.min(10000, Math.floor(Number(raw))));
+                                  if (Number.isFinite(n)) {
+                                    actualizarServicio(servicioActivo.id, {
+                                      cupoTotal: n,
+                                    });
+                                  }
+                                }}
+                                className="dinky-input-paper w-full px-2.5 py-2 text-xs font-mono text-center bg-white"
+                              />
+                              {typeof servicioActivo.cupoTotal === 'number' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    actualizarServicio(servicioActivo.id, {
+                                      cupoTotal: undefined,
+                                    })
+                                  }
+                                  title="Quitar cupo total"
+                                  className="p-2 border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-white hover:border-[var(--color-acento-secundario)] text-[var(--color-texto-oscuro-suave)]"
+                                >
+                                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {typeof servicioActivo.cupoDisponible === 'number' && (
+                            <p className="sm:col-span-3 text-[11px] text-[var(--color-texto-oscuro-suave)]">
+                              Vista pública:{' '}
+                              <strong className="text-[var(--color-texto-oscuro)]">
+                                {formatearTextoCupos(
+                                  servicioActivo.cupoDisponible,
+                                  servicioActivo.cupoTotal,
+                                )}
+                              </strong>
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="sm:col-span-2 space-y-2">
+                          <label className="flex items-center gap-1 text-[11px] font-mono uppercase text-[var(--color-texto-oscuro-suave)]">
+                            <Link2 className="w-3 h-3 text-[var(--color-tinta-acento)]" aria-hidden="true" />
+                            Enlace directo para compartir (WhatsApp / Instagram)
+                          </label>
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <div className="flex items-center flex-1 min-w-0 dinky-input-paper bg-white px-2.5 py-1.5 gap-1">
+                              <span className="text-[11px] font-mono text-[var(--color-tinta-acento)] shrink-0">
+                                /promo/
+                              </span>
+                              <input
+                                type="text"
+                                value={
+                                  servicioActivo.slug ??
+                                  obtenerSlugServicio(servicioActivo)
+                                }
+                                onChange={(e) =>
+                                  actualizarServicio(servicioActivo.id, {
+                                    slug: e.target.value
+                                      .toLowerCase()
+                                      .replace(/[^a-z0-9-]+/g, '-')
+                                      .slice(0, 64),
+                                  })
+                                }
+                                onBlur={(e) => {
+                                  const limpio = normalizarSlugServicio(
+                                    e.target.value,
+                                    generarSlugUnicoServicio(
+                                      servicioActivo.titulo,
+                                      servicioActivo.id,
+                                    ),
+                                  );
+                                  if (limpio !== servicioActivo.slug) {
+                                    actualizarServicio(servicioActivo.id, { slug: limpio });
+                                  }
+                                }}
+                                placeholder="mi-promocion"
+                                className="w-full min-w-0 bg-transparent text-xs font-mono text-[var(--color-texto-oscuro)] outline-none"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void copiarEnlaceServicio(servicioActivo)}
+                              className="px-3.5 py-2 rounded-[4px] bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-borde)] text-[var(--color-texto-claro)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                            >
+                              {enlaceCopiadoId === servicioActivo.id ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                                  Enlace copiado
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5 text-[var(--color-acento)]" aria-hidden="true" />
+                                  Copiar enlace
+                                </>
+                              )}
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <a
+                              href={construirEnlaceWhatsAppPromo(servicioActivo)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1.5 rounded-[4px] bg-[var(--color-exito-oscuro)] hover:bg-[var(--color-exito-oscuro)] text-[var(--color-texto-claro)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              Compartir en WhatsApp
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => void copiarEnlaceParaInstagram(servicioActivo)}
+                              className="px-3 py-1.5 rounded-[4px] border border-[var(--color-acento-secundario)]/35 bg-[var(--color-error-fondo)] hover:bg-[var(--color-acento-secundario-fondo)] text-[var(--color-acento-secundario-oscuro)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                            >
+                              {igCopiadoId === servicioActivo.id ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+                                  Listo para historia
+                                </>
+                              ) : (
+                                <>
+                                  <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  Compartir en Instagram
+                                </>
+                              )}
+                            </button>
+                          </div>
+
+                          {igCopiadoId === servicioActivo.id && (
+                            <p className="text-[11px] font-medium text-[var(--color-acento-secundario-oscuro)]">
+                              Enlace copiado. Pega este enlace en tu historia de Instagram.
+                            </p>
+                          )}
+
+                          <p className="text-[10px] text-[var(--color-texto-oscuro-suave)] font-mono break-all">
+                            {construirUrlDirectaServicio(servicioActivo)}
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#181818]/12">
-                        <label className="inline-flex items-center gap-2 text-xs text-[#181818] cursor-pointer select-none">
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--color-texto-oscuro)]/12">
+                        <label className="inline-flex items-center gap-2 text-xs text-[var(--color-texto-oscuro)] cursor-pointer select-none">
                           <input
                             type="checkbox"
                             checked={Boolean(servicioActivo.destacado)}
@@ -1468,14 +2430,14 @@ export const ConsultasServiciosPanelView: React.FC<
                                 destacado: e.target.checked,
                               })
                             }
-                            className="h-4 w-4 accent-[#8C6D46]"
+                            className="h-4 w-4 accent-[var(--color-tinta-acento-claro)]"
                           />
                           Resaltar como modalidad destacada
                         </label>
 
                         {confirmarEliminarId === servicioActivo.id ? (
                           <div className="flex items-center gap-2">
-                            <span className="text-[11px] text-[#991B1B] font-medium">
+                            <span className="text-[11px] text-[var(--color-error)] font-medium">
                               ¿Eliminar esta modalidad?
                             </span>
                             <button
@@ -1483,14 +2445,14 @@ export const ConsultasServiciosPanelView: React.FC<
                               onClick={() =>
                                 eliminarServicio(servicioActivo.id)
                               }
-                              className="px-2.5 py-1 bg-[#991B1B] text-white text-[11px] font-semibold rounded-[3px]"
+                              className="px-2.5 py-1 bg-[var(--color-error)] text-white text-[11px] font-semibold rounded-[3px]"
                             >
                               Sí, quitar
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmarEliminarId(null)}
-                              className="px-2.5 py-1 border border-[#181818]/20 text-[11px] rounded-[3px] text-[#55534D]"
+                              className="px-2.5 py-1 border border-[var(--color-texto-oscuro)]/20 text-[11px] rounded-[3px] text-[var(--color-texto-oscuro-suave)]"
                             >
                               Cancelar
                             </button>
@@ -1501,7 +2463,7 @@ export const ConsultasServiciosPanelView: React.FC<
                             onClick={() =>
                               setConfirmarEliminarId(servicioActivo.id)
                             }
-                            className="px-2.5 py-1 text-[11px] font-medium text-[#991B1B] border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] rounded-[3px] inline-flex items-center gap-1"
+                            className="px-2.5 py-1 text-[11px] font-medium text-[var(--color-error)] border border-[var(--color-error-borde)] bg-[var(--color-error-fondo)] hover:bg-[var(--color-error-borde)] rounded-[3px] inline-flex items-center gap-1"
                           >
                             <Trash2 className="w-3 h-3" aria-hidden="true" />
                             Eliminar modalidad
@@ -1515,7 +2477,7 @@ export const ConsultasServiciosPanelView: React.FC<
                   {subPestana === 'cliente' && (
                     <div className="space-y-4">
                       <div>
-                        <label className="block text-xs font-heading uppercase tracking-wider font-semibold text-[#181818] mb-1">
+                        <label className="block text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)] mb-1">
                           Explicación para el cliente
                         </label>
                         <textarea
@@ -1532,7 +2494,7 @@ export const ConsultasServiciosPanelView: React.FC<
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div>
-                          <label className="block text-[11px] font-medium text-[#55534D] mb-1">
+                          <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                             Qué incluye (una línea por punto)
                           </label>
                           <textarea
@@ -1547,7 +2509,7 @@ export const ConsultasServiciosPanelView: React.FC<
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-medium text-[#55534D] mb-1">
+                          <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                             Condiciones visibles
                           </label>
                           <textarea
@@ -1563,15 +2525,15 @@ export const ConsultasServiciosPanelView: React.FC<
                         </div>
                       </div>
 
-                      <div className="space-y-2 pt-2 border-t border-[#181818]/12">
+                      <div className="space-y-2 pt-2 border-t border-[var(--color-texto-oscuro)]/12">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                          <span className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
                             Variables visibles ({servicioActivo.variables.length})
                           </span>
                           <button
                             type="button"
                             onClick={() => agregarVariable(servicioActivo.id)}
-                            className="text-[11px] font-medium text-[#9E2A2B] hover:underline inline-flex items-center gap-1"
+                            className="text-[11px] font-medium text-[var(--color-acento-secundario)] hover:underline inline-flex items-center gap-1"
                           >
                             <Plus className="w-3 h-3" aria-hidden="true" />
                             Agregar variable
@@ -1581,7 +2543,7 @@ export const ConsultasServiciosPanelView: React.FC<
                           {servicioActivo.variables.map((v, idx) => (
                             <div
                               key={`${servicioActivo.id}-var-${idx}`}
-                              className="bg-white/75 border border-[#181818]/12 rounded-[4px] p-2 space-y-1.5"
+                              className="bg-white/75 border border-[var(--color-texto-oscuro)]/12 rounded-[4px] p-2 space-y-1.5"
                             >
                               <div className="flex items-center gap-1.5">
                                 <input
@@ -1601,7 +2563,7 @@ export const ConsultasServiciosPanelView: React.FC<
                                     eliminarVariable(servicioActivo.id, idx)
                                   }
                                   aria-label="Quitar variable"
-                                  className="p-1 text-[#8D929A] hover:text-[#991B1B]"
+                                  className="p-1.5 min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded-[3px] text-[var(--color-superficie-media)] hover:text-[var(--color-error)]"
                                 >
                                   <X className="w-3 h-3" aria-hidden="true" />
                                 </button>
@@ -1628,7 +2590,7 @@ export const ConsultasServiciosPanelView: React.FC<
                   {subPestana === 'interna' && (
                     <div className="space-y-4">
                       <div className="dinky-paper-inset p-4 rounded-[5px] space-y-3">
-                        <div className="text-xs font-heading uppercase tracking-wider font-semibold text-[#9E2A2B]">
+                        <div className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-acento-secundario)]">
                           Guía privada del tatuador (no visible para clientes)
                         </div>
                         <textarea
@@ -1642,7 +2604,7 @@ export const ConsultasServiciosPanelView: React.FC<
                           className="dinky-input-paper w-full px-3 py-2 text-xs leading-relaxed bg-white"
                         />
                         <div>
-                          <label className="block text-[11px] font-medium text-[#55534D] mb-1">
+                          <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                             Checklist interno (una línea por paso)
                           </label>
                           <textarea
@@ -1659,13 +2621,13 @@ export const ConsultasServiciosPanelView: React.FC<
                       </div>
 
                       {servicioActivo.categoria === 'lienzo' && (
-                        <div className="pt-2 border-t border-[#181818]/15 space-y-3">
+                        <div className="pt-2 border-t border-[var(--color-texto-oscuro)]/15 space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                              <div className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                              <div className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
                                 Generador de cartel de lienzo
                               </div>
-                              <p className="text-[11px] text-[#55534D]">
+                              <p className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
                                 {servicioActivo.imagenUrl
                                   ? 'Sube un boceto para incrustarlo sobre la plantilla configurada en esta modalidad.'
                                   : 'Sube un boceto para generar una lámina limpia con los datos de tu estudio.'}
@@ -1685,10 +2647,10 @@ export const ConsultasServiciosPanelView: React.FC<
                                 type="button"
                                 disabled={generandoCartel}
                                 onClick={() => fileInputRef.current?.click()}
-                                className="px-3.5 py-2 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
+                                className="px-3.5 py-2 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
                               >
                                 <ImagePlus
-                                  className="w-3.5 h-3.5 text-[#D4A373]"
+                                  className="w-3.5 h-3.5 text-[var(--color-acento)]"
                                   aria-hidden="true"
                                 />
                                 {disenoLienzoUrl
@@ -1699,7 +2661,7 @@ export const ConsultasServiciosPanelView: React.FC<
                                 <a
                                   href={cartelGeneradoUrl}
                                   download={`${servicioActivo.id}-cartel.png`}
-                                  className="px-3.5 py-2 bg-[#2F5E3B] hover:bg-[#244A2E] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
+                                  className="px-3.5 py-2 bg-[var(--color-exito-oscuro)] hover:bg-[var(--color-exito-oscuro)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
                                 >
                                   <Download
                                     className="w-3.5 h-3.5"
@@ -1715,7 +2677,7 @@ export const ConsultasServiciosPanelView: React.FC<
                               <img
                                 src={cartelGeneradoUrl}
                                 alt="Vista previa del cartel de lienzo generado"
-                                className="max-w-[240px] w-full rounded-[6px] border border-[#181818]/25 shadow-[0_10px_24px_rgba(24,24,24,0.22)]"
+                                className="max-w-[240px] w-full rounded-[6px] border border-[var(--color-texto-oscuro)]/25 shadow-[0_10px_24px_rgba(24,24,24,0.22)]"
                               />
                             </div>
                           )}
@@ -1725,8 +2687,8 @@ export const ConsultasServiciosPanelView: React.FC<
                   )}
 
                   {/* Pie de acción del editor */}
-                  <div className="pt-3 border-t border-[#181818]/15 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] text-[#55534D]">
+                  <div className="pt-3 border-t border-[var(--color-texto-oscuro)]/15 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
                       {hayCambiosSinGuardar
                         ? 'Recuerda guardar para publicar tus cambios.'
                         : 'Todo está al día y publicado.'}
@@ -1735,7 +2697,7 @@ export const ConsultasServiciosPanelView: React.FC<
                       type="button"
                       disabled={guardandoCatalogo}
                       onClick={() => void handleGuardarCatalogo()}
-                      className="px-4 py-2 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
+                      className="px-4 py-2 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
                     >
                       <Save className="w-3.5 h-3.5" aria-hidden="true" />
                       {guardandoCatalogo ? 'Guardando...' : 'Guardar cambios'}
@@ -1746,23 +2708,35 @@ export const ConsultasServiciosPanelView: React.FC<
             </div>
           </div>
         )
+      ) : pestana === 'categorias' ? (
+        /* PESTAÑA 2: Gestión de categorías personalizadas (colección Firestore categorias_servicio) */
+        <Suspense fallback={<LazyViewFallback variant="card" />}>
+          <CategoriasServicioPanel
+            estudioId={SERVICIOS_ESTUDIO_PRINCIPAL_ID}
+            categorias={categorias}
+            existeEnDb={categoriasExisteEnDb}
+            servicios={catalogo.servicios}
+            onCategoriasChange={handleCategoriasActualizadas}
+            onRecargar={cargarCatalogo}
+          />
+        </Suspense>
       ) : pestana === 'marca' ? (
-        /* PESTAÑA 2: Marca y condiciones generales */
+        /* PESTAÑA 3: Marca y condiciones generales */
         <div className="dinky-paper-sheet p-5 sm:p-6 space-y-5 max-w-4xl">
           <BinderClip />
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#181818]/15 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-3">
             <div>
-              <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[#181818]">
+              <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
                 Condiciones generales y firma del estudio
               </h3>
-              <p className="text-xs text-[#55534D] mt-0.5">
+              <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
                 Estos datos se muestran al pie de tus servicios y permiten adaptar la app a cualquier artista o marca.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {confirmarRestaurar ? (
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-[#991B1B] font-medium">
+                  <span className="text-[11px] text-[var(--color-error)] font-medium">
                     ¿Restaurar base?
                   </span>
                   <button
@@ -1776,14 +2750,14 @@ export const ConsultasServiciosPanelView: React.FC<
                         'Valores base restaurados (pulsa Guardar cambios para publicar).',
                       );
                     }}
-                    className="px-2.5 py-1 bg-[#991B1B] text-white text-[11px] font-semibold rounded-[3px]"
+                    className="px-2.5 py-1 bg-[var(--color-error)] text-white text-[11px] font-semibold rounded-[3px]"
                   >
                     Confirmar
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmarRestaurar(false)}
-                    className="px-2.5 py-1 border border-[#181818]/20 text-[11px] rounded-[3px] text-[#55534D]"
+                    className="px-2.5 py-1 border border-[var(--color-texto-oscuro)]/20 text-[11px] rounded-[3px] text-[var(--color-texto-oscuro-suave)]"
                   >
                     No
                   </button>
@@ -1792,7 +2766,7 @@ export const ConsultasServiciosPanelView: React.FC<
                 <button
                   type="button"
                   onClick={() => setConfirmarRestaurar(true)}
-                  className="px-3 py-1.5 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-white text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="px-3 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-white text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   Restaurar base
@@ -1802,7 +2776,7 @@ export const ConsultasServiciosPanelView: React.FC<
                 type="button"
                 disabled={guardandoCatalogo}
                 onClick={() => void handleGuardarCatalogo()}
-                className="px-4 py-1.5 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
+                className="px-4 py-1.5 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
               >
                 <Save className="w-3.5 h-3.5" aria-hidden="true" />
                 {guardandoCatalogo ? 'Guardando...' : 'Guardar cambios'}
@@ -1813,15 +2787,15 @@ export const ConsultasServiciosPanelView: React.FC<
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2 dinky-paper-inset p-4 rounded-[5px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1 min-w-0">
-                <div className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                <div className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
                   Tasa BCV unificada (solo lectura aquí)
                 </div>
-                <p className="text-sm font-mono font-bold text-[#9E2A2B]">
+                <p className="text-sm font-mono font-bold text-[var(--color-acento-secundario)]">
                   {tasaBcvUnificada > 0
                     ? formatearTasaBcv(tasaBcvUnificada)
                     : 'Sin configurar aún (0 Bs / USD)'}
                 </p>
-                <p className="text-[11px] text-[#55534D]">
+                <p className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
                   Para evitar duplicados, la tasa BCV se edita únicamente como número en <strong>Inventario → Parámetros del estudio</strong>. Todas las promociones calculan su equivalente en Bs automáticamente con este valor.
                 </p>
               </div>
@@ -1829,14 +2803,14 @@ export const ConsultasServiciosPanelView: React.FC<
                 <button
                   type="button"
                   onClick={onIrAParametros}
-                  className="px-3.5 py-2 bg-[#181818] hover:bg-[#2A2C30] text-[#F5F5F3] text-xs font-semibold rounded-[4px] whitespace-nowrap shrink-0 self-start sm:self-center"
+                  className="px-3.5 py-2 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-borde)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] whitespace-nowrap shrink-0 self-start sm:self-center"
                 >
                   Editar en Parámetros
                 </button>
               )}
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-[#181818] mb-1">
+              <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                 Nota de garantía / invitación en promociones
               </label>
               <input
@@ -1855,7 +2829,7 @@ export const ConsultasServiciosPanelView: React.FC<
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#181818] mb-1">
+              <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                 WhatsApp visible
               </label>
               <input
@@ -1874,7 +2848,7 @@ export const ConsultasServiciosPanelView: React.FC<
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#181818] mb-1">
+              <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                 Instagram del estudio
               </label>
               <input
@@ -1893,7 +2867,7 @@ export const ConsultasServiciosPanelView: React.FC<
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#181818] mb-1">
+              <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                 Usuario / firma del artista
               </label>
               <input
@@ -1913,7 +2887,7 @@ export const ConsultasServiciosPanelView: React.FC<
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#181818] mb-1">
+              <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                 Ciudad
               </label>
               <input
@@ -1935,52 +2909,68 @@ export const ConsultasServiciosPanelView: React.FC<
           </div>
         </div>
       ) : (
-        /* PESTAÑA 3: Bandeja de consultas con búsqueda, filtros y acciones rápidas */
+        /* PESTAÑA 4: Embudo de consultas con estados, notas privadas, WhatsApp y conversión en 1 clic */
         <div className="space-y-4">
-          <div className="dinky-paper-sheet p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-              <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px]">
-                <Search
-                  className="w-3.5 h-3.5 text-[#8D929A] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={busquedaConsultas}
-                  onChange={(e) => setBusquedaConsultas(e.target.value)}
-                  placeholder="Buscar por nombre, correo o interés..."
-                  className="dinky-input-paper w-full pl-8 pr-3 py-1.5 text-xs"
-                />
-              </div>
-              <div className="flex flex-wrap rounded-[4px] border border-[#181818]/18 bg-[#F4F1EA] p-0.5 max-w-full">
-                {(
-                  [
-                    ['todas', 'Todas'],
-                    ['correo', 'Correo enviado'],
-                    ['registro', 'Solo registro'],
-                  ] as const
-                ).map(([clave, etiqueta]) => (
-                  <button
-                    key={clave}
-                    type="button"
-                    onClick={() => setFiltroConsultas(clave)}
-                    className={`px-2.5 py-1 rounded-[3px] text-[11px] font-medium transition-colors whitespace-nowrap ${
-                      filtroConsultas === clave
-                        ? 'bg-[#181818] text-[#F5F5F3]'
-                        : 'text-[#55534D] hover:text-[#181818]'
+          {/* Embudo visual por estado */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+            {(
+              [
+                { id: 'todas' as FiltroEstadoConsulta, etiqueta: 'Todos', acento: 'border-[var(--color-texto-oscuro)]/25' },
+                ...ESTADOS_CONSULTA_CONFIG.map((cfg) => ({
+                  id: cfg.id as FiltroEstadoConsulta,
+                  etiqueta: cfg.etiqueta,
+                  acento: cfg.acentoFiltro,
+                })),
+              ]
+            ).map((etapa) => {
+              const activo = filtroEstadoConsulta === etapa.id;
+              return (
+                <button
+                  key={etapa.id}
+                  type="button"
+                  onClick={() => setFiltroEstadoConsulta(etapa.id)}
+                  className={`p-3 rounded-[5px] border text-left transition-all ${
+                    activo
+                      ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] border-[var(--color-texto-oscuro)] shadow-[0_6px_16px_rgba(0,0,0,0.2)]'
+                      : `bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro)] hover:bg-white ${etapa.acento}`
+                  }`}
+                >
+                  <div
+                    className={`text-[10px] font-mono uppercase tracking-wider ${
+                      activo ? 'text-[var(--color-acento)]' : 'text-[var(--color-texto-oscuro-suave)]'
                     }`}
                   >
-                    {etiqueta}
-                  </button>
-                ))}
-              </div>
+                    {etapa.etiqueta}
+                  </div>
+                  <div className="font-display text-xl sm:text-2xl font-bold mt-0.5 tabular-nums">
+                    {conteosEmbudo[etapa.id]}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="dinky-paper-sheet p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-0 w-full">
+              <Search
+                className="w-3.5 h-3.5 text-[var(--color-superficie-media)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                aria-label="Buscar consultas por nombre, correo, WhatsApp, oferta o notas"
+                value={busquedaConsultas}
+                onChange={(e) => setBusquedaConsultas(e.target.value)}
+                placeholder="Buscar por nombre, correo, WhatsApp, oferta o notas..."
+                className="dinky-input-paper w-full pl-8 pr-3 py-1.5 text-xs"
+              />
             </div>
 
             <DinkyMotionButton
               type="button"
               disabled={cargandoConsultas}
               onClick={() => void cargarConsultas()}
-              className="px-3.5 py-1.5 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-[#E6DEC8] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 whitespace-nowrap self-start sm:self-auto"
+              className="px-3.5 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-[var(--color-papel)] text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 whitespace-nowrap self-start sm:self-auto"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${cargandoConsultas ? 'animate-spin' : ''}`}
@@ -1991,69 +2981,165 @@ export const ConsultasServiciosPanelView: React.FC<
           </div>
 
           {errorConsultas && (
-            <div className="p-4 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
+            <div
+              role="alert"
+              className="p-4 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]"
+            >
               {errorConsultas}
+            </div>
+          )}
+          {avisoConsultas && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="p-3 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] text-xs text-[var(--color-exito)] flex flex-wrap items-center justify-between gap-2"
+            >
+              <span className="inline-flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {avisoConsultas}
+              </span>
+              {onIrAClientes && (
+                <button
+                  type="button"
+                  onClick={onIrAClientes}
+                  className="text-xs font-semibold underline underline-offset-4"
+                >
+                  Abrir Clientes
+                </button>
+              )}
             </div>
           )}
 
           {cargandoConsultas ? (
-            <div className="dinky-paper-sheet p-10 text-center text-sm text-[#55534D]">
+            <div className="dinky-paper-sheet p-10 text-center text-sm text-[var(--color-texto-oscuro-suave)]">
               <BinderClip />
               {obtenerMensajeCargaAleatorio()}
             </div>
           ) : consultasFiltradas.length === 0 ? (
-            <div className="dinky-paper-sheet p-10 text-center text-sm text-[#55534D]">
+            <div className="dinky-paper-sheet p-10 text-center text-sm text-[var(--color-texto-oscuro-suave)]">
               <BinderClip />
               {TONO_DINKY.sinDatos}{' '}
               {consultas.length === 0
                 ? 'Aún no hay consultas registradas desde Consulta de servicios.'
-                : 'No hay consultas que coincidan con tu búsqueda.'}
+                : 'No hay consultas en esta etapa o que coincidan con tu búsqueda.'}
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3" aria-live="polite">
               {consultasFiltradas.map((item) => {
-                const fechaTexto = (() => {
-                  try {
-                    return new Date(item.creadaEn).toLocaleString('es-VE', {
+                const fechaTexto = formatFechaHora(item.creadaEn, regionLocale, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                });
+                const fechaUltimoContactoTexto = (() => {
+                  if (!item.fechaUltimoContacto) return null;
+                  const formatted = formatFechaHora(
+                    item.fechaUltimoContacto,
+                    regionLocale,
+                    {
                       dateStyle: 'medium',
                       timeStyle: 'short',
-                    });
-                  } catch {
-                    return item.creadaEn;
-                  }
+                    },
+                  );
+                  return formatted === item.fechaUltimoContacto ? null : formatted;
                 })();
+                const estadoActual: EstadoConsultaServicio = item.estado ?? 'nueva';
+                const configEstado =
+                  ESTADOS_CONSULTA_CONFIG.find((e) => e.id === estadoActual) ??
+                  ESTADOS_CONSULTA_CONFIG[0];
+                const telValor = telefonoDraft[item.id] ?? item.telefono ?? '';
+                const waDigits = normalizarNumeroWa(telValor);
+                const servicioLabel =
+                  item.servicioInteresTitulo?.trim() || 'nuestros servicios';
+                const mensajeWa = `Hola ${item.nombre}, gracias por tu consulta sobre ${servicioLabel}. Te respondo:`;
+                const notaValor = notasDraft[item.id] ?? item.notasPrivadas ?? '';
+                const notaCambiada = notaValor !== (item.notasPrivadas ?? '');
+                const telCambiado = telValor.trim() !== (item.telefono ?? '').trim();
+                const tieneNotas = Boolean(notaValor.trim());
+                const panelNotasAbierto = Boolean(notasExpandidas[item.id]);
+                const ocupado = actualizandoConsultaId === item.id;
+                const convirtiendo = convirtiendoConsultaId === item.id;
+                const creandoSesion = convirtiendoSesionId === item.id;
 
                 return (
                   <article
                     key={item.id}
-                    className="dinky-paper-sheet p-4 sm:p-5 space-y-2.5"
+                    className="dinky-paper-sheet p-4 sm:p-5 space-y-3"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#181818]/12 pb-2.5">
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-[#181818]">
-                          {item.nombre}
-                        </h3>
-                        <div className="text-xs text-[#55534D] flex flex-wrap items-center gap-2 mt-0.5">
+                    <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-2.5 border-b border-[var(--color-texto-oscuro)]/12 pb-2.5">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm font-semibold text-[var(--color-texto-oscuro)]">
+                            {item.nombre}
+                          </h3>
+                          <span
+                            className={`text-[10px] font-mono uppercase tracking-wider font-semibold px-2 py-0.5 rounded-[3px] border ${configEstado.badgeClass}`}
+                          >
+                            {configEstado.etiqueta}
+                          </span>
+                          {item.clienteId && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-[3px] bg-emerald-50 text-emerald-800 border border-emerald-200">
+                              Cliente: {item.clienteId}
+                            </span>
+                          )}
+                          {item.sesionId && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-[3px] bg-blue-50 text-blue-800 border border-blue-200">
+                              Sesión: {item.sesionId}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-[var(--color-texto-oscuro-suave)] flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="truncate">{item.correo}</span>
+                          {item.telefono && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono text-[11px]">{item.telefono}</span>
+                            </>
+                          )}
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums text-[11px]">
                             {fechaTexto}
                           </span>
+                          {fechaUltimoContactoTexto && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums text-[11px] text-[var(--color-tinta-acento)]">
+                                Último contacto: {fechaUltimoContactoTexto}
+                              </span>
+                            </>
+                          )}
                         </div>
+                        {item.servicioInteresTitulo && (
+                          <div className="text-[11px] text-[var(--color-tinta-acento)] font-medium">
+                            Oferta de interés: {item.servicioInteresTitulo}
+                          </div>
+                        )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <MetalBadge
-                          label={
-                            item.correoEnviado
-                              ? 'Correo enviado'
-                              : 'Solo registro'
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <select
+                          aria-label={`Estado de consulta de ${item.nombre}`}
+                          value={estadoActual}
+                          disabled={ocupado}
+                          onChange={(e) =>
+                            void actualizarConsultaRemota(
+                              item.id,
+                              { estado: e.target.value as EstadoConsultaServicio },
+                              `Consulta movida a "${ESTADOS_CONSULTA_CONFIG.find((x) => x.id === e.target.value)?.etiqueta ?? e.target.value}".`,
+                            )
                           }
-                          tono={item.correoEnviado ? 'ok' : 'cobre'}
-                        />
+                          className="dinky-input-paper px-2 py-1 text-[11px] font-medium bg-white"
+                        >
+                          {ESTADOS_CONSULTA_CONFIG.map((est) => (
+                            <option key={est.id} value={est.id}>
+                              {est.etiqueta}
+                            </option>
+                          ))}
+                        </select>
+
                         <button
                           type="button"
                           onClick={() => void copiarCorreoConsulta(item)}
-                          className="px-2 py-1 border border-[#181818]/20 bg-white hover:border-[#8C6D46] rounded-[3px] text-[11px] font-medium text-[#181818] inline-flex items-center gap-1"
+                          className="px-2.5 py-1.5 min-h-[28px] border border-[var(--color-texto-oscuro)]/25 bg-white hover:border-[var(--color-tinta-acento)] rounded-[3px] text-[11px] font-medium text-[var(--color-texto-oscuro)] inline-flex items-center gap-1"
                         >
                           {correoCopiadoId === item.id ? (
                             <>
@@ -2063,22 +3149,217 @@ export const ConsultasServiciosPanelView: React.FC<
                           ) : (
                             <>
                               <Copy className="w-3 h-3" aria-hidden="true" />
-                              Copiar
+                              Correo
                             </>
                           )}
                         </button>
+
+                        {waDigits ? (
+                          <a
+                            href={`https://wa.me/${waDigits}?text=${encodeURIComponent(mensajeWa)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() =>
+                              void actualizarConsultaRemota(item.id, {
+                                marcarUltimoContacto: true,
+                              })
+                            }
+                            className="px-2.5 py-1 bg-[var(--color-exito-oscuro)] hover:bg-[var(--color-exito-oscuro)] text-[var(--color-texto-claro)] rounded-[3px] text-[11px] font-medium inline-flex items-center gap-1"
+                          >
+                            <MessageCircle className="w-3 h-3" aria-hidden="true" />
+                            Responder por WhatsApp
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNotasExpandidas((prev) => ({
+                                ...prev,
+                                [item.id]: true,
+                              }))
+                            }
+                            className="px-2.5 py-1 border border-[var(--color-exito-oscuro)]/40 bg-emerald-50/70 hover:bg-emerald-100/80 text-[var(--color-exito-oscuro)] rounded-[3px] text-[11px] font-medium inline-flex items-center gap-1"
+                          >
+                            <MessageCircle className="w-3 h-3" aria-hidden="true" />
+                            Agregar WhatsApp
+                          </button>
+                        )}
+
                         <a
-                          href={`mailto:${encodeURIComponent(item.correo)}?subject=${encodeURIComponent(`Respuesta a tu consulta — ${catalogo.condicionesGenerales.instagramPublico || 'Estudio'}`)}`}
-                          className="px-2.5 py-1 bg-[#181818] hover:bg-[#2A2C30] text-[#F5F5F3] rounded-[3px] text-[11px] font-medium inline-flex items-center gap-1"
+                          href={`mailto:${encodeURIComponent(item.correo)}?subject=${encodeURIComponent(
+                            translateNow('email.inquiryReplySubject', {
+                              studio: catalogo.condicionesGenerales.instagramPublico || BRAND_CONFIG.nombreCorto,
+                            }),
+                          )}`}
+                          onClick={() =>
+                            void actualizarConsultaRemota(item.id, {
+                              marcarUltimoContacto: true,
+                            })
+                          }
+                          className="px-2.5 py-1 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-borde)] text-[var(--color-texto-claro)] rounded-[3px] text-[11px] font-medium inline-flex items-center gap-1"
                         >
-                          <Mail className="w-3 h-3 text-[#D4A373]" aria-hidden="true" />
-                          Responder
+                          <Mail className="w-3 h-3 text-[var(--color-acento)]" aria-hidden="true" />
+                          Email
                         </a>
                       </div>
                     </div>
-                    <p className="text-xs sm:text-sm text-[#181818] leading-relaxed whitespace-pre-line">
+
+                    <p className="text-xs sm:text-sm text-[var(--color-texto-oscuro)] leading-relaxed whitespace-pre-line">
                       {item.interes}
                     </p>
+
+                    {/* Acciones de conversión y panel expandible de notas privadas */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--color-texto-oscuro)]/10">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {item.clienteId ? (
+                          onIrAClientes && (
+                            <button
+                              type="button"
+                              onClick={onIrAClientes}
+                              className="px-2.5 py-1 border border-emerald-700/40 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 rounded-[3px] text-[11px] font-semibold inline-flex items-center gap-1"
+                            >
+                              <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                              Ver cliente
+                            </button>
+                          )
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={convirtiendo || creandoSesion}
+                            onClick={() => void convertirConsultaACliente(item)}
+                            className="px-2.5 py-1 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] disabled:opacity-60 text-[var(--color-texto-claro)] rounded-[3px] text-[11px] font-semibold inline-flex items-center gap-1"
+                          >
+                            <UserPlus className="w-3 h-3" aria-hidden="true" />
+                            {convirtiendo ? 'Convirtiendo...' : 'Convertir en cliente'}
+                          </button>
+                        )}
+
+                        {item.sesionId ? (
+                          onAbrirSesion && (
+                            <button
+                              type="button"
+                              onClick={() => onAbrirSesion(item.sesionId!)}
+                              className="px-2.5 py-1 border border-blue-700/35 bg-blue-50 hover:bg-blue-100 text-blue-900 rounded-[3px] text-[11px] font-semibold inline-flex items-center gap-1"
+                            >
+                              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                              Ver sesión
+                            </button>
+                          )
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={creandoSesion || convirtiendo}
+                            onClick={() => void convertirConsultaASesion(item)}
+                            className="px-2.5 py-1 bg-[var(--color-info)] hover:bg-[var(--color-info-oscuro)] disabled:opacity-60 text-[var(--color-texto-claro)] rounded-[3px] text-[11px] font-semibold inline-flex items-center gap-1"
+                          >
+                            <CalendarPlus className="w-3 h-3" aria-hidden="true" />
+                            {creandoSesion ? 'Creando sesión...' : 'Convertir en sesión'}
+                          </button>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        aria-expanded={panelNotasAbierto}
+                        onClick={() =>
+                          setNotasExpandidas((prev) => ({
+                            ...prev,
+                            [item.id]: !prev[item.id],
+                          }))
+                        }
+                        className={`px-2.5 py-1 rounded-[3px] border text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors ${
+                          panelNotasAbierto
+                            ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] border-[var(--color-texto-oscuro)]'
+                            : tieneNotas || notaCambiada || telCambiado
+                              ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                              : 'bg-white text-[var(--color-texto-oscuro-suave)] border-[var(--color-texto-oscuro)]/20 hover:border-[var(--color-tinta-acento-claro)]'
+                        }`}
+                      >
+                        <StickyNote className="w-3 h-3" aria-hidden="true" />
+                        <span>
+                          Notas privadas
+                          {notaCambiada || telCambiado
+                            ? ' (sin guardar)'
+                            : tieneNotas
+                              ? ' (1)'
+                              : ''}
+                        </span>
+                        {panelNotasAbierto ? (
+                          <ChevronUp className="w-3 h-3" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="w-3 h-3" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+
+                    {panelNotasAbierto && (
+                      <div className="dinky-paper-inset p-3 rounded-[4px] space-y-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          <div className="sm:col-span-2">
+                            <label
+                              htmlFor={`notas-privadas-${item.id}`}
+                              className="block text-[10px] font-mono uppercase text-[var(--color-tinta-acento)] mb-1"
+                            >
+                              Notas internas del tatuador (solo visibles en el panel)
+                            </label>
+                            <textarea
+                              id={`notas-privadas-${item.id}`}
+                              rows={3}
+                              value={notaValor}
+                              onChange={(e) =>
+                                setNotasDraft((prev) => ({
+                                  ...prev,
+                                  [item.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Ej. Quiere brazo derecho, presupuesto estimado $80, pendiente confirmar fecha..."
+                              className="dinky-input-paper w-full px-2.5 py-1.5 text-xs bg-white"
+                            />
+                          </div>
+                          <div className="flex flex-col justify-between gap-2">
+                            <div>
+                              <label
+                                htmlFor={`whatsapp-consulta-${item.id}`}
+                                className="block text-[10px] font-mono uppercase text-[var(--color-tinta-acento)] mb-1"
+                              >
+                                WhatsApp del cliente
+                              </label>
+                              <input
+                                id={`whatsapp-consulta-${item.id}`}
+                                type="tel"
+                                value={telValor}
+                                onChange={(e) =>
+                                  setTelefonoDraft((prev) => ({
+                                    ...prev,
+                                    [item.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="+58 412 000 0000"
+                                className="dinky-input-paper w-full px-2.5 py-1.5 text-xs bg-white font-mono"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              disabled={ocupado || (!notaCambiada && !telCambiado)}
+                              onClick={() =>
+                                void actualizarConsultaRemota(
+                                  item.id,
+                                  {
+                                    notasPrivadas: notaValor,
+                                    telefono: telValor.trim(),
+                                  },
+                                  'Notas privadas y contacto guardados.',
+                                )
+                              }
+                              className="w-full px-2.5 py-1.5 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-borde)] disabled:opacity-45 text-[var(--color-texto-claro)] text-[11px] font-semibold rounded-[3px] inline-flex items-center justify-center gap-1"
+                            >
+                              <Save className="w-3 h-3 text-[var(--color-acento)]" aria-hidden="true" />
+                              {ocupado ? 'Guardando...' : 'Guardar notas'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </article>
                 );
               })}

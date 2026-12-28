@@ -52,8 +52,8 @@ const CasillasBioseguridad: React.FC<CasillasBioseguridadProps> = ({
   disabled = false,
 }) => {
   return (
-    <fieldset className="p-3 dinky-paper-inset rounded-[4px] border border-[#181818]/15 space-y-2">
-      <legend className="text-xs font-semibold text-[#181818] px-1">
+    <fieldset className="p-3 dinky-paper-inset rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-2">
+      <legend className="text-xs font-semibold text-[var(--color-texto-oscuro)] px-1">
         {label}
       </legend>
       <div
@@ -65,10 +65,10 @@ const CasillasBioseguridad: React.FC<CasillasBioseguridadProps> = ({
           const activo = value === op;
           const estiloActivo =
             op === 'Sí'
-              ? 'border-[#9E2A2B] bg-[#9E2A2B] text-[#F5F5F3]'
+              ? 'border-[var(--color-acento-secundario)] bg-[var(--color-acento-secundario)] text-[var(--color-texto-claro)]'
               : op === 'No'
-                ? 'border-[#166534] bg-[#166534] text-[#F5F5F3]'
-                : 'border-[#181818] bg-[#E6DEC8] text-[#181818]';
+                ? 'border-[var(--color-exito)] bg-[var(--color-exito)] text-[var(--color-texto-claro)]'
+                : 'border-[var(--color-texto-oscuro)] bg-[var(--color-papel)] text-[var(--color-texto-oscuro)]';
           return (
             <button
               key={op}
@@ -79,14 +79,14 @@ const CasillasBioseguridad: React.FC<CasillasBioseguridadProps> = ({
               className={`px-2 py-2 border rounded-[4px] text-xs font-medium transition-colors flex items-center justify-center gap-1.5 select-none disabled:opacity-50 ${
                 activo
                   ? estiloActivo
-                  : 'border-[#181818]/20 bg-white/80 text-[#55534D] hover:border-[#181818]/50 hover:text-[#181818]'
+                  : 'border-[var(--color-texto-oscuro)]/20 bg-white/80 text-[var(--color-texto-oscuro-suave)] hover:border-[var(--color-texto-oscuro)]/50 hover:text-[var(--color-texto-oscuro)]'
               }`}
             >
               <span
                 className={`w-3.5 h-3.5 rounded-[2px] border flex items-center justify-center shrink-0 ${
                   activo
                     ? 'border-current bg-white/15'
-                    : 'border-[#181818]/35 bg-white'
+                    : 'border-[var(--color-texto-oscuro)]/35 bg-white'
                 }`}
                 aria-hidden="true"
               >
@@ -142,9 +142,9 @@ export const FotoCedulaCapture: React.FC<FotoCedulaCaptureProps> = ({
   return (
     <div className="p-3.5 dinky-paper-inset rounded-[4px] space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-[#181818]">{label}</span>
+        <span className="text-xs font-semibold text-[var(--color-texto-oscuro)]">{label}</span>
         {value && (
-          <span className="text-[11px] font-mono tabular-nums text-[#55534D]">
+          <span className="text-[11px] font-mono tabular-nums text-[var(--color-texto-oscuro-suave)]">
             {formatearTamanoAproxKB(value)}
           </span>
         )}
@@ -152,7 +152,7 @@ export const FotoCedulaCapture: React.FC<FotoCedulaCaptureProps> = ({
 
       {value ? (
         <div className="space-y-2">
-          <div className="relative rounded-[4px] overflow-hidden border border-[#181818]/20 bg-white">
+          <div className="relative rounded-[4px] overflow-hidden border border-[var(--color-texto-oscuro)]/20 bg-white">
             <img
               src={value}
               alt={label}
@@ -164,16 +164,16 @@ export const FotoCedulaCapture: React.FC<FotoCedulaCaptureProps> = ({
               type="button"
               disabled={disabled || procesando}
               onClick={() => cameraInputRef.current?.click()}
-              className="px-2.5 py-1.5 text-[11px] font-medium border border-[#181818]/25 bg-white hover:bg-[#E6DEC8] text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-50"
+              className="px-2.5 py-1.5 text-[11px] font-medium border border-[var(--color-texto-oscuro)]/25 bg-white hover:bg-[var(--color-papel)] text-[var(--color-texto-oscuro)] rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-50"
             >
-              <Camera className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
+              <Camera className="w-3.5 h-3.5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
               Reemplazar foto
             </button>
             <button
               type="button"
               disabled={disabled || procesando}
               onClick={() => onChange('')}
-              className="px-2.5 py-1.5 text-[11px] font-medium text-[#991B1B] hover:underline inline-flex items-center gap-1 disabled:opacity-50"
+              className="px-2.5 py-1.5 text-[11px] font-medium text-[var(--color-error)] hover:underline inline-flex items-center gap-1 disabled:opacity-50"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               Quitar
@@ -181,8 +181,8 @@ export const FotoCedulaCapture: React.FC<FotoCedulaCaptureProps> = ({
           </div>
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center border border-dashed border-[#181818]/30 bg-white/70 rounded-[4px] px-3 py-5 text-center gap-2.5">
-          <div className="text-[11px] text-[#55534D]">
+        <div className="flex flex-col items-center justify-center border border-dashed border-[var(--color-texto-oscuro)]/30 bg-white/70 rounded-[4px] px-3 py-5 text-center gap-2.5">
+          <div className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
             Sin foto capturada (se comprime automáticamente para Firestore).
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -190,12 +190,12 @@ export const FotoCedulaCapture: React.FC<FotoCedulaCaptureProps> = ({
               type="button"
               disabled={disabled || procesando}
               onClick={() => cameraInputRef.current?.click()}
-              className="px-3 py-2 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
+              className="px-3 py-2 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
             >
               {procesando ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
               ) : (
-                <Camera className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
+                <Camera className="w-3.5 h-3.5 text-[var(--color-acento)]" aria-hidden="true" />
               )}
               Tomar foto
             </button>
@@ -203,7 +203,7 @@ export const FotoCedulaCapture: React.FC<FotoCedulaCaptureProps> = ({
               type="button"
               disabled={disabled || procesando}
               onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-2 border border-[#181818]/25 bg-[#F4F1EA] hover:bg-white text-[#181818] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
+              className="px-3 py-2 border border-[var(--color-texto-oscuro)]/25 bg-[var(--color-papel-claro)] hover:bg-white text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
             >
               <Upload className="w-3.5 h-3.5" aria-hidden="true" />
               Subir archivo
@@ -231,7 +231,7 @@ export const FotoCedulaCapture: React.FC<FotoCedulaCaptureProps> = ({
       />
 
       {errorLocal && (
-        <p role="alert" className="text-[11px] text-[#991B1B]">
+        <p role="alert" className="text-[11px] text-[var(--color-error)]">
           {errorLocal}
         </p>
       )}
@@ -348,15 +348,15 @@ export const FirmaDigitalCanvas: React.FC<FirmaDigitalCanvasProps> = ({
     <div className="p-3.5 dinky-paper-inset rounded-[4px] space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="text-xs font-semibold text-[#181818] inline-flex items-center gap-1.5">
-            <FileSignature className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
+          <span className="text-xs font-semibold text-[var(--color-texto-oscuro)] inline-flex items-center gap-1.5">
+            <FileSignature className="w-3.5 h-3.5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
             {label}
           </span>
-          {helper && <p className="text-[11px] text-[#55534D]">{helper}</p>}
+          {helper && <p className="text-[11px] text-[var(--color-texto-oscuro-suave)]">{helper}</p>}
         </div>
         <div className="flex items-center gap-2">
           {value && (
-            <span className="text-[11px] font-mono tabular-nums text-[#55534D]">
+            <span className="text-[11px] font-mono tabular-nums text-[var(--color-texto-oscuro-suave)]">
               {formatearTamanoAproxKB(value)}
             </span>
           )}
@@ -364,7 +364,7 @@ export const FirmaDigitalCanvas: React.FC<FirmaDigitalCanvasProps> = ({
             type="button"
             disabled={disabled}
             onClick={limpiar}
-            className="px-2 py-1 text-[11px] font-medium border border-[#181818]/20 bg-white hover:bg-[#E6DEC8] text-[#181818] rounded-[4px] inline-flex items-center gap-1 disabled:opacity-50"
+            className="px-2 py-1 text-[11px] font-medium border border-[var(--color-texto-oscuro)]/20 bg-white hover:bg-[var(--color-papel)] text-[var(--color-texto-oscuro)] rounded-[4px] inline-flex items-center gap-1 disabled:opacity-50"
           >
             <Eraser className="w-3 h-3" aria-hidden="true" />
             {value ? 'Volver a firmar' : 'Limpiar'}
@@ -373,7 +373,7 @@ export const FirmaDigitalCanvas: React.FC<FirmaDigitalCanvasProps> = ({
       </div>
 
       {!editando && value ? (
-        <div className="bg-white border border-[#181818]/20 rounded-[4px] p-2 flex items-center justify-center">
+        <div className="bg-white border border-[var(--color-texto-oscuro)]/20 rounded-[4px] p-2 flex items-center justify-center">
           <img
             src={value}
             alt={label}
@@ -391,17 +391,17 @@ export const FirmaDigitalCanvas: React.FC<FirmaDigitalCanvasProps> = ({
             onPointerUp={finalizarTrazo}
             onPointerCancel={finalizarTrazo}
             onPointerLeave={finalizarTrazo}
-            className="w-full h-36 bg-white border border-[#181818]/30 rounded-[4px] touch-none cursor-crosshair"
+            className="w-full h-36 bg-white border border-[var(--color-texto-oscuro)]/30 rounded-[4px] touch-none cursor-crosshair"
             aria-label={label}
           />
-          <p className="text-[10px] text-[#55534D]">
+          <p className="text-[10px] text-[var(--color-texto-oscuro-suave)]">
             Firma dentro del recuadro con dedo, lápiz o mouse.
           </p>
         </div>
       )}
 
       {errorLocal && (
-        <p role="alert" className="text-[11px] text-[#991B1B]">
+        <p role="alert" className="text-[11px] text-[var(--color-error)]">
           {errorLocal}
         </p>
       )}
@@ -668,19 +668,19 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="completar-consulta-titulo"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#141517]/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-fondo-oscuro)]/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
     >
       <div className="dinky-paper-sheet max-w-3xl w-full p-5 sm:p-7 space-y-5 my-auto max-h-[92vh] overflow-y-auto">
         <BinderClip align="right" />
 
-        <div className="flex items-start justify-between gap-3 border-b border-[#181818]/15 pb-3">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-3">
           <div>
-            <span className="text-[11px] font-heading uppercase tracking-wider text-[#9E2A2B] font-semibold">
+            <span className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-acento-secundario)] font-semibold">
               Completar en consulta · Paso {paso} de 3
             </span>
             <h2
               id="completar-consulta-titulo"
-              className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818] mt-0.5"
+              className="font-heading text-lg font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)] mt-0.5"
             >
               {cliente.Nombre}
             </h2>
@@ -690,7 +690,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
             onClick={onCerrar}
             disabled={guardando}
             aria-label="Cerrar"
-            className="p-1.5 text-[#55534D] hover:text-[#181818] rounded-[4px]"
+            className="p-1.5 text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] rounded-[4px]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -709,8 +709,8 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
               onClick={() => setPaso(item.num)}
               className={`py-2 px-2 text-xs font-heading uppercase tracking-wider rounded-[4px] border transition-colors ${
                 paso === item.num
-                  ? 'border-[#9E2A2B] bg-[#9E2A2B] text-[#F5F5F3] font-semibold'
-                  : 'border-[#181818]/20 bg-[#F4F1EA] text-[#181818] hover:bg-white'
+                  ? 'border-[var(--color-acento-secundario)] bg-[var(--color-acento-secundario)] text-[var(--color-texto-claro)] font-semibold'
+                  : 'border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro)] hover:bg-white'
               }`}
             >
               {item.label}
@@ -722,7 +722,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
+                <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                   Número de cédula *
                 </label>
                 <input
@@ -734,7 +734,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
+                <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                   Género
                 </label>
                 <select
@@ -751,7 +751,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
+                <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                   Canal de captación
                 </label>
                 <select
@@ -771,7 +771,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
 
             {canalCaptacion === 'Otro' && (
               <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
+                <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                   Especificar canal
                 </label>
                 <input
@@ -805,7 +805,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
         {paso === 2 && (
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-[#181818] mb-1">
+              <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                 Alergias conocidas *
               </label>
               <input
@@ -818,7 +818,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
             </div>
 
             <div className="space-y-2.5">
-              <p className="text-[11px] text-[#55534D]">
+              <p className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
                 Toca la casilla que aplique en cada pregunta. Puedes volver a tocarla para desmarcarla.
               </p>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -867,7 +867,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
               </div>
               {medicamentos === 'Sí' && (
                 <div>
-                  <label className="block text-xs font-medium text-[#181818] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                     ¿Qué medicamento toma?
                   </label>
                   <input
@@ -881,9 +881,9 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[#181818]/15">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[var(--color-texto-oscuro)]/15">
               <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
+                <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                   Estilo deseado
                 </label>
                 <select
@@ -900,7 +900,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
+                <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                   Color deseado
                 </label>
                 <select
@@ -915,7 +915,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
+                <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                   Nivel de detalle
                 </label>
                 <select
@@ -933,7 +933,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
+                <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                   Imagen de referencia (URL opcional)
                 </label>
                 <input
@@ -945,7 +945,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#181818] mb-1">
+                <label className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1">
                   Observaciones (opcional)
                 </label>
                 <input
@@ -962,8 +962,8 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
         {paso === 3 && (
           <div className="space-y-4">
             {esMenor && (
-              <div className="p-3.5 bg-[#FFFBEB] border border-[#D97706] rounded-[4px] space-y-2.5">
-                <div className="text-xs font-semibold text-[#92400E]">
+              <div className="p-3.5 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] rounded-[4px] space-y-2.5">
+                <div className="text-xs font-semibold text-[var(--color-advertencia)]">
                   Cliente menor de edad — Datos del representante legal
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -998,9 +998,9 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
                   type="checkbox"
                   checked={consentimiento}
                   onChange={(e) => setConsentimiento(e.target.checked)}
-                  className="mt-1 w-4 h-4 accent-[#9E2A2B] shrink-0"
+                  className="mt-1 w-4 h-4 accent-[var(--color-acento-secundario)] shrink-0"
                 />
-                <span className="text-xs text-[#181818] leading-relaxed">
+                <span className="text-xs text-[var(--color-texto-oscuro)] leading-relaxed">
                   <strong>Acepto el consentimiento informado:</strong>{' '}
                   {CONSENTIMIENTO_TEXTO}
                 </span>
@@ -1037,20 +1037,20 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
         {error && (
           <div
             role="alert"
-            className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]"
+            className="p-3 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]"
           >
             {error}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#181818]/15">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[var(--color-texto-oscuro)]/15">
           <div className="flex items-center gap-2">
             {paso > 1 && (
               <DinkyMotionButton
                 type="button"
                 disabled={guardando}
                 onClick={() => setPaso((p) => (p - 1) as 1 | 2 | 3)}
-                className="px-4 py-2 border border-[#181818]/25 bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] hover:bg-white"
+                className="px-4 py-2 border border-[var(--color-texto-oscuro)]/25 bg-[var(--color-papel-claro)] text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] hover:bg-white"
               >
                 Anterior
               </DinkyMotionButton>
@@ -1059,7 +1059,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
               type="button"
               disabled={guardando}
               onClick={onCerrar}
-              className="px-3 py-2 text-xs text-[#55534D] hover:text-[#181818]"
+              className="px-3 py-2 text-xs text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]"
             >
               Cancelar
             </button>
@@ -1070,7 +1070,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
               type="button"
               disabled={guardando}
               onClick={() => setPaso((p) => (p + 1) as 1 | 2 | 3)}
-              className="px-5 py-2 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-semibold rounded-[4px]"
+              className="px-5 py-2 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px]"
             >
               Siguiente
             </DinkyMotionButton>
@@ -1079,7 +1079,7 @@ export const CompletarConsultaModal: React.FC<CompletarConsultaModalProps> = ({
               type="button"
               disabled={guardando}
               onClick={() => void handleGuardar()}
-              className="px-5 py-2.5 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-2 disabled:opacity-60"
+              className="px-5 py-2.5 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-2 disabled:opacity-60"
             >
               {guardando ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />

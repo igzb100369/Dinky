@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { BRAND_CONFIG } from '../config/marca';
+import { formatHora } from '../utils/formatoRegional';
+import { useTranslation } from '../i18n';
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -202,9 +204,7 @@ function GoogleLogoIcon() {
 
 function formatearHoraConexion(iso: string | null): string {
   if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('es-VE', {
+  return formatHora(iso, undefined, {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -220,6 +220,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
   onVerDetalleSesion,
   onIrAPerfilEstudio,
 }) => {
+  const { regionLocale } = useTranslation();
   const [conectando, setConectando] = useState(false);
   const [mensajeOk, setMensajeOk] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -439,7 +440,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
         conflictos: 0,
         eliminados: 0,
         errores: 0,
-        fechaHora: new Date().toLocaleTimeString('es-VE', {
+        fechaHora: formatHora(new Date(), regionLocale, {
           hour: '2-digit',
           minute: '2-digit',
         }),
@@ -660,7 +661,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
         conflictos: nuevosConflictos.length,
         eliminados: nuevosEliminados.length,
         errores: erroresCount,
-        fechaHora: new Date().toLocaleTimeString('es-VE', {
+        fechaHora: formatHora(new Date(), regionLocale, {
           hour: '2-digit',
           minute: '2-digit',
         }),
@@ -849,28 +850,28 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
       <section className="dinky-paper-sheet p-6 sm:p-8 space-y-6">
         <BinderClip />
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#181818]/15 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-4">
           <div>
-            <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
+            <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               Integraciones
             </h2>
-            <p className="text-xs text-[#55534D] mt-0.5">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
               Conecta servicios externos autorizados para sincronizar tu agenda del estudio sin salir del panel.
             </p>
           </div>
-          <Plug className="w-5 h-5 text-[#55534D] shrink-0" aria-hidden="true" />
+          <Plug className="w-5 h-5 text-[var(--color-texto-oscuro-suave)] shrink-0" aria-hidden="true" />
         </div>
 
         {/* Tarjeta Google Calendar */}
         <article className="dinky-paper-inset p-5 sm:p-6 space-y-5">
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
             <div className="flex items-start gap-3.5 min-w-0">
-              <div className="w-10 h-10 rounded-[4px] bg-white border border-[#181818]/15 flex items-center justify-center shrink-0">
-                <Calendar className="w-5 h-5 text-[#9E2A2B]" aria-hidden="true" />
+              <div className="w-10 h-10 rounded-[4px] bg-white border border-[var(--color-texto-oscuro)]/15 flex items-center justify-center shrink-0">
+                <Calendar className="w-5 h-5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
               </div>
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h3 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                  <h3 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                     Google Calendar
                   </h3>
                   <MetalBadge
@@ -878,15 +879,15 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                     tono={estadoCalendar.conectado ? 'ok' : 'alerta'}
                   />
                 </div>
-                <p className="text-xs sm:text-sm text-[#55534D] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[var(--color-texto-oscuro-suave)] leading-relaxed">
                   Crea, actualiza y elimina eventos en tu Google Calendar principal cuando confirmes, reagendes o canceles una sesión desde el panel.
                 </p>
                 {estadoCalendar.conectado && estadoCalendar.correo && (
-                  <p className="text-xs text-[#166534] font-medium pt-0.5">
+                  <p className="text-xs text-[var(--color-exito)] font-medium pt-0.5">
                     Cuenta activa:{' '}
                     <span className="font-mono">{estadoCalendar.correo}</span>
                     {estadoCalendar.conectadoEn && (
-                      <span className="text-[#55534D] font-normal">
+                      <span className="text-[var(--color-texto-oscuro-suave)] font-normal">
                         {' '}
                         · conectado a las {formatearHoraConexion(estadoCalendar.conectadoEn)}
                       </span>
@@ -902,7 +903,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                   type="button"
                   onClick={() => void handleConectar()}
                   disabled={conectando}
-                  className="px-4 py-2.5 bg-white hover:bg-[#F8FAFC] active:bg-[#F1F5F9] text-[#1F1F1F] border border-[#747775] rounded-[4px] text-sm font-medium shadow-xs disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2.5 whitespace-nowrap cursor-pointer"
+                  className="px-4 py-2.5 bg-white hover:bg-[var(--color-papel-suave)] active:bg-[var(--color-neutro-claro)] text-[var(--color-fondo-elevado)] border border-[var(--color-texto-terciario)] rounded-[4px] text-sm font-medium shadow-xs disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2.5 whitespace-nowrap cursor-pointer"
                 >
                   <GoogleLogoIcon />
                   <span>
@@ -915,7 +916,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                     type="button"
                     onClick={() => void handleConectar()}
                     disabled={conectando}
-                    className="px-3.5 py-2 border border-[#181818]/25 bg-white hover:bg-[#E6DEC8] text-[#181818] text-xs font-medium rounded-[4px] disabled:opacity-60 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                    className="px-3.5 py-2 border border-[var(--color-texto-oscuro)]/25 bg-white hover:bg-[var(--color-papel)] text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] disabled:opacity-60 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${conectando ? 'animate-spin' : ''}`}
@@ -927,7 +928,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                     type="button"
                     onClick={handleDesconectar}
                     disabled={conectando}
-                    className="px-3.5 py-2 border border-[#991B1B]/35 bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] text-xs font-medium rounded-[4px] disabled:opacity-60 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                    className="px-3.5 py-2 border border-[var(--color-error)]/35 bg-[var(--color-error-fondo)] hover:bg-[var(--color-error-borde)] text-[var(--color-error)] text-xs font-medium rounded-[4px] disabled:opacity-60 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <Link2Off className="w-3.5 h-3.5" aria-hidden="true" />
                     Desconectar
@@ -940,10 +941,10 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
           {!estadoCalendar.conectado && (
             <div
               role="alert"
-              className="p-3.5 bg-[#FFFBEB] border border-[#F59E0B] rounded-[4px] text-xs text-[#92400E] flex items-start gap-2.5"
+              className="p-3.5 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] rounded-[4px] text-xs text-[var(--color-advertencia)] flex items-start gap-2.5"
             >
               <AlertTriangle
-                className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5"
+                className="w-4 h-4 text-[var(--color-advertencia-media)] shrink-0 mt-0.5"
                 aria-hidden="true"
               />
               <span className="font-medium">
@@ -955,7 +956,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
           {error && (
             <div
               role="alert"
-              className="p-3.5 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]"
+              className="p-3.5 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]"
             >
               {error}
             </div>
@@ -964,7 +965,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
           {mensajeOk && (
             <div
               role="status"
-              className="p-3.5 bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] text-xs text-[#166534] flex items-center gap-2"
+              className="p-3.5 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] text-xs text-[var(--color-exito)] flex items-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{mensajeOk}</span>
@@ -974,22 +975,22 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
           {/* Configuración de recordatorios para eventos nuevos (GCAL.2) */}
           <form
             onSubmit={handleGuardarRecordatorios}
-            className="pt-4 border-t border-[#181818]/15 space-y-4"
+            className="pt-4 border-t border-[var(--color-texto-oscuro)]/15 space-y-4"
           >
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div className="space-y-0.5">
-                <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818] inline-flex items-center gap-1.5">
-                  <Bell className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
+                <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)] inline-flex items-center gap-1.5">
+                  <Bell className="w-3.5 h-3.5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
                   Recordatorios de Google Calendar
                 </h4>
-                <p className="text-xs text-[#55534D]">
+                <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                   Define las notificaciones (en minutos antes de la cita) que se añadirán a los eventos nuevos. Los cambios no modifican eventos ya creados.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleRestaurarRecordatorios}
-                className="self-start sm:self-auto px-2.5 py-1.5 border border-[#181818]/20 bg-white hover:bg-[#E6DEC8] text-[#181818] text-[11px] font-medium rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="self-start sm:self-auto px-2.5 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-white hover:bg-[var(--color-papel)] text-[var(--color-texto-oscuro)] text-[11px] font-medium rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <RotateCcw className="w-3 h-3" aria-hidden="true" />
                 Restaurar (24 h y 2 h)
@@ -997,8 +998,8 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-3.5 rounded-[4px] bg-white/80 border border-[#181818]/15 space-y-2.5">
-                <label className="flex items-center gap-2 text-xs font-medium text-[#181818] cursor-pointer">
+              <div className="p-3.5 rounded-[4px] bg-white/80 border border-[var(--color-texto-oscuro)]/15 space-y-2.5">
+                <label className="flex items-center gap-2 text-xs font-medium text-[var(--color-texto-oscuro)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={habilitarPrincipal}
@@ -1007,7 +1008,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                       setMensajeRecordatorios(null);
                       setErrorRecordatorios(null);
                     }}
-                    className="w-4 h-4 accent-[#9E2A2B] rounded"
+                    className="w-4 h-4 accent-[var(--color-acento-secundario)] rounded"
                   />
                   Recordatorio 1 (principal)
                 </label>
@@ -1027,13 +1028,13 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                     aria-label="Minutos del recordatorio principal"
                     className="dinky-input-paper w-32 px-3 py-1.5 text-sm font-mono tabular-nums disabled:opacity-50"
                   />
-                  <span className="text-xs text-[#55534D]">
+                  <span className="text-xs text-[var(--color-texto-oscuro-suave)]">
                     min{' '}
                     {habilitarPrincipal &&
                       Number.isFinite(previewPrincipal) &&
                       previewPrincipal >= 0 &&
                       previewPrincipal <= RECORDATORIO_MAX_MINUTOS && (
-                        <span className="text-[#181818] font-medium">
+                        <span className="text-[var(--color-texto-oscuro)] font-medium">
                           ({formatearAntelacionRecordatorio(previewPrincipal)})
                         </span>
                       )}
@@ -1041,8 +1042,8 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-[4px] bg-white/80 border border-[#181818]/15 space-y-2.5">
-                <label className="flex items-center gap-2 text-xs font-medium text-[#181818] cursor-pointer">
+              <div className="p-3.5 rounded-[4px] bg-white/80 border border-[var(--color-texto-oscuro)]/15 space-y-2.5">
+                <label className="flex items-center gap-2 text-xs font-medium text-[var(--color-texto-oscuro)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={habilitarSecundario}
@@ -1051,7 +1052,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                       setMensajeRecordatorios(null);
                       setErrorRecordatorios(null);
                     }}
-                    className="w-4 h-4 accent-[#9E2A2B] rounded"
+                    className="w-4 h-4 accent-[var(--color-acento-secundario)] rounded"
                   />
                   Recordatorio 2 (opcional)
                 </label>
@@ -1071,13 +1072,13 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                     aria-label="Minutos del recordatorio secundario"
                     className="dinky-input-paper w-32 px-3 py-1.5 text-sm font-mono tabular-nums disabled:opacity-50"
                   />
-                  <span className="text-xs text-[#55534D]">
+                  <span className="text-xs text-[var(--color-texto-oscuro-suave)]">
                     min{' '}
                     {habilitarSecundario &&
                       Number.isFinite(previewSecundario) &&
                       previewSecundario >= 0 &&
                       previewSecundario <= RECORDATORIO_MAX_MINUTOS && (
-                        <span className="text-[#181818] font-medium">
+                        <span className="text-[var(--color-texto-oscuro)] font-medium">
                           ({formatearAntelacionRecordatorio(previewSecundario)})
                         </span>
                       )}
@@ -1089,7 +1090,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
             {errorRecordatorios && (
               <div
                 role="alert"
-                className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]"
+                className="p-3 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]"
               >
                 {errorRecordatorios}
               </div>
@@ -1098,7 +1099,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
             {mensajeRecordatorios && (
               <div
                 role="status"
-                className="p-3 bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] text-xs text-[#166534] flex items-center gap-2"
+                className="p-3 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] text-xs text-[var(--color-exito)] flex items-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{mensajeRecordatorios}</span>
@@ -1106,12 +1107,12 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[11px] text-[#55534D]">
+              <p className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
                 Por defecto: 1440 min (24 h antes) y 120 min (2 h antes). Se guarda en este navegador.
               </p>
               <DinkyMotionButton
                 type="submit"
-                className="px-4 py-2 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="px-4 py-2 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Save className="w-3.5 h-3.5" aria-hidden="true" />
                 Guardar recordatorios
@@ -1120,13 +1121,13 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
           </form>
 
           {/* Sincronización bidireccional manual (GCAL.3) */}
-          <div className="pt-4 border-t border-[#181818]/15 space-y-4">
+          <div className="pt-4 border-t border-[var(--color-texto-oscuro)]/15 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818] inline-flex items-center gap-1.5">
+                  <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)] inline-flex items-center gap-1.5">
                     <ArrowRightLeft
-                      className="w-3.5 h-3.5 text-[#9E2A2B]"
+                      className="w-3.5 h-3.5 text-[var(--color-acento-secundario)]"
                       aria-hidden="true"
                     />
                     Sincronización bidireccional
@@ -1140,7 +1141,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                     tono="neutral"
                   />
                 </div>
-                <p className="text-xs text-[#55534D]">
+                <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                   Consulta manualmente los eventos vinculados en Google Calendar para traer cambios de fecha, hora, título/zona o descripción a {BRAND_CONFIG.nombreCorto} y registrar cada modificación en el Historial de cambios.
                 </p>
               </div>
@@ -1148,7 +1149,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                 type="button"
                 disabled={sincronizando || !estadoCalendar.conectado}
                 onClick={() => void handleSincronizarAhora()}
-                className="self-start sm:self-auto px-4 py-2 bg-[#9E2A2B] hover:bg-[#7F1D1D] text-[#F5F5F3] text-xs font-semibold rounded-[4px] disabled:opacity-55 inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="self-start sm:self-auto px-4 py-2 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] disabled:opacity-55 inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${sincronizando ? 'animate-spin' : ''}`}
@@ -1161,7 +1162,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
             {errorSync && (
               <div
                 role="alert"
-                className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]"
+                className="p-3 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]"
               >
                 {errorSync}
               </div>
@@ -1174,8 +1175,8 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                   resumenSync.conflictos > 0 ||
                   resumenSync.eliminados > 0 ||
                   resumenSync.errores > 0
-                    ? 'bg-[#FFFBEB] border-[#F59E0B] text-[#92400E]'
-                    : 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
+                    ? 'bg-[var(--color-advertencia-fondo)] border-[var(--color-advertencia-media)] text-[var(--color-advertencia)]'
+                    : 'bg-[var(--color-exito-fondo)] border-[var(--color-exito-borde)] text-[var(--color-exito)]'
                 }`}
               >
                 {resumenSync.revisadas === 0 ? (
@@ -1207,13 +1208,13 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                     <div
                       key={`elim-${item.sesion.ID_sesion}`}
                       role="alert"
-                      className="p-3.5 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs text-[#991B1B]"
+                      className="p-3.5 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs text-[var(--color-error)]"
                     >
                       <div className="space-y-1 min-w-0">
                         <p className="font-semibold">
                           El evento de la sesión {item.sesion.ID_sesion} fue eliminado en Google Calendar. ¿Quieres recrearlo?
                         </p>
-                        <p className="text-[11px] text-[#7F1D1D]">
+                        <p className="text-[11px] text-[var(--color-acento-secundario-oscuro)]">
                           {(item.cliente?.Nombre ?? '').trim() ||
                             item.sesion.Correo_cliente}{' '}
                           ·{' '}
@@ -1233,7 +1234,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                           type="button"
                           disabled={busy}
                           onClick={() => handleRecrearEventoEliminado(item)}
-                          className="px-3 py-1.5 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-medium rounded-[4px] disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+                          className="px-3 py-1.5 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
                         >
                           <CalendarPlus
                             className="w-3.5 h-3.5"
@@ -1247,7 +1248,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                           onClick={() =>
                             void handleDesvincularEventoEliminado(item)
                           }
-                          className="px-3 py-1.5 border border-[#991B1B]/35 bg-white hover:bg-[#FEE2E2] text-[#991B1B] text-xs font-medium rounded-[4px] disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+                          className="px-3 py-1.5 border border-[var(--color-error)]/35 bg-white hover:bg-[var(--color-error-borde)] text-[var(--color-error)] text-xs font-medium rounded-[4px] disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
                         >
                           <Unlink className="w-3.5 h-3.5" aria-hidden="true" />
                           Desvincular
@@ -1269,12 +1270,12 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                     <div
                       key={`conf-${conflicto.sesion.ID_sesion}`}
                       role="alert"
-                      className="p-4 bg-[#FFFBEB] border border-[#F59E0B] rounded-[4px] space-y-3 text-xs text-[#92400E]"
+                      className="p-4 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] rounded-[4px] space-y-3 text-xs text-[var(--color-advertencia)]"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="font-semibold text-[#78350F] flex items-center gap-1.5">
+                        <div className="font-semibold text-[var(--color-advertencia-oscuro)] flex items-center gap-1.5">
                           <AlertTriangle
-                            className="w-4 h-4 text-[#D97706] shrink-0"
+                            className="w-4 h-4 text-[var(--color-advertencia-media)] shrink-0"
                             aria-hidden="true"
                           />
                           <span>
@@ -1308,11 +1309,11 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                       </p>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div className="p-2.5 rounded-[4px] bg-white/90 border border-[#D97706]/35 space-y-0.5">
-                          <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
+                        <div className="p-2.5 rounded-[4px] bg-white/90 border border-[var(--color-advertencia-media)]/35 space-y-0.5">
+                          <div className="text-[10px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                             En la app ({BRAND_CONFIG.nombreCorto})
                           </div>
-                          <div className="font-mono font-semibold text-[#181818]">
+                          <div className="font-mono font-semibold text-[var(--color-texto-oscuro)]">
                             {formatearHorarioCorto(
                               conflicto.fechaApp,
                               conflicto.horaApp,
@@ -1320,11 +1321,11 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                             )}
                           </div>
                         </div>
-                        <div className="p-2.5 rounded-[4px] bg-white/90 border border-[#D97706]/35 space-y-0.5">
-                          <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
+                        <div className="p-2.5 rounded-[4px] bg-white/90 border border-[var(--color-advertencia-media)]/35 space-y-0.5">
+                          <div className="text-[10px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                             En Google Calendar
                           </div>
-                          <div className="font-mono font-semibold text-[#181818]">
+                          <div className="font-mono font-semibold text-[var(--color-texto-oscuro)]">
                             {formatearHorarioCorto(
                               conflicto.fechaCalendar,
                               conflicto.horaCalendar,
@@ -1341,7 +1342,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                           onClick={() =>
                             void handleResolverConflictoCalendar(conflicto)
                           }
-                          className="px-3 py-1.5 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-medium rounded-[4px] disabled:opacity-50 whitespace-nowrap"
+                          className="px-3 py-1.5 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] disabled:opacity-50 whitespace-nowrap"
                         >
                           {busy ? 'Aplicando...' : 'Usar Google Calendar'}
                         </DinkyMotionButton>
@@ -1349,7 +1350,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                           type="button"
                           disabled={busy}
                           onClick={() => handleResolverConflictoApp(conflicto)}
-                          className="px-3 py-1.5 border border-[#181818]/25 bg-white hover:bg-[#E6DEC8] text-[#181818] text-xs font-medium rounded-[4px] disabled:opacity-50 whitespace-nowrap"
+                          className="px-3 py-1.5 border border-[var(--color-texto-oscuro)]/25 bg-white hover:bg-[var(--color-papel)] text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] disabled:opacity-50 whitespace-nowrap"
                         >
                           Mantener fecha de la app
                         </DinkyMotionButton>
@@ -1363,14 +1364,14 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
             {/* Sesiones actualizadas en esta sincronización */}
             {actualizadasSync.length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                <div className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
                   Cambios aplicados ({actualizadasSync.length})
                 </div>
                 <ul className="space-y-1.5">
                   {actualizadasSync.map((item, idx) => (
                     <li
                       key={`upd-${item.sesionId}-${idx}`}
-                      className="p-2.5 rounded-[4px] bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      className="p-2.5 rounded-[4px] bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] text-xs text-[var(--color-exito)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <span>
                         <strong className="font-mono">{item.sesionId}</strong>{' '}
@@ -1401,7 +1402,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                 {avisosSync.map((aviso, idx) => (
                   <li
                     key={`aviso-sync-${idx}`}
-                    className="p-2.5 rounded-[4px] bg-white/80 border border-[#181818]/15 text-[11px] text-[#55534D]"
+                    className="p-2.5 rounded-[4px] bg-white/80 border border-[var(--color-texto-oscuro)]/15 text-[11px] text-[var(--color-texto-oscuro-suave)]"
                   >
                     {aviso}
                   </li>
@@ -1410,28 +1411,28 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[#181818]/15 text-xs text-[#55534D]">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[var(--color-texto-oscuro)]/15 text-xs text-[var(--color-texto-oscuro-suave)]">
             <div className="space-y-2">
-              <div className="font-heading uppercase tracking-wider text-[11px] font-semibold text-[#181818]">
+              <div className="font-heading uppercase tracking-wider text-[11px] font-semibold text-[var(--color-texto-oscuro)]">
                 Qué se sincroniza en cada evento
               </div>
               <ul className="space-y-1 list-disc pl-4 leading-relaxed">
                 <li>
-                  <strong className="text-[#181818]">Título:</strong> Tatuaje — [Nombre del cliente] — [Zona].
+                  <strong className="text-[var(--color-texto-oscuro)]">Título:</strong> Tatuaje — [Nombre del cliente] — [Zona].
                 </li>
                 <li>
-                  <strong className="text-[#181818]">Fecha y hora:</strong> fecha y hora de la sesión más la duración estimada (si faltan, se propone 10:00 y 120 min).
+                  <strong className="text-[var(--color-texto-oscuro)]">Fecha y hora:</strong> fecha y hora de la sesión más la duración estimada (si faltan, se propone 10:00 y 120 min).
                 </li>
                 <li>
-                  <strong className="text-[#181818]">Recordatorios:</strong> notificaciones previas según los minutos configurados arriba (solo al crear eventos nuevos).
+                  <strong className="text-[var(--color-texto-oscuro)]">Recordatorios:</strong> notificaciones previas según los minutos configurados arriba (solo al crear eventos nuevos).
                 </li>
                 <li>
-                  <strong className="text-[#181818]">Descripción:</strong> arquetipo, estilo recomendado y notas de la sesión (las notas internas privadas nunca se copian).
+                  <strong className="text-[var(--color-texto-oscuro)]">Descripción:</strong> arquetipo, estilo recomendado y notas de la sesión (las notas internas privadas nunca se copian).
                 </li>
                 <li>
-                  <strong className="text-[#181818]">Ubicación:</strong>{' '}
+                  <strong className="text-[var(--color-texto-oscuro)]">Ubicación:</strong>{' '}
                   {direccionEstudio ? (
-                    <span className="text-[#181818]">{direccionEstudio}</span>
+                    <span className="text-[var(--color-texto-oscuro)]">{direccionEstudio}</span>
                   ) : (
                     <span>
                       sin dirección en Perfil del estudio.
@@ -1441,7 +1442,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                           <button
                             type="button"
                             onClick={onIrAPerfilEstudio}
-                            className="text-[#9E2A2B] font-medium underline hover:opacity-80"
+                            className="text-[var(--color-acento-secundario)] font-medium underline hover:opacity-80"
                           >
                             Completar dirección
                           </button>
@@ -1454,18 +1455,18 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
             </div>
 
             <div className="space-y-2">
-              <div className="font-heading uppercase tracking-wider text-[11px] font-semibold text-[#181818]">
+              <div className="font-heading uppercase tracking-wider text-[11px] font-semibold text-[var(--color-texto-oscuro)]">
                 Cuándo se actualiza y privacidad
               </div>
               <ul className="space-y-1 list-disc pl-4 leading-relaxed">
                 <li>
-                  Al pasar una sesión a <strong className="text-[#181818]">Confirmada</strong> se prepara la creación del evento.
+                  Al pasar una sesión a <strong className="text-[var(--color-texto-oscuro)]">Confirmada</strong> se prepara la creación del evento.
                 </li>
                 <li>
                   Al cambiar la fecha, hora o duración desde el panel se prepara la actualización del evento vinculado.
                 </li>
                 <li>
-                  Al pasar a <strong className="text-[#181818]">Cancelada</strong> o eliminar la cita se solicita confirmación para borrar el evento.
+                  Al pasar a <strong className="text-[var(--color-texto-oscuro)]">Cancelada</strong> o eliminar la cita se solicita confirmación para borrar el evento.
                 </li>
                 <li>
                   Antes de crear, modificar o eliminar cualquier evento en tu calendario te pediremos confirmación rápida con el resumen exacto.
@@ -1474,9 +1475,9 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#181818]/12 flex items-start gap-2 text-[11px] text-[#55534D]">
+          <div className="pt-3 border-t border-[var(--color-texto-oscuro)]/12 flex items-start gap-2 text-[11px] text-[var(--color-texto-oscuro-suave)]">
             <ShieldCheck
-              className="w-4 h-4 text-[#55534D] shrink-0 mt-0.5"
+              className="w-4 h-4 text-[var(--color-texto-oscuro-suave)] shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <p className="leading-relaxed">
@@ -1489,22 +1490,22 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
         <article className="dinky-paper-inset p-5 sm:p-6 space-y-5">
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
             <div className="flex items-start gap-3.5 min-w-0">
-              <div className="w-10 h-10 rounded-[4px] bg-white border border-[#181818]/15 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-[4px] bg-white border border-[var(--color-texto-oscuro)]/15 flex items-center justify-center shrink-0">
                 <MessageCircle
-                  className="w-5 h-5 text-[#166534]"
+                  className="w-5 h-5 text-[var(--color-exito)]"
                   aria-hidden="true"
                 />
               </div>
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h3 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                  <h3 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                     WhatsApp
                   </h3>
                   <MetalBadge label="Enlaces wa.me" tono="ok" />
                 </div>
-                <p className="text-xs sm:text-sm text-[#55534D] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[var(--color-texto-oscuro-suave)] leading-relaxed">
                   Los botones de WhatsApp en el Detalle de Sesión abren enlaces{' '}
-                  <span className="font-mono text-[#181818]">wa.me</span> con el número del cliente y el mensaje listo para confirmación, recordatorio 24 h, cambio de estado o envío de la Cédula de Autor. Solo debes pulsar Enviar en WhatsApp.
+                  <span className="font-mono text-[var(--color-texto-oscuro)]">wa.me</span> con el número del cliente y el mensaje listo para confirmación, recordatorio 24 h, cambio de estado o envío de la Cédula de Autor. Solo debes pulsar Enviar en WhatsApp.
                 </p>
               </div>
             </div>
@@ -1513,34 +1514,34 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
               href="https://chromewebstore.google.com/search/Wprex"
               target="_blank"
               rel="noopener noreferrer"
-              className="self-start md:self-center px-4 py-2.5 bg-[#166534] hover:bg-[#14532D] text-[#F5F5F3] rounded-[4px] text-xs sm:text-sm font-medium transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+              className="self-start md:self-center px-4 py-2.5 bg-[var(--color-exito)] hover:bg-[var(--color-exito-oscuro)] text-[var(--color-texto-claro)] rounded-[4px] text-xs sm:text-sm font-medium transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
             >
               <span>Abrir Chrome Web Store</span>
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
             </a>
           </div>
 
-          <div className="pt-4 border-t border-[#181818]/15 space-y-3 text-xs text-[#55534D]">
-            <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818]">
+          <div className="pt-4 border-t border-[var(--color-texto-oscuro)]/15 space-y-3 text-xs text-[var(--color-texto-oscuro-suave)]">
+            <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
               Cómo instalar Wprex (extensión de Chrome)
             </h4>
             <ol className="space-y-1.5 list-decimal pl-5 leading-relaxed">
               <li>
                 Abre Google Chrome en la computadora del estudio y haz clic en{' '}
-                <strong className="text-[#181818]">Abrir Chrome Web Store</strong>{' '}
-                (o busca <strong className="text-[#181818]">Wprex</strong> en la tienda).
+                <strong className="text-[var(--color-texto-oscuro)]">Abrir Chrome Web Store</strong>{' '}
+                (o busca <strong className="text-[var(--color-texto-oscuro)]">Wprex</strong> en la tienda).
               </li>
               <li>
                 Selecciona la extensión y pulsa{' '}
-                <strong className="text-[#181818]">Agregar a Chrome</strong>, luego confirma en{' '}
-                <strong className="text-[#181818]">Agregar extensión</strong>.
+                <strong className="text-[var(--color-texto-oscuro)]">Agregar a Chrome</strong>, luego confirma en{' '}
+                <strong className="text-[var(--color-texto-oscuro)]">Agregar extensión</strong>.
               </li>
               <li>
                 Fija el icono de la extensión en la barra superior de Chrome e inicia sesión en{' '}
-                <strong className="text-[#181818]">WhatsApp Web</strong> con el número del estudio.
+                <strong className="text-[var(--color-texto-oscuro)]">WhatsApp Web</strong> con el número del estudio.
               </li>
               <li>
-                Desde el <strong className="text-[#181818]">Detalle de Sesión</strong> en {BRAND_CONFIG.nombreCorto}, usa los botones de WhatsApp para abrir el mensaje pre-cargado y presionar <strong className="text-[#181818]">Enviar</strong>.
+                Desde el <strong className="text-[var(--color-texto-oscuro)]">Detalle de Sesión</strong> en {BRAND_CONFIG.nombreCorto}, usa los botones de WhatsApp para abrir el mensaje pre-cargado y presionar <strong className="text-[var(--color-texto-oscuro)]">Enviar</strong>.
               </li>
             </ol>
           </div>
@@ -1548,21 +1549,21 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
           {/* WSP.2 — Plantillas de WhatsApp editables (localStorage) */}
           <form
             onSubmit={handleGuardarPlantillasWa}
-            className="pt-4 border-t border-[#181818]/15 space-y-4"
+            className="pt-4 border-t border-[var(--color-texto-oscuro)]/15 space-y-4"
           >
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div className="space-y-0.5">
-                <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818]">
+                <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
                   Plantillas de WhatsApp
                 </h4>
-                <p className="text-xs text-[#55534D]">
+                <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                   Edita los mensajes que se pre-cargan al abrir WhatsApp. Se guardan únicamente en este navegador (<span className="font-mono">localStorage</span>). Si dejas una plantilla vacía, se usa el texto por defecto.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleRestaurarPlantillasWa}
-                className="self-start sm:self-auto px-2.5 py-1.5 border border-[#181818]/20 bg-white hover:bg-[#E6DEC8] text-[#181818] text-[11px] font-medium rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="self-start sm:self-auto px-2.5 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-white hover:bg-[var(--color-papel)] text-[var(--color-texto-oscuro)] text-[11px] font-medium rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <RotateCcw className="w-3 h-3" aria-hidden="true" />
                 Restaurar por defecto
@@ -1578,16 +1579,16 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                 return (
                   <div
                     key={def.clave}
-                    className="p-3.5 rounded-[4px] bg-white/85 border border-[#181818]/15 space-y-2.5"
+                    className="p-3.5 rounded-[4px] bg-white/85 border border-[var(--color-texto-oscuro)]/15 space-y-2.5"
                   >
                     <div className="space-y-0.5">
                       <label
                         htmlFor={`tpl-wa-${def.clave}`}
-                        className="block text-xs font-semibold text-[#181818]"
+                        className="block text-xs font-semibold text-[var(--color-texto-oscuro)]"
                       >
                         {def.titulo}
                       </label>
-                      <p className="text-[11px] text-[#55534D]">
+                      <p className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
                         {def.descripcion}
                       </p>
                     </div>
@@ -1602,7 +1603,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                       className="dinky-input-paper w-full px-3 py-2 text-xs leading-relaxed"
                     />
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10px] font-heading uppercase tracking-wider text-[#55534D] mr-1">
+                      <span className="text-[10px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)] mr-1">
                         Variables:
                       </span>
                       {variables.map((v) => (
@@ -1613,7 +1614,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
                           onClick={() =>
                             handleInsertarVariableWa(def.clave, v.token)
                           }
-                          className="px-2 py-0.5 rounded-[4px] border border-[#181818]/20 bg-[#F4F1EA] hover:bg-[#E6DEC8] text-[11px] font-mono text-[#181818] transition-colors"
+                          className="px-2 py-0.5 rounded-[4px] border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-[var(--color-papel)] text-[11px] font-mono text-[var(--color-texto-oscuro)] transition-colors"
                         >
                           {v.token}
                         </button>
@@ -1627,7 +1628,7 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
             {mensajePlantillasWa && (
               <div
                 role="status"
-                className="p-3 bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] text-xs text-[#166534] flex items-center gap-2"
+                className="p-3 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] text-xs text-[var(--color-exito)] flex items-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{mensajePlantillasWa}</span>
@@ -1635,12 +1636,12 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[11px] text-[#55534D]">
+              <p className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
                 Variables disponibles: <span className="font-mono">[Nombre]</span>, <span className="font-mono">[Fecha]</span>, <span className="font-mono">[Hora]</span>, <span className="font-mono">[Zona]</span>, <span className="font-mono">[Tatuador]</span>, <span className="font-mono">[Estudio]</span>, <span className="font-mono">[Codigo_cita]</span> y <span className="font-mono">[Enlace_mi_cita]</span>.
               </p>
               <DinkyMotionButton
                 type="submit"
-                className="px-4 py-2 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="px-4 py-2 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Save className="w-3.5 h-3.5" aria-hidden="true" />
                 Guardar plantillas
@@ -1650,10 +1651,10 @@ export const IntegracionesView: React.FC<IntegracionesViewProps> = ({
 
           <div
             role="note"
-            className="p-3.5 bg-[#FFFBEB] border border-[#F59E0B] rounded-[4px] text-xs text-[#92400E] flex items-start gap-2.5"
+            className="p-3.5 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] rounded-[4px] text-xs text-[var(--color-advertencia)] flex items-start gap-2.5"
           >
             <AlertTriangle
-              className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5"
+              className="w-4 h-4 text-[var(--color-advertencia-media)] shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <p className="leading-relaxed">

@@ -39,8 +39,10 @@ import { type ArtistaSesionActual, STUDIO_OWNER_EMAIL } from '../types/dinky';
 import { reproducirNotificacionSonora } from '../utils/audioRitual';
 import { obtenerMensajeCargaAleatorio } from '../utils/personalidadDinky';
 import { BRAND_CONFIG } from '../config/marca';
+import { translateNow, useTranslation } from '../i18n';
 import { DinkyLogo } from './DinkyLogo';
 import { BinderClip, DinkyMotionButton } from './DinkyMotifs';
+import { LanguageSelector } from './LanguageSelector';
 
 interface AuthGateProps {
   onVolverPublico: () => void;
@@ -200,21 +202,21 @@ function traducirErrorFirebaseAuth(err: unknown): string {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'Correo o contraseña incorrectos.';
+      return translateNow('auth.err.invalidCredential');
     case 'auth/email-already-in-use':
-      return 'Ese correo ya tiene una cuenta registrada. Inicia sesión con tu contraseña o con Google.';
+      return translateNow('auth.err.emailInUse');
     case 'auth/weak-password':
-      return 'La contraseña debe tener al menos 6 caracteres.';
+      return translateNow('auth.err.weakPassword');
     case 'auth/invalid-email':
-      return 'Ingresa un correo electrónico válido.';
+      return translateNow('auth.err.invalidEmail');
     case 'auth/operation-not-allowed':
-      return 'El acceso con correo y contraseña aún no está activado en Firebase Authentication. Usa Google o actívalo en la consola.';
+      return translateNow('auth.err.operationNotAllowed');
     case 'auth/too-many-requests':
-      return 'Demasiados intentos seguidos. Espera un momento e intenta de nuevo.';
+      return translateNow('auth.err.tooManyRequests');
     case 'auth/popup-closed-by-user':
-      return 'Cerraste la ventana de inicio de sesión antes de completar.';
+      return translateNow('auth.err.popupClosed');
     default:
-      return 'No pudimos completar el inicio de sesión. Verifica tus datos o usa tu cuenta de Google autorizada.';
+      return translateNow('auth.err.generic');
   }
 }
 
@@ -222,6 +224,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   onVolverPublico,
   children,
 }) => {
+  const { t } = useTranslation();
   const reducedMotion = useReducedMotion();
   const [authReady, setAuthReady] = useState(false);
   const [verificando, setVerificando] = useState(true);
@@ -290,9 +293,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
       if (motivo === 'correo_no_verificado') {
         setUsuarioSinVerificar(currentUser);
-        setAuthError(
-          'Tu correo electrónico aún no está verificado. Abre el enlace que enviamos a tu bandeja y pulsa "Ya verifiqué mi correo".',
-        );
+        setAuthError(translateNow('auth.err.emailNotVerified'));
         setVerificando(false);
         setAuthReady(true);
         return;
@@ -300,13 +301,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
       setUsuarioSinVerificar(null);
       if (motivo === 'inactivo') {
-        setAuthError(
-          'Esta cuenta de equipo está desactivada temporalmente. Contacta al dueño del estudio para reactivarla.',
-        );
+        setAuthError(translateNow('auth.err.inactive'));
       } else {
-        setAuthError(
-          'Este correo aún no está registrado ni autorizado como cuenta del estudio ni como tatuador.',
-        );
+        setAuthError(translateNow('auth.err.notAuthorized'));
       }
       setVerificando(false);
       setAuthReady(true);
@@ -390,7 +387,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     setAuthAviso(null);
     const correo = emailInput.trim().toLowerCase();
     if (!correo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
-      setAuthError('Ingresa un correo electrónico válido.');
+      setAuthError(t('auth.err.invalidEmail'));
       return;
     }
 
@@ -398,14 +395,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     try {
       if (modoCorreo === 'recuperar') {
         await sendPasswordResetEmail(auth, correo);
-        setAuthAviso(
-          'Te enviamos un enlace para restablecer tu contraseña. Revisa tu bandeja o spam.',
-        );
+        setAuthAviso(t('auth.msg.resetSent'));
         return;
       }
 
       if (passwordInput.length < 6) {
-        setAuthError('La contraseña debe tener al menos 6 caracteres.');
+        setAuthError(t('auth.err.weakPassword'));
         return;
       }
 
@@ -416,9 +411,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           passwordInput,
         );
         await sendEmailVerification(cred.user);
-        setAuthAviso(
-          'Cuenta creada. Enviamos un enlace de verificación a tu correo para completar el acceso.',
-        );
+        setAuthAviso(t('auth.msg.accountCreated'));
       } else {
         await signInWithEmailAndPassword(auth, correo, passwordInput);
       }
@@ -435,7 +428,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     setAuthAviso(null);
     try {
       await sendEmailVerification(usuarioSinVerificar);
-      setAuthAviso('Correo de verificación reenviado. Revisa tu bandeja.');
+      setAuthAviso(t('auth.msg.verificationResent'));
     } catch (err) {
       setAuthError(traducirErrorFirebaseAuth(err));
     } finally {
@@ -451,7 +444,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       const seq = ++checkSeqRef.current;
       await procesarUsuario(auth.currentUser, seq);
     } catch {
-      setAuthError('No pudimos comprobar el estado del correo. Intenta de nuevo.');
+      setAuthError(t('auth.err.reloadCheckFailed'));
       setVerificando(false);
     }
   };
@@ -460,7 +453,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     e.preventDefault();
     setErrorPin(null);
     if (!pinInput.trim()) {
-      setErrorPin('Ingresa la clave de seguridad del estudio.');
+      setErrorPin(t('auth.err.pinRequired'));
       return;
     }
     setVerificandoPin(true);
@@ -472,11 +465,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         setPinInput('');
         void testConnection();
       } else {
-        setErrorPin('Clave de seguridad incorrecta.');
+        setErrorPin(t('auth.err.pinWrong'));
       }
     } catch (err) {
       setErrorPin(
-        err instanceof Error ? err.message : 'Clave de seguridad incorrecta.',
+        err instanceof Error ? err.message : t('auth.err.pinWrong'),
       );
     } finally {
       setVerificandoPin(false);
@@ -504,7 +497,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   if (!authReady || verificando) {
     return (
       <div className="min-h-screen dinky-bg-slate flex items-center justify-center p-6">
-        <div className="text-sm text-[#B8BCC2]">
+        <div className="text-sm text-[var(--color-texto-claro-suave)]">
           {obtenerMensajeCargaAleatorio()}
         </div>
       </div>
@@ -522,34 +515,36 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           className="max-w-md w-full dinky-paper-sheet p-5 sm:p-8 space-y-5"
         >
           <BinderClip />
-          <div className="flex items-center justify-between border-b border-[#181818]/15 pb-4 gap-3">
+          <div className="flex items-center justify-between border-b border-[var(--color-texto-oscuro)]/15 pb-4 gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-[4px] bg-[#9E2A2B]/10 border border-[#9E2A2B]/25 flex items-center justify-center shrink-0">
-                <Lock className="w-5 h-5 text-[#9E2A2B]" aria-hidden="true" />
+              <div className="w-10 h-10 rounded-[4px] bg-[var(--color-acento-secundario)]/10 border border-[var(--color-acento-secundario)]/25 flex items-center justify-center shrink-0">
+                <Lock className="w-5 h-5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <h1 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
-                  Verificación en 2 pasos
+                <h1 className="font-heading text-lg font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
+                  {t('auth.twoStepTitle')}
                 </h1>
-                <p className="text-xs text-[#55534D] truncate">
-                  Cuenta del Estudio · {artistaActual.correo}
+                <p className="text-xs text-[var(--color-texto-oscuro-suave)] truncate">
+                  {t('auth.twoStepSub', { email: artistaActual.correo })}
                 </p>
               </div>
             </div>
-            <ShieldCheck className="w-5 h-5 text-[#9E2A2B] shrink-0" aria-hidden="true" />
+            <ShieldCheck className="w-5 h-5 text-[var(--color-acento-secundario)] shrink-0" aria-hidden="true" />
           </div>
 
-          <p className="text-xs sm:text-sm text-[#55534D] leading-relaxed">
-            Tu correo está verificado como <strong className="text-[#181818]">Dueño del Estudio</strong>. Ingresa tu clave de seguridad del estudio para abrir el panel principal.
+          <p className="text-xs sm:text-sm text-[var(--color-texto-oscuro-suave)] leading-relaxed">
+            {t('auth.twoStepDescPrefix')}
+            <strong className="text-[var(--color-texto-oscuro)]">{t('auth.twoStepOwnerRole')}</strong>
+            {t('auth.twoStepDescSuffix')}
           </p>
 
           <form onSubmit={handleVerificarPin} className="space-y-4">
             <div>
               <label
                 htmlFor="studio-2fa-pin"
-                className="block text-xs font-medium text-[#181818] mb-1"
+                className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
               >
-                Clave de seguridad del estudio
+                {t('auth.twoStepLabel')}
               </label>
               <input
                 id="studio-2fa-pin"
@@ -558,13 +553,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 autoComplete="current-password"
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
-                placeholder="Ingresa tu clave de segundo paso"
+                placeholder={t('auth.twoStepPlaceholder')}
                 className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 
             {errorPin && (
-              <p role="alert" className="p-2.5 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
+              <p role="alert" className="p-2.5 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]">
                 {errorPin}
               </p>
             )}
@@ -572,19 +567,19 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <DinkyMotionButton
               type="submit"
               disabled={verificandoPin}
-              className="w-full py-2.5 px-4 bg-[#9E2A2B] hover:bg-[#7F1D1D] text-[#F5F5F3] text-sm font-semibold rounded-[4px] disabled:opacity-60 inline-flex items-center justify-center gap-2"
+              className="w-full py-2.5 px-4 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-sm font-semibold rounded-[4px] disabled:opacity-60 inline-flex items-center justify-center gap-2"
             >
               <KeyRound className="w-4 h-4" aria-hidden="true" />
-              {verificandoPin ? 'Verificando...' : 'Desbloquear cuenta del estudio'}
+              {verificandoPin ? t('auth.twoStepVerifying') : t('auth.twoStepUnlock')}
             </DinkyMotionButton>
           </form>
 
           <button
             type="button"
             onClick={() => void handleLogout()}
-            className="w-full py-2 px-4 border border-[#181818]/20 bg-[#F4F1EA] text-xs font-medium text-[#181818] hover:bg-[#E6DEC8] rounded-[4px]"
+            className="w-full py-2 px-4 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] text-xs font-medium text-[var(--color-texto-oscuro)] hover:bg-[var(--color-papel)] rounded-[4px]"
           >
-            Cerrar sesión y cambiar cuenta
+            {t('auth.signOutAndSwitch')}
           </button>
         </motion.div>
       </div>
@@ -601,126 +596,132 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           className="max-w-md w-full dinky-paper-sheet p-5 sm:p-8 space-y-5"
         >
           <BinderClip />
-          <div className="flex items-center justify-between border-b border-[#181818]/15 pb-4 gap-3">
+          <div className="flex items-center justify-between border-b border-[var(--color-texto-oscuro)]/15 pb-4 gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <DinkyLogo className="h-14 w-14 shrink-0" />
               <div className="min-w-0">
-                <h1 className="font-display text-2xl font-bold uppercase tracking-[0.16em] text-[#181818] leading-none">
+                <h1 className="font-display text-2xl font-bold uppercase tracking-[0.16em] text-[var(--color-texto-oscuro)] leading-none">
                   {BRAND_CONFIG.nombreCorto}
                 </h1>
-                <p className="font-script text-lg text-[#7A4A2E] leading-none mt-1">
+                <p className="font-script text-lg text-[var(--color-cobre-oscuro)] leading-none mt-1">
                   {BRAND_CONFIG.subtitulo}
                 </p>
-                <p className="text-[11px] font-heading uppercase tracking-wider text-[#55534D] mt-1.5">
-                  Acceso privado · Estudio y Tatuadores
+                <p className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)] mt-1.5">
+                  {t('auth.privateAccess')}
                 </p>
               </div>
             </div>
-            <ShieldCheck className="w-5 h-5 text-[#9E2A2B] shrink-0" aria-hidden="true" />
+            <ShieldCheck className="w-5 h-5 text-[var(--color-acento-secundario)] shrink-0" aria-hidden="true" />
+          </div>
+
+          <div className="flex justify-end -mt-2">
+            <LanguageSelector variant="light" compact />
           </div>
 
           {/* Separación visual clara entre Estudio y Tatuador */}
           <div className="grid grid-cols-2 gap-2.5 text-[11px]">
-            <div className="p-2.5 rounded-[4px] bg-[#FAF8F3] border border-[#181818]/15 space-y-1">
-              <div className="flex items-center gap-1.5 font-heading font-semibold uppercase tracking-wide text-[#9E2A2B]">
+            <div className="p-2.5 rounded-[4px] bg-[var(--color-papel-suave)] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+              <div className="flex items-center gap-1.5 font-heading font-semibold uppercase tracking-wide text-[var(--color-acento-secundario)]">
                 <Building2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                Estudio
+                {t('auth.studioCardTitle')}
               </div>
-              <p className="text-[#55534D] leading-snug">
-                Correo dueño + 2º paso de seguridad opcional.
+              <p className="text-[var(--color-texto-oscuro-suave)] leading-snug">
+                {t('auth.studioCardDesc')}
               </p>
             </div>
-            <div className="p-2.5 rounded-[4px] bg-[#FAF8F3] border border-[#181818]/15 space-y-1">
-              <div className="flex items-center gap-1.5 font-heading font-semibold uppercase tracking-wide text-[#181818]">
+            <div className="p-2.5 rounded-[4px] bg-[var(--color-papel-suave)] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+              <div className="flex items-center gap-1.5 font-heading font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                 <UserIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                Tatuador
+                {t('auth.artistCardTitle')}
               </div>
-              <p className="text-[#55534D] leading-snug">
-                Entra directo a su propia cuenta y agenda aislada.
+              <p className="text-[var(--color-texto-oscuro-suave)] leading-snug">
+                {t('auth.artistCardDesc')}
               </p>
             </div>
           </div>
 
           {authAviso && (
-            <div className="p-3 bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] text-xs text-[#166534]">
+            <div className="p-3 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] text-xs text-[var(--color-exito)]">
               {authAviso}
             </div>
           )}
 
           {authError && (
-            <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B] space-y-2.5">
+            <div role="alert" className="p-3 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)] space-y-2.5">
               <p>{authError}</p>
 
               {motivoRechazo === 'correo_no_verificado' && usuarioSinVerificar && (
-                <div className="pt-2 border-t border-[#FECACA] flex flex-wrap gap-2">
+                <div className="pt-2 border-t border-[var(--color-error-borde)] flex flex-wrap gap-2">
                   <button
                     type="button"
                     disabled={reenviandoVerificacion}
                     onClick={() => void handleRefrescarVerificacion()}
-                    className="px-2.5 py-1.5 bg-[#181818] text-white rounded text-[11px] font-medium inline-flex items-center gap-1.5"
+                    className="px-2.5 py-1.5 bg-[var(--color-texto-oscuro)] text-white rounded text-[11px] font-medium inline-flex items-center gap-1.5"
                   >
                     <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                    Ya verifiqué mi correo
+                    {t('auth.iVerifiedEmail')}
                   </button>
                   <button
                     type="button"
                     disabled={reenviandoVerificacion}
                     onClick={() => void handleReenviarVerificacion()}
-                    className="px-2.5 py-1.5 border border-[#181818]/25 bg-white text-[#181818] rounded text-[11px] font-medium"
+                    className="px-2.5 py-1.5 border border-[var(--color-texto-oscuro)]/25 bg-white text-[var(--color-texto-oscuro)] rounded text-[11px] font-medium"
                   >
-                    {reenviandoVerificacion ? 'Enviando...' : 'Reenviar enlace'}
+                    {reenviandoVerificacion ? t('auth.sending') : t('auth.resendLink')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleLogout()}
-                    className="px-2.5 py-1.5 text-[11px] text-[#55534D] hover:text-[#181818]"
+                    className="px-2.5 py-1.5 text-[11px] text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]"
                   >
-                    Usar otra cuenta
+                    {t('auth.useAnotherAccount')}
                   </button>
                 </div>
               )}
 
               {motivoRechazo === 'no_autorizado' &&
                 (correoRechazado || uidNoAutorizado) && (
-                  <div className="pt-2 border-t border-[#FECACA] space-y-2 text-[#181818]">
-                    <p className="text-[11px] text-[#55534D] leading-snug">
-                      Si eres tatuador del equipo, envía tu correo al dueño para que lo agregue en <strong className="text-[#181818]">Artistas y roles</strong> (no hace falta crear otra cuenta):
+                  <div className="pt-2 border-t border-[var(--color-error-borde)] space-y-2 text-[var(--color-texto-oscuro)]">
+                    <p className="text-[11px] text-[var(--color-texto-oscuro-suave)] leading-snug">
+                      {t('auth.unauthorizedHintPrefix')}
+                      <strong className="text-[var(--color-texto-oscuro)]">{t('auth.unauthorizedHintRole')}</strong>
+                      {t('auth.unauthorizedHintSuffix')}
                     </p>
                     {correoRechazado && (
                       <div className="flex items-center gap-2">
-                        <code className="flex-1 px-2 py-1 bg-white border border-[#181818]/15 rounded text-[11px] font-mono break-all select-all">
+                        <code className="flex-1 px-2 py-1 bg-white border border-[var(--color-texto-oscuro)]/15 rounded text-[11px] font-mono break-all select-all">
                           {correoRechazado}
                         </code>
                         <button
                           type="button"
                           onClick={() => copiarTexto(correoRechazado, 'correo')}
-                          className="px-2 py-1 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-[#E6DEC8] rounded text-[11px] font-medium text-[#181818] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                          className="px-2 py-1 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-[var(--color-papel)] rounded text-[11px] font-medium text-[var(--color-texto-oscuro)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                         >
                           {copiadoCampo === 'correo' ? (
-                            <Check className="w-3 h-3 text-[#166534]" aria-hidden="true" />
+                            <Check className="w-3 h-3 text-[var(--color-exito)]" aria-hidden="true" />
                           ) : (
                             <Copy className="w-3 h-3" aria-hidden="true" />
                           )}
-                          {copiadoCampo === 'correo' ? 'Copiado' : 'Correo'}
+                          {copiadoCampo === 'correo' ? t('common.copied') : t('common.email')}
                         </button>
                       </div>
                     )}
                     {uidNoAutorizado && (
                       <div className="flex items-center gap-2">
-                        <code className="flex-1 px-2 py-1 bg-white border border-[#181818]/15 rounded text-[11px] font-mono break-all select-all">
+                        <code className="flex-1 px-2 py-1 bg-white border border-[var(--color-texto-oscuro)]/15 rounded text-[11px] font-mono break-all select-all">
                           {uidNoAutorizado}
                         </code>
                         <button
                           type="button"
                           onClick={() => copiarTexto(uidNoAutorizado, 'uid')}
-                          className="px-2 py-1 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-[#E6DEC8] rounded text-[11px] font-medium text-[#181818] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                          className="px-2 py-1 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-[var(--color-papel)] rounded text-[11px] font-medium text-[var(--color-texto-oscuro)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                         >
                           {copiadoCampo === 'uid' ? (
-                            <Check className="w-3 h-3 text-[#166534]" aria-hidden="true" />
+                            <Check className="w-3 h-3 text-[var(--color-exito)]" aria-hidden="true" />
                           ) : (
                             <Copy className="w-3 h-3" aria-hidden="true" />
                           )}
-                          {copiadoCampo === 'uid' ? 'Copiado' : 'UID'}
+                          {copiadoCampo === 'uid' ? t('common.copied') : 'UID'}
                         </button>
                       </div>
                     )}
@@ -730,7 +731,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           )}
 
           {/* Selector de método de ingreso */}
-          <div className="grid grid-cols-2 p-1 rounded-[4px] bg-[#EFECE3] border border-[#181818]/10 text-xs font-medium">
+          <div className="grid grid-cols-2 p-1 rounded-[4px] bg-[var(--color-papel-crema)] border border-[var(--color-texto-oscuro)]/10 text-xs font-medium">
             <button
               type="button"
               onClick={() => {
@@ -740,11 +741,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               }}
               className={`py-1.5 rounded-[3px] transition-colors ${
                 metodoLogin === 'google'
-                  ? 'bg-white text-[#181818] shadow-sm'
-                  : 'text-[#55534D] hover:text-[#181818]'
+                  ? 'bg-white text-[var(--color-texto-oscuro)] shadow-sm'
+                  : 'text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]'
               }`}
             >
-              Google
+              {t('auth.tabGoogle')}
             </button>
             <button
               type="button"
@@ -755,48 +756,51 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               }}
               className={`py-1.5 rounded-[3px] transition-colors inline-flex items-center justify-center gap-1 ${
                 metodoLogin === 'correo'
-                  ? 'bg-white text-[#181818] shadow-sm'
-                  : 'text-[#55534D] hover:text-[#181818]'
+                  ? 'bg-white text-[var(--color-texto-oscuro)] shadow-sm'
+                  : 'text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]'
               }`}
             >
               <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-              Correo y clave
+              {t('auth.tabEmail')}
             </button>
           </div>
 
           {metodoLogin === 'google' ? (
             <div className="space-y-3">
-              <p className="text-xs text-[#55534D] leading-relaxed">
-                El sistema verifica tu correo en la base de datos y abre automáticamente tu cuenta de <strong className="text-[#181818]">Estudio</strong> o tu cuenta individual de <strong className="text-[#181818]">Tatuador</strong>.
+              <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
+                {t('auth.googleDescPrefix')}
+                <strong className="text-[var(--color-texto-oscuro)]">{t('auth.studioCardTitle')}</strong>
+                {t('auth.googleDescMid')}
+                <strong className="text-[var(--color-texto-oscuro)]">{t('auth.artistCardTitle')}</strong>.
               </p>
               <DinkyMotionButton
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={signingIn}
-                className="w-full py-2.5 px-4 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] disabled:opacity-60 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+                className="w-full py-2.5 px-4 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] disabled:opacity-60 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
               >
-                {signingIn ? 'Conectando...' : 'Iniciar sesión con Google'}
+                {signingIn ? t('auth.connecting') : t('auth.signInGoogle')}
               </DinkyMotionButton>
             </div>
           ) : (
             <form onSubmit={handleCorreoSubmit} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-medium text-[#55534D] mb-1">
-                  Correo electrónico
+                <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
+                  {t('common.email')}
                 </label>
                 <input
                   type="email"
                   required
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="tatuador@correo.com"
+                  placeholder={t('auth.emailPlaceholder')}
                   className="dinky-input-paper w-full px-3 py-2 text-sm"
                 />
               </div>
               {modoCorreo !== 'recuperar' && (
                 <div>
-                  <label className="block text-[11px] font-medium text-[#55534D] mb-1">
-                    Contraseña
+                  <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
+                    {t('common.password')}
                   </label>
                   <input
                     type="password"
@@ -804,7 +808,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     minLength={6}
                     value={passwordInput}
                     onChange={(e) => setPasswordInput(e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder={t('auth.passwordPlaceholder')}
                     className="dinky-input-paper w-full px-3 py-2 text-sm"
                   />
                 </div>
@@ -813,59 +817,59 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               <DinkyMotionButton
                 type="submit"
                 disabled={signingIn}
-                className="w-full py-2.5 px-4 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] disabled:opacity-60"
+                className="w-full py-2.5 px-4 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] disabled:opacity-60"
               >
                 {signingIn
-                  ? 'Procesando...'
+                  ? t('auth.processing')
                   : modoCorreo === 'entrar'
-                    ? 'Ingresar'
+                    ? t('auth.signIn')
                     : modoCorreo === 'crear'
-                      ? 'Crear y verificar correo'
-                      : 'Enviar enlace de recuperación'}
+                      ? t('auth.createAndVerify')
+                      : t('auth.sendResetLink')}
               </DinkyMotionButton>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#55534D]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--color-texto-oscuro-suave)]">
                 {modoCorreo === 'entrar' ? (
                   <>
                     <button
                       type="button"
                       onClick={() => setModoCorreo('crear')}
-                      className="underline hover:text-[#181818]"
+                      className="underline hover:text-[var(--color-texto-oscuro)]"
                     >
-                      Crear cuenta con correo
+                      {t('auth.createAccountLink')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setModoCorreo('recuperar')}
-                      className="underline hover:text-[#181818]"
+                      className="underline hover:text-[var(--color-texto-oscuro)]"
                     >
-                      Olvidé mi contraseña
+                      {t('auth.forgotPasswordLink')}
                     </button>
                   </>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setModoCorreo('entrar')}
-                    className="underline hover:text-[#181818]"
+                    className="underline hover:text-[var(--color-texto-oscuro)]"
                   >
-                    Ya tengo cuenta · Ingresar
+                    {t('auth.haveAccountLink')}
                   </button>
                 )}
               </div>
             </form>
           )}
 
-          <p className="text-[11px] text-center text-[#55534D] pt-2 border-t border-[#181818]/10 leading-snug">
-            ¿Eres cliente? No necesitas iniciar sesión aquí: usa el enlace de invitación que te envió tu tatuador.
+          <p className="text-[11px] text-center text-[var(--color-texto-oscuro-suave)] pt-2 border-t border-[var(--color-texto-oscuro)]/10 leading-snug">
+            {t('auth.clientNote')}
           </p>
 
           <DinkyMotionButton
             type="button"
             onClick={onVolverPublico}
-            className="w-full py-2.5 px-4 border border-[#181818]/20 bg-[#F4F1EA] text-xs font-medium text-[#181818] hover:bg-[#E6DEC8] rounded-[4px] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            className="w-full py-2.5 px-4 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] text-xs font-medium text-[var(--color-texto-oscuro)] hover:bg-[var(--color-papel)] rounded-[4px] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            Volver al portal público
+            {t('common.backToPublic')}
           </DinkyMotionButton>
         </motion.div>
       </div>

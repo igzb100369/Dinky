@@ -86,10 +86,10 @@ export const MetalBadge: React.FC<{
       : tono === 'alerta'
         ? 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.7)]'
         : tono === 'critico'
-          ? 'bg-[#E05254] shadow-[0_0_6px_rgba(224,82,84,0.75)]'
+          ? 'bg-[var(--color-acento-secundario-claro)] shadow-[0_0_6px_rgba(224,82,84,0.75)]'
           : tono === 'cobre'
-            ? 'bg-[#D4A373] shadow-[0_0_6px_rgba(212,163,115,0.65)]'
-            : 'bg-[#B8BCC2]';
+            ? 'bg-[var(--color-acento)] shadow-[0_0_6px_rgba(212,163,115,0.65)]'
+            : 'bg-[var(--color-texto-claro-suave)]';
 
   return (
     <span

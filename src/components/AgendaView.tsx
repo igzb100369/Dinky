@@ -25,6 +25,8 @@ import {
   TIPOS_BLOQUEO_AGENDA,
 } from '../types/dinky';
 import { formatearDuracionMinutos } from '../utils/finanzasHelpers';
+import { formatFecha } from '../utils/formatoRegional';
+import { useTranslation } from '../i18n';
 import {
   buscarClienteDeSesion,
   construirMapaClientes,
@@ -209,9 +211,11 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     });
   }, [modo, fechaCursor]);
 
+  const { regionLocale } = useTranslation();
+
   const tituloPeriodo = useMemo(() => {
     if (modo === 'mes') {
-      const txt = fechaCursor.toLocaleDateString('es-VE', {
+      const txt = formatFecha(fechaCursor, regionLocale, {
         month: 'long',
         year: 'numeric',
       });
@@ -220,15 +224,15 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     const inicio = inicioSemanaLunes(fechaCursor);
     const fin = new Date(inicio);
     fin.setDate(inicio.getDate() + 6);
-    return `${inicio.toLocaleDateString('es-VE', {
+    return `${formatFecha(inicio, regionLocale, {
       day: '2-digit',
       month: 'short',
-    })} — ${fin.toLocaleDateString('es-VE', {
+    })} — ${formatFecha(fin, regionLocale, {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
     })}`;
-  }, [modo, fechaCursor]);
+  }, [modo, fechaCursor, regionLocale]);
 
   const moverPeriodo = (delta: number) => {
     setFechaCursor((prev) => {
@@ -389,24 +393,24 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
 
   const fechaSeleccionadaLegible = useMemo(() => {
     const d = dateDesdeYmd(diaSeleccionado);
-    const txt = d.toLocaleDateString('es-VE', {
+    const txt = formatFecha(d, regionLocale, {
       weekday: 'long',
       day: '2-digit',
       month: 'long',
       year: 'numeric',
     });
     return txt.charAt(0).toUpperCase() + txt.slice(1);
-  }, [diaSeleccionado]);
+  }, [diaSeleccionado, regionLocale]);
 
   return (
     <div className="space-y-6">
       <section className="dinky-paper-sheet p-5 sm:p-6 space-y-5">
         <BinderClip />
 
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-[#181818]/15 pb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-[var(--color-texto-oscuro)]/15 pb-4">
           <div className="flex items-center gap-3 flex-wrap">
-            <CalendarIcon className="w-5 h-5 text-[#9E2A2B]" aria-hidden="true" />
-            <h2 className="font-heading text-xl font-semibold uppercase tracking-wide text-[#181818]">
+            <CalendarIcon className="w-5 h-5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
+            <h2 className="font-heading text-xl font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               {tituloPeriodo}
             </h2>
             <div className="inline-flex items-center gap-1 ml-1">
@@ -414,7 +418,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 type="button"
                 onClick={() => moverPeriodo(-1)}
                 aria-label="Periodo anterior"
-                className="p-1.5 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-[#E6DEC8] rounded-[4px] text-[#181818]"
+                className="p-1.5 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-[var(--color-papel)] rounded-[4px] text-[var(--color-texto-oscuro)]"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -425,7 +429,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                   setFechaCursor(h);
                   setDiaSeleccionado(hoyYmd);
                 }}
-                className="px-2.5 py-1.5 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-[#E6DEC8] rounded-[4px] text-xs font-medium text-[#181818]"
+                className="px-2.5 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-[var(--color-papel)] rounded-[4px] text-xs font-medium text-[var(--color-texto-oscuro)]"
               >
                 Hoy
               </button>
@@ -433,7 +437,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 type="button"
                 onClick={() => moverPeriodo(1)}
                 aria-label="Periodo siguiente"
-                className="p-1.5 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-[#E6DEC8] rounded-[4px] text-[#181818]"
+                className="p-1.5 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-[var(--color-papel)] rounded-[4px] text-[var(--color-texto-oscuro)]"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -444,15 +448,15 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             <div
               role="group"
               aria-label="Modo de calendario"
-              className="inline-flex rounded-[4px] border border-[#181818]/25 overflow-hidden bg-[#F4F1EA]"
+              className="inline-flex rounded-[4px] border border-[var(--color-texto-oscuro)]/25 overflow-hidden bg-[var(--color-papel-claro)]"
             >
               <button
                 type="button"
                 onClick={() => setModo('mes')}
                 className={`px-3 py-1.5 text-xs font-medium transition-colors ${
                   modo === 'mes'
-                    ? 'bg-[#181818] text-[#F5F5F3]'
-                    : 'text-[#181818] hover:bg-[#E6DEC8]'
+                    ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)]'
+                    : 'text-[var(--color-texto-oscuro)] hover:bg-[var(--color-papel)]'
                 }`}
               >
                 Mensual
@@ -462,8 +466,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 onClick={() => setModo('semana')}
                 className={`px-3 py-1.5 text-xs font-medium transition-colors ${
                   modo === 'semana'
-                    ? 'bg-[#181818] text-[#F5F5F3]'
-                    : 'text-[#181818] hover:bg-[#E6DEC8]'
+                    ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)]'
+                    : 'text-[var(--color-texto-oscuro)] hover:bg-[var(--color-papel)]'
                 }`}
               >
                 Semanal
@@ -473,7 +477,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             <DinkyMotionButton
               type="button"
               onClick={() => abrirFormBloqueo(diaSeleccionado)}
-              className="px-3.5 py-1.5 bg-[#181818] hover:bg-[#2A2C30] text-[#F5F5F3] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="px-3.5 py-1.5 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-borde)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               Crear bloqueo
@@ -481,7 +485,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#55534D]">
+        <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--color-texto-oscuro-suave)]">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" />
             Confirmada
@@ -491,11 +495,11 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             Pendiente (tentativa)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#9E2A2B]" />
+            <span className="w-2.5 h-2.5 rounded-sm bg-[var(--color-acento-secundario)]" />
             Bloqueo
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#6E7378]" />
+            <span className="w-2.5 h-2.5 rounded-sm bg-[var(--color-borde)]" />
             En proceso / Finalizada
           </span>
         </div>
@@ -503,28 +507,28 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         {mostrarFormBloqueo && (
           <form
             onSubmit={handleCrearBloqueo}
-            className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/20 space-y-3"
+            className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/20 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[#181818]">
+              <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
                 Nuevo bloqueo de agenda
               </h3>
               <button
                 type="button"
                 onClick={() => setMostrarFormBloqueo(false)}
-                className="text-xs text-[#55534D] hover:text-[#181818]"
+                className="text-xs text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]"
               >
                 Cancelar
               </button>
             </div>
             {errorBloqueo && (
-              <div className="p-2.5 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
+              <div className="p-2.5 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]">
                 {errorBloqueo}
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-[#55534D] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                   Fecha
                 </label>
                 <input
@@ -536,7 +540,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-[#55534D] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                   Hora inicio
                 </label>
                 <input
@@ -548,7 +552,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-[#55534D] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                   Hora fin
                 </label>
                 <input
@@ -560,7 +564,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-[#55534D] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                   Tipo
                 </label>
                 <select
@@ -579,7 +583,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
               </div>
               {esDueno && artistas.length > 0 && (
                 <div>
-                  <label className="block text-[11px] font-medium text-[#55534D] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                     Artista (opcional)
                   </label>
                   <select
@@ -597,7 +601,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 </div>
               )}
               <div className="sm:col-span-2 lg:col-span-4">
-                <label className="block text-[11px] font-medium text-[#55534D] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                   Motivo
                 </label>
                 <input
@@ -614,7 +618,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 <DinkyMotionButton
                   type="submit"
                   disabled={guardandoBloqueo}
-                  className="w-full px-3 py-1.5 bg-[#9E2A2B] hover:bg-[#7F1D1D] text-[#F5F5F3] text-xs font-medium rounded-[4px] disabled:opacity-60"
+                  className="w-full px-3 py-1.5 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] disabled:opacity-60"
                 >
                   {guardandoBloqueo ? 'Guardando...' : 'Guardar bloqueo'}
                 </DinkyMotionButton>
@@ -624,7 +628,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         )}
 
         {cargando ? (
-          <div className="h-72 bg-[#F4F1EA] border border-[#181818]/10 rounded-[4px] animate-pulse" />
+          <div className="h-72 bg-[var(--color-papel-claro)] border border-[var(--color-texto-oscuro)]/10 rounded-[4px] animate-pulse" />
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
             {/* Cuadrícula calendario */}
@@ -633,7 +637,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 {DIAS_SEMANA_CORTOS.map((dia) => (
                   <div
                     key={dia}
-                    className="text-center text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D] py-1"
+                    className="text-center text-[11px] font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro-suave)] py-1"
                   >
                     {dia}
                   </div>
@@ -656,22 +660,22 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                         modo === 'semana' ? 'min-h-[160px]' : 'min-h-[82px]'
                       } p-1.5 rounded-[4px] border text-left flex flex-col gap-1 transition-colors ${
                         seleccionado
-                          ? 'bg-[#E6DEC8] border-[#181818] ring-1 ring-[#181818]'
+                          ? 'bg-[var(--color-papel)] border-[var(--color-texto-oscuro)] ring-1 ring-[var(--color-texto-oscuro)]'
                           : celda.esMesActual
-                            ? 'bg-white/80 border-[#181818]/15 hover:bg-[#F4F1EA]'
-                            : 'bg-[#F4F1EA]/45 border-[#181818]/10 text-[#6E7378]'
+                            ? 'bg-white/80 border-[var(--color-texto-oscuro)]/15 hover:bg-[var(--color-papel-claro)]'
+                            : 'bg-[var(--color-papel-claro)]/45 border-[var(--color-texto-oscuro)]/10 text-[var(--color-borde)]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1 w-full">
                         <span
                           className={`text-[11px] font-mono tabular-nums font-semibold px-1 rounded ${
-                            esHoy ? 'bg-[#9E2A2B] text-white' : ''
+                            esHoy ? 'bg-[var(--color-acento-secundario)] text-white' : ''
                           }`}
                         >
                           {celda.date.getDate()}
                         </span>
                         {totalItems > 0 && (
-                          <span className="text-[10px] font-mono text-[#55534D] tabular-nums">
+                          <span className="text-[10px] font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums">
                             {totalItems}
                           </span>
                         )}
@@ -681,7 +685,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                         {bList.slice(0, modo === 'semana' ? 4 : 2).map((b) => (
                           <div
                             key={b.ID_bloqueo}
-                            className="px-1 py-0.5 rounded-[2px] bg-[#9E2A2B]/15 text-[#7F1D1D] text-[10px] truncate font-medium"
+                            className="px-1 py-0.5 rounded-[2px] bg-[var(--color-acento-secundario)]/15 text-[var(--color-acento-secundario-oscuro)] text-[10px] truncate font-medium"
                             title={`${b.Hora_inicio}-${b.Hora_fin} · ${b.Tipo}: ${b.Motivo}`}
                           >
                             {b.Hora_inicio} {b.Tipo}
@@ -697,7 +701,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 ? 'bg-emerald-600/15 text-emerald-900'
                                 : s.Estado === 'Pendiente'
                                   ? 'bg-amber-500/20 text-amber-900'
-                                  : 'bg-[#6E7378]/20 text-[#181818]';
+                                  : 'bg-[var(--color-borde)]/20 text-[var(--color-texto-oscuro)]';
                             return (
                               <div
                                 key={s.ID_sesion}
@@ -710,7 +714,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                             );
                           })}
                         {totalItems > (modo === 'semana' ? 10 : 3) && (
-                          <div className="text-[10px] text-[#55534D] pl-1">
+                          <div className="text-[10px] text-[var(--color-texto-oscuro-suave)] pl-1">
                             +{totalItems - (modo === 'semana' ? 10 : 3)} más
                           </div>
                         )}
@@ -722,18 +726,18 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             </div>
 
             {/* Panel lateral del día seleccionado */}
-            <aside className="xl:col-span-4 dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/20 space-y-4">
-              <div className="border-b border-[#181818]/15 pb-3">
-                <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+            <aside className="xl:col-span-4 dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/20 space-y-4">
+              <div className="border-b border-[var(--color-texto-oscuro)]/15 pb-3">
+                <div className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                   Detalle del día
                 </div>
-                <h3 className="text-sm font-semibold text-[#181818] mt-0.5">
+                <h3 className="text-sm font-semibold text-[var(--color-texto-oscuro)] mt-0.5">
                   {fechaSeleccionadaLegible}
                 </h3>
               </div>
 
               {errorHorario && (
-                <div className="p-2.5 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
+                <div className="p-2.5 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]">
                   {errorHorario}
                 </div>
               )}
@@ -743,10 +747,10 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                   role={avisoCalendar.tipo === 'ok' ? 'status' : 'alert'}
                   className={`p-2.5 border rounded-[4px] text-xs space-y-1 ${
                     avisoCalendar.tipo === 'ok'
-                      ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
+                      ? 'bg-[var(--color-exito-fondo)] border-[var(--color-exito-borde)] text-[var(--color-exito)]'
                       : avisoCalendar.tipo === 'error'
-                        ? 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
-                        : 'bg-[#FFFBEB] border-[#D97706] text-[#92400E]'
+                        ? 'bg-[var(--color-error-fondo)] border-[var(--color-error-borde)] text-[var(--color-error)]'
+                        : 'bg-[var(--color-advertencia-fondo)] border-[var(--color-advertencia-media)] text-[var(--color-advertencia)]'
                   }`}
                 >
                   <p>{avisoCalendar.texto}</p>
@@ -765,12 +769,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
               {/* Citas */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                  <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
                     Citas ({sesionesDia.length})
                   </span>
                 </div>
                 {sesionesDia.length === 0 ? (
-                  <p className="text-xs text-[#55534D]">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                     No hay citas registradas para este día.
                   </p>
                 ) : (
@@ -782,19 +786,19 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       return (
                         <li
                           key={s.ID_sesion}
-                          className="p-2.5 bg-white/85 border border-[#181818]/15 rounded-[4px] space-y-2"
+                          className="p-2.5 bg-white/85 border border-[var(--color-texto-oscuro)]/15 rounded-[4px] space-y-2"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="text-xs font-semibold text-[#181818] truncate">
+                              <div className="text-xs font-semibold text-[var(--color-texto-oscuro)] truncate">
                                 {cli?.Nombre ?? s.Correo_cliente}
                               </div>
-                              <div className="text-[11px] text-[#55534D] truncate">
+                              <div className="text-[11px] text-[var(--color-texto-oscuro-suave)] truncate">
                                 {s.Zona || 'Zona por definir'} ·{' '}
                                 <span className="font-mono">{s.ID_sesion}</span>
                               </div>
                               {s.Artista_ID && mapaArtistas.get(s.Artista_ID) && (
-                                <div className="text-[10px] text-[#7A4A2E]">
+                                <div className="text-[10px] text-[var(--color-cobre-oscuro)]">
                                   Artista: {mapaArtistas.get(s.Artista_ID)}
                                 </div>
                               )}
@@ -803,9 +807,9 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                           </div>
 
                           {editando ? (
-                            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#181818]/10">
+                            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[var(--color-texto-oscuro)]/10">
                               <div>
-                                <label className="block text-[10px] text-[#55534D] mb-0.5">
+                                <label className="block text-[10px] text-[var(--color-texto-oscuro-suave)] mb-0.5">
                                   Hora
                                 </label>
                                 <input
@@ -816,7 +820,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 />
                               </div>
                               <div>
-                                <label className="block text-[10px] text-[#55534D] mb-0.5">
+                                <label className="block text-[10px] text-[var(--color-texto-oscuro-suave)] mb-0.5">
                                   Duración (min)
                                 </label>
                                 <input
@@ -834,7 +838,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setEditandoSesionId(null)}
-                                  className="px-2 py-1 text-[11px] text-[#55534D] hover:text-[#181818]"
+                                  className="px-2 py-1 text-[11px] text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]"
                                 >
                                   Cancelar
                                 </button>
@@ -842,7 +846,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                   type="button"
                                   disabled={guardandoHorario}
                                   onClick={() => void guardarEdicionHorario(s.ID_sesion)}
-                                  className="px-2.5 py-1 bg-[#181818] text-white text-[11px] rounded-[4px] inline-flex items-center gap-1 disabled:opacity-60"
+                                  className="px-2.5 py-1 bg-[var(--color-texto-oscuro)] text-white text-[11px] rounded-[4px] inline-flex items-center gap-1 disabled:opacity-60"
                                 >
                                   <Save className="w-3 h-3" />
                                   {guardandoHorario ? 'Guardando...' : 'Guardar'}
@@ -850,7 +854,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                               </div>
                             </div>
                           ) : (
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#55534D] pt-1 border-t border-[#181818]/10">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--color-texto-oscuro-suave)] pt-1 border-t border-[var(--color-texto-oscuro)]/10">
                               <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                                 <Clock className="w-3 h-3" aria-hidden="true" />
                                 {hora} · {formatearDuracionMinutos(s.Duracion_estimada)}
@@ -859,14 +863,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => iniciarEdicionHorario(s)}
-                                  className="text-[#181818] underline hover:text-[#9E2A2B]"
+                                  className="text-[var(--color-texto-oscuro)] underline hover:text-[var(--color-acento-secundario)]"
                                 >
                                   Editar horario
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => onVerDetalleSesion(s.ID_sesion)}
-                                  className="inline-flex items-center gap-0.5 text-[#9E2A2B] font-medium hover:underline"
+                                  className="inline-flex items-center gap-0.5 text-[var(--color-acento-secundario)] font-medium hover:underline"
                                 >
                                   Abrir
                                   <ExternalLink className="w-3 h-3" />
@@ -882,35 +886,35 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
               </div>
 
               {/* Bloqueos */}
-              <div className="space-y-2 border-t border-[#181818]/15 pt-3">
-                <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818] block">
+              <div className="space-y-2 border-t border-[var(--color-texto-oscuro)]/15 pt-3">
+                <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)] block">
                   Bloqueos ({bloqueosDia.length})
                 </span>
                 {bloqueosDia.length === 0 ? (
-                  <p className="text-xs text-[#55534D]">Sin bloqueos este día.</p>
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)]">Sin bloqueos este día.</p>
                 ) : (
                   <ul className="space-y-2">
                     {bloqueosDia.map((b) => (
                       <li
                         key={b.ID_bloqueo}
-                        className="p-2.5 bg-[#FEF2F2]/80 border border-[#FECACA] rounded-[4px] flex items-start justify-between gap-2"
+                        className="p-2.5 bg-[var(--color-error-fondo)]/80 border border-[var(--color-error-borde)] rounded-[4px] flex items-start justify-between gap-2"
                       >
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <Ban className="w-3 h-3 text-[#9E2A2B] shrink-0" />
+                            <Ban className="w-3 h-3 text-[var(--color-acento-secundario)] shrink-0" />
                             <MetalBadge label={b.Tipo} tono="critico" />
-                            <span className="text-[11px] font-mono tabular-nums text-[#7F1D1D]">
+                            <span className="text-[11px] font-mono tabular-nums text-[var(--color-acento-secundario-oscuro)]">
                               {b.Hora_inicio}–{b.Hora_fin}
                             </span>
                           </div>
-                          <p className="text-xs text-[#181818]">{b.Motivo}</p>
+                          <p className="text-xs text-[var(--color-texto-oscuro)]">{b.Motivo}</p>
                         </div>
                         <button
                           type="button"
                           disabled={eliminandoId === b.ID_bloqueo}
                           onClick={() => void handleEliminarBloqueo(b.ID_bloqueo)}
                           aria-label="Eliminar bloqueo"
-                          className="p-1 text-[#991B1B] hover:bg-[#FEE2E2] rounded disabled:opacity-50"
+                          className="p-1 text-[var(--color-error)] hover:bg-[var(--color-error-borde)] rounded disabled:opacity-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -921,16 +925,16 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
               </div>
 
               {/* Horarios libres */}
-              <div className="space-y-2 border-t border-[#181818]/15 pt-3">
-                <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818] block">
+              <div className="space-y-2 border-t border-[var(--color-texto-oscuro)]/15 pt-3">
+                <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)] block">
                   Horarios libres ({horariosLibresDia.length})
                 </span>
-                <p className="text-[10px] text-[#55534D]">
+                <p className="text-[10px] text-[var(--color-texto-oscuro-suave)]">
                   Calculados entre {String(HORA_INICIO_JORNADA).padStart(2, '0')}:00 y{' '}
                   {HORA_FIN_JORNADA}:00 en franjas de 1 h.
                 </p>
                 {horariosLibresDia.length === 0 ? (
-                  <p className="text-xs text-[#9E2A2B] font-medium">
+                  <p className="text-xs text-[var(--color-acento-secundario)] font-medium">
                     No quedan franjas libres en este horario base.
                   </p>
                 ) : (
@@ -938,7 +942,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                     {horariosLibresDia.map((slot) => (
                       <span
                         key={slot}
-                        className="px-2 py-1 rounded-[4px] bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] font-mono tabular-nums text-[#166534]"
+                        className="px-2 py-1 rounded-[4px] bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] text-[11px] font-mono tabular-nums text-[var(--color-exito)]"
                       >
                         {slot}
                       </span>

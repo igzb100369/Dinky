@@ -1,6 +1,34 @@
 import { BRAND_CONFIG } from '../config/marca';
+import { formatFecha } from '../utils/formatoRegional';
 
-export type CategoriaServicioEstudio = 'promocion' | 'lienzo' | 'referido' | 'personalizado';
+export type CategoriaServicioEstudio = string;
+
+export interface CategoriaServicioConfig {
+  id: string;
+  nombre: string;
+  orden?: number;
+  activa?: boolean;
+  estudioId?: string;
+}
+
+export const CATEGORIAS_SERVICIO_DEFAULT: readonly CategoriaServicioConfig[] = [
+  { id: 'promocion', nombre: 'Promoción', orden: 0, activa: true },
+  { id: 'lienzo', nombre: 'Lienzo', orden: 1, activa: true },
+  { id: 'referido', nombre: 'Beneficio / Referido', orden: 2, activa: true },
+  { id: 'personalizado', nombre: 'Personalizado', orden: 3, activa: true },
+];
+
+export type EstadoVigenciaServicio = 'activo' | 'pausado' | 'vencido' | 'agotado';
+
+export interface EvaluacionVigenciaServicio {
+  estado: EstadoVigenciaServicio;
+  disponiblePublico: boolean;
+  etiqueta: string;
+  vencido: boolean;
+  agotado: boolean;
+  detalleFecha?: string;
+  textoCupos?: string;
+}
 
 export interface VariableServicioEstudio {
   clave: string;
@@ -11,12 +39,16 @@ export interface VariableServicioEstudio {
 
 export interface ServicioEstudioItem {
   id: string;
+  slug?: string;
   categoria: CategoriaServicioEstudio;
   codigo: string;
   titulo: string;
   subtitulo: string;
   destacado?: boolean;
   activo: boolean;
+  fechaVencimiento?: string;
+  cupoDisponible?: number;
+  cupoTotal?: number;
   imagenUrl?: string;
   precioEtiqueta: string;
   precioUsd?: number;
@@ -41,6 +73,7 @@ export interface CondicionesGeneralesServicios {
 export interface CatalogoServiciosEstudio {
   actualizadoEn: string;
   tasaBcvPublica?: number;
+  categorias?: CategoriaServicioConfig[];
   condicionesGenerales: CondicionesGeneralesServicios;
   servicios: ServicioEstudioItem[];
 }
@@ -51,6 +84,7 @@ export const PLANTILLA_SE_BUSCA_LIENZO_URL = '/assets/aistudio/1796713806248_862
 export const CATALOGO_SERVICIOS_DEFAULT: CatalogoServiciosEstudio = {
   actualizadoEn: '',
   tasaBcvPublica: 0,
+  categorias: CATEGORIAS_SERVICIO_DEFAULT.map((c) => ({ ...c })),
   condicionesGenerales: {
     notaPreciosBcv:
       'Precios en USD referencial. La deuda se mantiene en USD. Bloques por tanda según demanda.',
@@ -285,3 +319,281 @@ export const CATALOGO_SERVICIOS_DEFAULT: CatalogoServiciosEstudio = {
 export function clonarCatalogoServiciosDefault(): CatalogoServiciosEstudio {
   return JSON.parse(JSON.stringify(CATALOGO_SERVICIOS_DEFAULT)) as CatalogoServiciosEstudio;
 }
+
+export function normalizarCategoriaId(raw: string, fallback = 'categoria'): string {
+  const limpio = (raw ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^[_-]+|[_-]+$/g, '')
+    .slice(0, 40);
+  return limpio || fallback;
+}
+
+export function normalizarSlugServicio(raw: string, fallback = 'oferta'): string {
+  const limpio = (raw ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+  return limpio || fallback;
+}
+
+export function generarSlugUnicoServicio(titulo: string, id: string): string {
+  const idAlnum = (id || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const sufijo = idAlnum.slice(-5) || Math.random().toString(36).slice(2, 7);
+  const base = normalizarSlugServicio(titulo || 'oferta', 'oferta').slice(0, 48);
+  const limpio = base.replace(/-+$/g, '') || 'oferta';
+  if (limpio.endsWith(`-${sufijo}`)) return limpio.slice(0, 64);
+  return `${limpio}-${sufijo}`.slice(0, 64);
+}
+
+export function obtenerBaseUrlPromo(): string {
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/g, '');
+  }
+  const prefijoMarca = (BRAND_CONFIG.prefijoArchivo || BRAND_CONFIG.nombreCorto || 'estudio')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'estudio';
+  return `https://${prefijoMarca}.app`;
+}
+
+export function obtenerSlugServicio(
+  item: Pick<ServicioEstudioItem, 'id' | 'slug' | 'titulo'>,
+): string {
+  if (item.slug && item.slug.trim()) {
+    return normalizarSlugServicio(item.slug, normalizarSlugServicio(item.id, 'oferta'));
+  }
+  return normalizarSlugServicio(item.titulo || item.id, normalizarSlugServicio(item.id, 'oferta'));
+}
+
+export function construirUrlDirectaServicio(
+  item: Pick<ServicioEstudioItem, 'id' | 'slug' | 'titulo'>,
+  baseUrl?: string,
+): string {
+  const slug = obtenerSlugServicio(item);
+  const origin = (baseUrl && baseUrl.trim() ? baseUrl.trim() : obtenerBaseUrlPromo()).replace(
+    /\/+$/g,
+    '',
+  );
+  return `${origin}/promo/${encodeURIComponent(slug)}`;
+}
+
+export function construirMensajeWhatsAppPromo(
+  item: Pick<ServicioEstudioItem, 'id' | 'slug' | 'titulo' | 'precioEtiqueta'>,
+  url?: string,
+): string {
+  const urlFinal = url && url.trim() ? url.trim() : construirUrlDirectaServicio(item);
+  const precio = item.precioEtiqueta?.trim() ? ` (${item.precioEtiqueta.trim()})` : '';
+  return `Mira esta promo de ${BRAND_CONFIG.nombreCorto}: ${item.titulo}${precio} — ${urlFinal}`;
+}
+
+export function construirEnlaceWhatsAppPromo(
+  item: Pick<ServicioEstudioItem, 'id' | 'slug' | 'titulo' | 'precioEtiqueta'>,
+  url?: string,
+): string {
+  return `https://wa.me/?text=${encodeURIComponent(construirMensajeWhatsAppPromo(item, url))}`;
+}
+
+export function construirCategoriaServicioDocId(
+  estudioId: string,
+  categoriaId: string,
+): string {
+  const est = (estudioId || 'principal').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'principal';
+  const cat = normalizarCategoriaId(categoriaId, 'categoria').slice(0, 40);
+  return `${est}__${cat}`;
+}
+
+export function obtenerCategoriasCatalogo(
+  catalogo?: Pick<CatalogoServiciosEstudio, 'categorias'> | null,
+  opciones?: { soloActivas?: boolean },
+): CategoriaServicioConfig[] {
+  const soloActivas = opciones?.soloActivas === true;
+  const lista = catalogo?.categorias;
+  const base =
+    !Array.isArray(lista) || lista.length === 0
+      ? CATEGORIAS_SERVICIO_DEFAULT.map((c) => ({ ...c, activa: true }))
+      : [...lista]
+          .filter((c) => Boolean(c && typeof c.id === 'string' && c.id.trim()))
+          .map((c, idx) => ({
+            id: normalizarCategoriaId(c.id, `cat_${idx + 1}`),
+            nombre: (c.nombre ?? '').trim() || c.id,
+            orden:
+              typeof c.orden === 'number' && Number.isFinite(c.orden)
+                ? c.orden
+                : idx,
+            activa: c.activa !== false,
+            ...(typeof c.estudioId === 'string' && c.estudioId.trim()
+              ? { estudioId: c.estudioId.trim() }
+              : {}),
+          }))
+          .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+  return soloActivas ? base.filter((c) => c.activa !== false) : base;
+}
+
+export function obtenerNombreCategoria(
+  catalogo: Pick<CatalogoServiciosEstudio, 'categorias'> | null | undefined,
+  categoriaId: string,
+): string {
+  const encontradas = obtenerCategoriasCatalogo(catalogo);
+  const match = encontradas.find((c) => c.id === categoriaId);
+  if (match) return match.nombre;
+  const def = CATEGORIAS_SERVICIO_DEFAULT.find((c) => c.id === categoriaId);
+  return def ? def.nombre : categoriaId;
+}
+
+export function obtenerFechaHoyLocalIso(ahora = new Date()): string {
+  const y = ahora.getFullYear();
+  const m = String(ahora.getMonth() + 1).padStart(2, '0');
+  const d = String(ahora.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function formatearFechaCortaIso(fechaIso?: string): string {
+  if (!fechaIso || !/^\d{4}-\d{2}-\d{2}$/.test(fechaIso)) return '';
+  return formatFecha(fechaIso, undefined, {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+export function normalizarFechaVencimientoAIso(raw: unknown): string | undefined {
+  if (!raw) return undefined;
+  if (typeof raw === 'string') {
+    const limpio = raw.trim();
+    if (!limpio) return undefined;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(limpio)) return limpio;
+    const parsed = new Date(limpio);
+    if (!Number.isNaN(parsed.getTime())) {
+      return obtenerFechaHoyLocalIso(parsed);
+    }
+    return undefined;
+  }
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+    return obtenerFechaHoyLocalIso(raw);
+  }
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const parsed = new Date(raw);
+    return Number.isNaN(parsed.getTime()) ? undefined : obtenerFechaHoyLocalIso(parsed);
+  }
+  if (typeof raw === 'object') {
+    const obj = raw as { toDate?: () => Date; seconds?: number; _seconds?: number };
+    if (typeof obj.toDate === 'function') {
+      const d = obj.toDate();
+      if (d instanceof Date && !Number.isNaN(d.getTime())) {
+        return obtenerFechaHoyLocalIso(d);
+      }
+    }
+    const segs =
+      typeof obj.seconds === 'number'
+        ? obj.seconds
+        : typeof obj._seconds === 'number'
+          ? obj._seconds
+          : undefined;
+    if (segs !== undefined && Number.isFinite(segs)) {
+      const d = new Date(segs * 1000);
+      if (!Number.isNaN(d.getTime())) {
+        return obtenerFechaHoyLocalIso(d);
+      }
+    }
+  }
+  return undefined;
+}
+
+export function sumarDiasFechaIso(dias: number, baseIso = obtenerFechaHoyLocalIso()): string {
+  const [y, m, d] = /^\d{4}-\d{2}-\d{2}$/.test(baseIso)
+    ? baseIso.split('-').map(Number)
+    : obtenerFechaHoyLocalIso().split('-').map(Number);
+  const fecha = new Date(y, m - 1, d);
+  fecha.setDate(fecha.getDate() + Math.floor(dias));
+  return obtenerFechaHoyLocalIso(fecha);
+}
+
+export function formatearTextoCupos(
+  cupoDisponible?: number,
+  cupoTotal?: number,
+): string | null {
+  if (typeof cupoDisponible !== 'number' || !Number.isFinite(cupoDisponible)) {
+    return null;
+  }
+  const disp = Math.max(0, Math.floor(cupoDisponible));
+  if (disp === 0) return 'Agotado';
+  const tieneTotal =
+    typeof cupoTotal === 'number' && Number.isFinite(cupoTotal) && cupoTotal > 0;
+  if (tieneTotal) {
+    const tot = Math.max(disp, Math.floor(cupoTotal as number));
+    return disp === 1
+      ? `Queda 1 de ${tot} cupos`
+      : `Quedan ${disp} de ${tot} cupos`;
+  }
+  return disp === 1 ? 'Queda 1 cupo' : `Quedan ${disp} cupos`;
+}
+
+export function evaluarEstadoVigenciaServicio(
+  item: Pick<ServicioEstudioItem, 'activo' | 'fechaVencimiento' | 'cupoDisponible' | 'cupoTotal'>,
+  hoyIso = obtenerFechaHoyLocalIso(),
+): EvaluacionVigenciaServicio {
+  const fechaVenc = normalizarFechaVencimientoAIso(item.fechaVencimiento) ?? '';
+  const vencido = /^\d{4}-\d{2}-\d{2}$/.test(fechaVenc) && fechaVenc < hoyIso;
+  const tieneCupo =
+    typeof item.cupoDisponible === 'number' &&
+    Number.isFinite(item.cupoDisponible);
+  const agotado = tieneCupo && (item.cupoDisponible as number) <= 0;
+  const detalleFecha = fechaVenc ? formatearFechaCortaIso(fechaVenc) : undefined;
+  const textoCupos = tieneCupo
+    ? (formatearTextoCupos(item.cupoDisponible, item.cupoTotal) ?? undefined)
+    : undefined;
+
+  if (vencido) {
+    return {
+      estado: 'vencido',
+      disponiblePublico: false,
+      etiqueta: 'Vencido',
+      vencido: true,
+      agotado,
+      detalleFecha,
+      textoCupos,
+    };
+  }
+  if (agotado) {
+    return {
+      estado: 'agotado',
+      disponiblePublico: false,
+      etiqueta: 'Agotado',
+      vencido: false,
+      agotado: true,
+      detalleFecha,
+      textoCupos,
+    };
+  }
+  if (item.activo === false) {
+    return {
+      estado: 'pausado',
+      disponiblePublico: false,
+      etiqueta: 'Pausado',
+      vencido: false,
+      agotado: false,
+      detalleFecha,
+      textoCupos,
+    };
+  }
+  return {
+    estado: 'activo',
+    disponiblePublico: true,
+    etiqueta: 'Visible',
+    vencido: false,
+    agotado: false,
+    detalleFecha,
+    textoCupos,
+  };
+}
+

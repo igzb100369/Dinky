@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BRAND_CONFIG } from '../config/marca';
 import { Check, ExternalLink, Instagram, MapPin, X } from 'lucide-react';
 import { type PerfilInvitacion } from '../types/dinky';
@@ -66,6 +66,17 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
   const [fotoAmpliada, setFotoAmpliada] = useState<string | null>(null);
   const [mostrarTodasFotos, setMostrarTodasFotos] = useState(false);
 
+  useEffect(() => {
+    if (!fotoAmpliada) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFotoAmpliada(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [fotoAmpliada]);
+
   const nombre = perfil?.Nombre_publico?.trim() || nombreFallback;
   const estudio = perfil?.Nombre_estudio?.trim() || estudioFallback;
   const instagramRaw = (perfil?.Instagram || instagramFallback || '').trim();
@@ -131,15 +142,15 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
     <div
       className={`rounded-[4px] border p-4 sm:p-5 space-y-3.5 text-left ${
         esOscuro
-          ? 'bg-[#141517]/90 border-white/15 text-[#F4F1EA]'
-          : 'dinky-paper-inset border-[#181818]/15 text-[#181818]'
+          ? 'bg-[var(--color-fondo-oscuro)]/90 border-white/15 text-[var(--color-papel-claro)]'
+          : 'dinky-paper-inset border-[var(--color-texto-oscuro)]/15 text-[var(--color-texto-oscuro)]'
       }`}
     >
       {/* Encabezado "Conoce a tu tatuador" + estado en vivo */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           className={`text-[10px] font-heading uppercase tracking-[0.16em] ${
-            esOscuro ? 'text-[#D4A373]' : 'text-[#9E2A2B]'
+            esOscuro ? 'text-[var(--color-acento)]' : 'text-[var(--color-acento-secundario)]'
           }`}
         >
           Conoce a tu tatuador
@@ -169,11 +180,11 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
                 className={
                   hayCoincidenciaExacta
                     ? esOscuro
-                      ? 'text-[#D4A373] font-medium'
-                      : 'text-[#9E2A2B] font-medium'
+                      ? 'text-[var(--color-acento)] font-medium'
+                      : 'text-[var(--color-acento-secundario)] font-medium'
                     : esOscuro
-                      ? 'text-[#B8BCC2]'
-                      : 'text-[#55534D]'
+                      ? 'text-[var(--color-texto-claro-suave)]'
+                      : 'text-[var(--color-texto-oscuro-suave)]'
                 }
               >
                 {hayCoincidenciaExacta
@@ -185,7 +196,7 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
                   type="button"
                   onClick={() => setMostrarTodasFotos((prev) => !prev)}
                   className={`underline font-medium ${
-                    esOscuro ? 'text-[#F4F1EA]/80 hover:text-white' : 'text-[#181818] hover:text-[#9E2A2B]'
+                    esOscuro ? 'text-[var(--color-papel-claro)]/80 hover:text-white' : 'text-[var(--color-texto-oscuro)] hover:text-[var(--color-acento-secundario)]'
                   }`}
                 >
                   {mostrarTodasFotos
@@ -210,10 +221,10 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
                 key={`${item.etiqueta}-${idx}`}
                 type="button"
                 onClick={() => setFotoAmpliada(item.src)}
-                className={`group relative aspect-square overflow-hidden rounded-[4px] border focus:outline-none focus:ring-2 focus:ring-[#D4A373] ${
+                className={`group relative aspect-square overflow-hidden rounded-[4px] border focus:outline-none focus:ring-2 focus:ring-[var(--color-acento)] ${
                   esOscuro
                     ? 'border-white/15 bg-black/20'
-                    : 'border-[#181818]/15 bg-[#EFECE3]'
+                    : 'border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-crema)]'
                 }`}
                 aria-label={`Ampliar trabajo ${item.etiqueta} ${idx + 1} de ${nombre}`}
               >
@@ -223,7 +234,7 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
                 {item.etiqueta && item.etiqueta !== 'General' && (
-                  <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-[2px] bg-black/70 text-[9px] font-semibold tracking-wide text-[#F4F1EA] uppercase">
+                  <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-[2px] bg-black/70 text-[9px] font-semibold tracking-wide text-[var(--color-papel-claro)] uppercase">
                     {item.etiqueta}
                   </span>
                 )}
@@ -238,14 +249,14 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
         <div className="space-y-1 min-w-0">
           <div
             className={`text-sm sm:text-base font-semibold leading-snug ${
-              esOscuro ? 'text-[#F5F5F3]' : 'text-[#181818]'
+              esOscuro ? 'text-[var(--color-texto-claro)]' : 'text-[var(--color-texto-oscuro)]'
             }`}
           >
             {nombre}
             {estudio && estudio.toLowerCase() !== nombre.toLowerCase() && (
               <span
                 className={`font-normal text-xs ml-1.5 ${
-                  esOscuro ? 'text-[#B8BCC2]' : 'text-[#55534D]'
+                  esOscuro ? 'text-[var(--color-texto-claro-suave)]' : 'text-[var(--color-texto-oscuro-suave)]'
                 }`}
               >
                 · {estudio}
@@ -255,7 +266,7 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
           {especialidad && (
             <div
               className={`text-xs font-medium ${
-                esOscuro ? 'text-[#D4A373]' : 'text-[#9E2A2B]'
+                esOscuro ? 'text-[var(--color-acento)]' : 'text-[var(--color-acento-secundario)]'
               }`}
             >
               Especialidad: {especialidad}
@@ -264,7 +275,7 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
           {ubicacion && (
             <div
               className={`inline-flex items-center gap-1 text-xs ${
-                esOscuro ? 'text-[#B8BCC2]' : 'text-[#55534D]'
+                esOscuro ? 'text-[var(--color-texto-claro-suave)]' : 'text-[var(--color-texto-oscuro-suave)]'
               }`}
             >
               <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -274,7 +285,7 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
           {bio && (
             <p
               className={`text-xs leading-relaxed pt-0.5 max-w-xl ${
-                esOscuro ? 'text-[#E6DEC8]/90' : 'text-[#3A3832]'
+                esOscuro ? 'text-[var(--color-papel)]/90' : 'text-[var(--color-borde-oscuro)]'
               }`}
             >
               {bio}
@@ -290,8 +301,8 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
               rel="noopener noreferrer"
               className={`px-3 py-1.5 rounded-[4px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                 esOscuro
-                  ? 'border-white/25 bg-white/10 hover:bg-white/20 text-[#F5F5F3]'
-                  : 'border-[#181818]/20 bg-white hover:bg-[#F4F1EA] text-[#181818]'
+                  ? 'border-white/25 bg-white/10 hover:bg-white/20 text-[var(--color-texto-claro)]'
+                  : 'border-[var(--color-texto-oscuro)]/20 bg-white hover:bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro)]'
               }`}
             >
               <Instagram className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -305,8 +316,8 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
               rel="noopener noreferrer"
               className={`px-3 py-1.5 rounded-[4px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                 esOscuro
-                  ? 'border-[#D4A373]/45 bg-[#D4A373]/15 hover:bg-[#D4A373]/25 text-[#F4E6D0]'
-                  : 'border-[#9E2A2B]/30 bg-[#FAF0EE] hover:bg-[#F5E1DC] text-[#9E2A2B]'
+                  ? 'border-[var(--color-acento)]/45 bg-[var(--color-acento)]/15 hover:bg-[var(--color-acento)]/25 text-[var(--color-acento-suave)]'
+                  : 'border-[var(--color-acento-secundario)]/30 bg-[var(--color-acento-secundario-fondo)] hover:bg-[var(--color-acento-secundario-fondo)] text-[var(--color-acento-secundario)]'
               }`}
             >
               <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -320,14 +331,14 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
       {(estilosTrabaja.length > 0 || estilosNoTrabaja.length > 0) && (
         <div
           className={`pt-3 border-t space-y-2 ${
-            esOscuro ? 'border-white/10' : 'border-[#181818]/12'
+            esOscuro ? 'border-white/10' : 'border-[var(--color-texto-oscuro)]/12'
           }`}
         >
           {estilosTrabaja.length > 0 && (
             <div className="space-y-1">
               <div
                 className={`text-[10px] font-heading uppercase tracking-[0.14em] ${
-                  esOscuro ? 'text-[#86EFAC]' : 'text-[#166534]'
+                  esOscuro ? 'text-[var(--color-exito-claro)]' : 'text-[var(--color-exito)]'
                 }`}
               >
                 Estilos que trabaja
@@ -338,8 +349,8 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
                     key={est}
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border text-[11px] font-medium ${
                       esOscuro
-                        ? 'border-[#4ADE80]/30 bg-[#14532D]/40 text-[#DCFCE7]'
-                        : 'border-[#166534]/25 bg-[#F0FDF4] text-[#166534]'
+                        ? 'border-[var(--color-exito-claro)]/30 bg-[var(--color-exito-oscuro)]/40 text-[var(--color-exito-borde)]'
+                        : 'border-[var(--color-exito)]/25 bg-[var(--color-exito-fondo)] text-[var(--color-exito)]'
                     }`}
                   >
                     <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -354,7 +365,7 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
             <div className="space-y-1">
               <div
                 className={`text-[10px] font-heading uppercase tracking-[0.14em] ${
-                  esOscuro ? 'text-[#B8BCC2]' : 'text-[#55534D]'
+                  esOscuro ? 'text-[var(--color-texto-claro-suave)]' : 'text-[var(--color-texto-oscuro-suave)]'
                 }`}
               >
                 No realiza
@@ -365,8 +376,8 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
                     key={est}
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border text-[11px] ${
                       esOscuro
-                        ? 'border-white/15 bg-white/5 text-[#B8BCC2] line-through decoration-white/30'
-                        : 'border-[#181818]/15 bg-[#EFECE3] text-[#55534D] line-through decoration-[#181818]/30'
+                        ? 'border-white/15 bg-white/5 text-[var(--color-texto-claro-suave)] line-through decoration-white/30'
+                        : 'border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-crema)] text-[var(--color-texto-oscuro-suave)] line-through decoration-[var(--color-texto-oscuro)]/30'
                     }`}
                   >
                     <X className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -383,12 +394,12 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
       {(modalidadesServicio.length > 0 || condicionesPublicas) && (
         <div
           className={`pt-3 border-t space-y-2 ${
-            esOscuro ? 'border-white/10' : 'border-[#181818]/12'
+            esOscuro ? 'border-white/10' : 'border-[var(--color-texto-oscuro)]/12'
           }`}
         >
           <div
             className={`text-[10px] font-heading uppercase tracking-[0.14em] ${
-              esOscuro ? 'text-[#D4A373]' : 'text-[#9E2A2B]'
+              esOscuro ? 'text-[var(--color-acento)]' : 'text-[var(--color-acento-secundario)]'
             }`}
           >
             Modalidad y condiciones de servicio
@@ -400,8 +411,8 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
                   key={mod}
                   className={`px-2 py-0.5 rounded-[3px] border text-[11px] font-medium ${
                     esOscuro
-                      ? 'border-[#D4A373]/30 bg-[#D4A373]/10 text-[#F4E6D0]'
-                      : 'border-[#181818]/15 bg-white text-[#181818]'
+                      ? 'border-[var(--color-acento)]/30 bg-[var(--color-acento)]/10 text-[var(--color-acento-suave)]'
+                      : 'border-[var(--color-texto-oscuro)]/15 bg-white text-[var(--color-texto-oscuro)]'
                   }`}
                 >
                   {mod}
@@ -412,7 +423,7 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
           {condicionesPublicas && (
             <p
               className={`text-xs leading-relaxed ${
-                esOscuro ? 'text-[#E6DEC8]/85' : 'text-[#3A3832]'
+                esOscuro ? 'text-[var(--color-papel)]/85' : 'text-[var(--color-borde-oscuro)]'
               }`}
             >
               {condicionesPublicas}
@@ -449,14 +460,14 @@ export const TatuadorBannerCard: React.FC<TatuadorBannerCardProps> = ({
               type="button"
               onClick={() => setFotoAmpliada(null)}
               aria-label="Cerrar imagen"
-              className="absolute -top-10 right-0 p-1.5 text-white/90 hover:text-white rounded"
+              className="absolute -top-11 right-0 p-1.5 min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-white/90 hover:text-white rounded"
             >
               <X className="w-6 h-6" aria-hidden="true" />
             </button>
             <img
               src={fotoAmpliada}
               alt={`Trabajo ampliado de ${nombre}`}
-              className="w-full max-h-[80vh] object-contain rounded-[4px] border border-white/20 bg-[#141517]"
+              className="w-full max-h-[80vh] object-contain rounded-[4px] border border-white/20 bg-[var(--color-fondo-oscuro)]"
             />
           </div>
         </div>

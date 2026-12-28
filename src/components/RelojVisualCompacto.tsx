@@ -47,43 +47,43 @@ export function clasesBadgeEstadoLaboral(
   if (tema === 'oscuro') {
     switch (id) {
       case 'activo':
-        return 'border-[#4ADE80]/40 bg-[#14532D]/50 text-[#DCFCE7]';
+        return 'border-[var(--color-exito-claro)]/40 bg-[var(--color-exito-oscuro)]/50 text-[var(--color-exito-borde)]';
       case 'en_sesion':
-        return 'border-[#F87171]/45 bg-[#7F1D1D]/55 text-[#FEE2E2]';
+        return 'border-[var(--color-error-claro)]/45 bg-[var(--color-acento-secundario-oscuro)]/55 text-[var(--color-error-borde)]';
       case 'en_diseno':
-        return 'border-[#D4A373]/45 bg-[#78350F]/45 text-[#FEF3C7]';
+        return 'border-[var(--color-acento)]/45 bg-[var(--color-advertencia-oscuro)]/45 text-[var(--color-advertencia-fondo)]';
       case 'en_espera':
-        return 'border-[#FBBF24]/40 bg-[#713F12]/45 text-[#FEF9C3]';
+        return 'border-[var(--color-advertencia-claro)]/40 bg-[var(--color-advertencia-oscuro)]/45 text-[var(--color-advertencia-fondo)]';
       case 'inactivo':
-        return 'border-white/20 bg-white/10 text-[#B8BCC2]';
+        return 'border-white/20 bg-white/10 text-[var(--color-texto-claro-suave)]';
     }
   }
   switch (id) {
     case 'activo':
-      return 'border-[#166534]/35 bg-[#F0FDF4] text-[#166534]';
+      return 'border-[var(--color-exito)]/35 bg-[var(--color-exito-fondo)] text-[var(--color-exito)]';
     case 'en_sesion':
-      return 'border-[#9E2A2B]/35 bg-[#FEF2F2] text-[#9E2A2B]';
+      return 'border-[var(--color-acento-secundario)]/35 bg-[var(--color-error-fondo)] text-[var(--color-acento-secundario)]';
     case 'en_diseno':
-      return 'border-[#92400E]/30 bg-[#FFFBEB] text-[#92400E]';
+      return 'border-[var(--color-advertencia)]/30 bg-[var(--color-advertencia-fondo)] text-[var(--color-advertencia)]';
     case 'en_espera':
-      return 'border-[#B45309]/30 bg-[#FFFBEB] text-[#78350F]';
+      return 'border-[var(--color-advertencia)]/30 bg-[var(--color-advertencia-fondo)] text-[var(--color-advertencia-oscuro)]';
     case 'inactivo':
-      return 'border-[#181818]/20 bg-[#EFECE3] text-[#55534D]';
+      return 'border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-crema)] text-[var(--color-texto-oscuro-suave)]';
   }
 }
 
 export function colorPuntoEstadoLaboral(estado?: EstadoLaboralArtista): string {
   switch (estado ?? 'activo') {
     case 'activo':
-      return 'bg-[#16A34A]';
+      return 'bg-[var(--color-exito)]';
     case 'en_sesion':
-      return 'bg-[#DC2626]';
+      return 'bg-[var(--color-error-intenso)]';
     case 'en_diseno':
-      return 'bg-[#D97706]';
+      return 'bg-[var(--color-advertencia-media)]';
     case 'en_espera':
-      return 'bg-[#CA8A04]';
+      return 'bg-[var(--color-advertencia-media)]';
     case 'inactivo':
-      return 'bg-[#737373]';
+      return 'bg-[var(--color-texto-terciario)]';
   }
 }
 
@@ -129,8 +129,8 @@ export const RelojVisualCompacto: React.FC<RelojVisualCompactoProps> = ({
     <div
       className={`flex items-center gap-3 rounded-[4px] border p-2.5 ${
         esOscuro
-          ? 'bg-white/[0.04] border-white/15 text-[#F4F1EA]'
-          : 'bg-white/80 border-[#181818]/15 text-[#181818]'
+          ? 'bg-white/[0.04] border-white/15 text-[var(--color-papel-claro)]'
+          : 'bg-white/80 border-[var(--color-texto-oscuro)]/15 text-[var(--color-texto-oscuro)]'
       }`}
     >
       <svg
@@ -225,12 +225,12 @@ export const RelojVisualCompacto: React.FC<RelojVisualCompactoProps> = ({
                 className={`px-1.5 py-0.5 rounded-[2px] text-[9px] font-semibold border ${
                   activo
                     ? esOscuro
-                      ? 'bg-[#D4A373]/25 border-[#D4A373]/50 text-[#F4E6D0]'
-                      : 'bg-[#181818] border-[#181818] text-[#F4F1EA]'
+                      ? 'bg-[var(--color-acento)]/25 border-[var(--color-acento)]/50 text-[var(--color-acento-suave)]'
+                      : 'bg-[var(--color-texto-oscuro)] border-[var(--color-texto-oscuro)] text-[var(--color-papel-claro)]'
                     : esOscuro
                       ? 'bg-transparent border-white/10 text-white/30'
-                      : 'bg-transparent border-[#181818]/10 text-[#55534D]/45'
-                } ${esHoy ? 'ring-1 ring-[#9E2A2B]' : ''}`}
+                      : 'bg-transparent border-[var(--color-texto-oscuro)]/10 text-[var(--color-texto-oscuro-suave)]/45'
+                } ${esHoy ? 'ring-1 ring-[var(--color-acento-secundario)]' : ''}`}
               >
                 {letra}
               </span>

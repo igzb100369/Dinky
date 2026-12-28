@@ -132,7 +132,7 @@ export const RitualEscenaLayer: React.FC<{
       className="no-print pointer-events-none fixed inset-0 overflow-hidden z-0"
     >
       {/* Capa base oscura con textura sutil */}
-      <div className="absolute inset-0 bg-[#141517]" />
+      <div className="absolute inset-0 bg-[var(--color-fondo-oscuro)]" />
       <div
         className="absolute inset-0 opacity-65"
         style={{

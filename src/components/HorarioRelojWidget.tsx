@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BRAND_CONFIG } from '../config/marca';
+import { formatHora } from '../utils/formatoRegional';
+import { useTranslation } from '../i18n';
 import {
   AlertCircle,
   ChevronDown,
@@ -105,6 +107,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
   onTurnosActualizados,
   onEnlaceEstadoSync,
 }) => {
+  const { regionLocale } = useTranslation();
   const [borrador, setBorrador] = useState<HorarioArtista>(() => ({
     ...(horarioInicial ?? horarioPorDefecto(artistaUid)),
     Estado_laboral: horarioInicial?.Estado_laboral ?? 'activo',
@@ -334,7 +337,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
   const puntoInicio = polarACartesiano(cx, cy, rArco, estadoHorario.minutosInicio);
   const puntoFin = polarACartesiano(cx, cy, rArco, estadoHorario.minutosFin);
   const agujaAhora = polarACartesiano(cx, cy, 56, estadoHorario.minutosAhora);
-  const horaActualTexto = ahora.toLocaleTimeString('es-VE', {
+  const horaActualTexto = formatHora(ahora, regionLocale, {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -352,8 +355,8 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
   return (
     <div className="dinky-paper-inset p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
-          <Clock className="w-3.5 h-3.5 text-[#9E2A2B] shrink-0" aria-hidden="true" />
+        <div className="flex items-center gap-2 text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
+          <Clock className="w-3.5 h-3.5 text-[var(--color-acento-secundario)] shrink-0" aria-hidden="true" />
           <span>Reloj único · Estado y horario</span>
         </div>
         <span
@@ -372,7 +375,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
 
       {/* Selector de estado laboral en vivo (cualquier estado en laburo mantiene activo el enlace) */}
       <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#55534D]">
+        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[var(--color-texto-oscuro-suave)]">
           <span className="font-medium">Estado en vivo</span>
           <span className="text-[10px]">
             {metaEstado.enLaburo
@@ -393,7 +396,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
                 className={`px-2.5 py-1.5 rounded-[4px] border text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 ${
                   seleccionado
                     ? clasesBadgeEstadoLaboral(op.id, 'papel') + ' ring-1 ring-current/30'
-                    : 'bg-white/80 border-[#181818]/15 text-[#55534D] hover:bg-white hover:text-[#181818]'
+                    : 'bg-white/80 border-[var(--color-texto-oscuro)]/15 text-[var(--color-texto-oscuro-suave)] hover:bg-white hover:text-[var(--color-texto-oscuro)]'
                 }`}
               >
                 <span
@@ -472,7 +475,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
               x={cx}
               y={18}
               textAnchor="middle"
-              className="fill-[#55534D] font-mono"
+              className="fill-[var(--color-texto-oscuro-suave)] font-mono"
               fontSize="9.5"
               fontWeight="600"
             >
@@ -482,7 +485,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
               x={186}
               y={cy + 3}
               textAnchor="middle"
-              className="fill-[#55534D] font-mono"
+              className="fill-[var(--color-texto-oscuro-suave)] font-mono"
               fontSize="9.5"
               fontWeight="600"
             >
@@ -492,7 +495,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
               x={cx}
               y={191}
               textAnchor="middle"
-              className="fill-[#55534D] font-mono"
+              className="fill-[var(--color-texto-oscuro-suave)] font-mono"
               fontSize="9.5"
               fontWeight="600"
             >
@@ -502,7 +505,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
               x={14}
               y={cy + 3}
               textAnchor="middle"
-              className="fill-[#55534D] font-mono"
+              className="fill-[var(--color-texto-oscuro-suave)] font-mono"
               fontSize="9.5"
               fontWeight="600"
             >
@@ -545,7 +548,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
             <circle cx={cx} cy={cy} r={1.8} fill="#F4F1EA" />
           </svg>
           <div className="pointer-events-none absolute inset-x-0 bottom-[52px] text-center">
-            <span className="font-mono text-[11px] font-bold text-[#181818] bg-[#FAF8F3]/90 px-1.5 py-0.5 rounded-[3px] tabular-nums">
+            <span className="font-mono text-[11px] font-bold text-[var(--color-texto-oscuro)] bg-[var(--color-papel-suave)]/90 px-1.5 py-0.5 rounded-[3px] tabular-nums">
               {horaActualTexto}
             </span>
           </div>
@@ -554,7 +557,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
         <div className="flex-1 min-w-0 w-full space-y-3">
           {/* Días de la semana */}
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium text-[#55534D]">
+            <div className="text-[11px] font-medium text-[var(--color-texto-oscuro-suave)]">
               Días de la semana activos
             </div>
             <div className="grid grid-cols-7 gap-1">
@@ -570,15 +573,15 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
                     onClick={() => toggleDia(idx)}
                     className={`relative h-8 rounded-[4px] text-xs font-semibold transition-colors border ${
                       activo
-                        ? 'bg-[#181818] text-[#F4F1EA] border-[#181818]'
-                        : 'bg-white/75 text-[#55534D] border-[#181818]/20 hover:bg-white'
+                        ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-papel-claro)] border-[var(--color-texto-oscuro)]'
+                        : 'bg-white/75 text-[var(--color-texto-oscuro-suave)] border-[var(--color-texto-oscuro)]/20 hover:bg-white'
                     }`}
                   >
                     {letra}
                     {esHoy && (
                       <span
                         aria-hidden="true"
-                        className="absolute bottom-0.5 inset-x-2 h-[2px] rounded-full bg-[#9E2A2B]"
+                        className="absolute bottom-0.5 inset-x-2 h-[2px] rounded-full bg-[var(--color-acento-secundario)]"
                       />
                     )}
                   </button>
@@ -590,7 +593,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
           {/* Franja horaria */}
           <div className="grid grid-cols-2 gap-2">
             <label className="block space-y-1">
-              <span className="text-[11px] text-[#55534D]">Desde</span>
+              <span className="text-[11px] text-[var(--color-texto-oscuro-suave)]">Desde</span>
               <input
                 type="time"
                 value={borrador.Hora_inicio}
@@ -599,11 +602,11 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
                   setMensaje(null);
                   setBorrador((prev) => ({ ...prev, Hora_inicio: e.target.value }));
                 }}
-                className="w-full px-2.5 py-1.5 text-xs font-mono bg-white/90 border border-[#181818]/20 rounded-[4px] text-[#181818]"
+                className="w-full px-2.5 py-1.5 text-xs font-mono bg-white/90 border border-[var(--color-texto-oscuro)]/20 rounded-[4px] text-[var(--color-texto-oscuro)]"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-[11px] text-[#55534D]">Hasta</span>
+              <span className="text-[11px] text-[var(--color-texto-oscuro-suave)]">Hasta</span>
               <input
                 type="time"
                 value={borrador.Hora_fin}
@@ -612,13 +615,13 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
                   setMensaje(null);
                   setBorrador((prev) => ({ ...prev, Hora_fin: e.target.value }));
                 }}
-                className="w-full px-2.5 py-1.5 text-xs font-mono bg-white/90 border border-[#181818]/20 rounded-[4px] text-[#181818]"
+                className="w-full px-2.5 py-1.5 text-xs font-mono bg-white/90 border border-[var(--color-texto-oscuro)]/20 rounded-[4px] text-[var(--color-texto-oscuro)]"
               />
             </label>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-1.5 text-[11px] text-[#55534D] cursor-pointer select-none">
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--color-texto-oscuro-suave)] cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={borrador.Sincronizar_invitacion}
@@ -629,7 +632,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
                     Sincronizar_invitacion: e.target.checked,
                   }));
                 }}
-                className="rounded border-[#181818]/30 text-[#9E2A2B]"
+                className="rounded border-[var(--color-texto-oscuro)]/30 text-[var(--color-acento-secundario)]"
               />
               <span>Sincronizar enlace de invitación con mi estado y horario</span>
             </label>
@@ -638,7 +641,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
               type="button"
               disabled={guardandoHorario || cargando || !artistaUid}
               onClick={() => void handleGuardarHorario()}
-              className="px-3 py-1.5 text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 bg-[#181818] text-[#F4F1EA] hover:bg-[#2E2E2B] disabled:opacity-60 whitespace-nowrap"
+              className="px-3 py-1.5 text-xs font-semibold rounded-[4px] inline-flex items-center gap-1.5 bg-[var(--color-texto-oscuro)] text-[var(--color-papel-claro)] hover:bg-[var(--color-superficie-borde)] disabled:opacity-60 whitespace-nowrap"
             >
               {guardandoHorario ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -652,7 +655,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
       </div>
 
       {desfaseEnlace && (
-        <div className="flex items-start gap-2 px-3 py-2 rounded-[4px] border border-[#D97706]/40 bg-[#FFFBEB] text-[11px] text-[#78350F]">
+        <div className="flex items-start gap-2 px-3 py-2 rounded-[4px] border border-[var(--color-advertencia-media)]/40 bg-[var(--color-advertencia-fondo)] text-[11px] text-[var(--color-advertencia-oscuro)]">
           <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
           <span>
             {metaEstado.enLaburo
@@ -663,13 +666,13 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
       )}
 
       {/* Control de tiempo de trabajo (turnos reales) */}
-      <div className="pt-3 border-t border-[#181818]/12 space-y-3">
+      <div className="pt-3 border-t border-[var(--color-texto-oscuro)]/12 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[#181818]">
+            <div className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
               Tiempo de trabajo registrado
             </div>
-            <div className="text-xs text-[#55534D] tabular-nums">
+            <div className="text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
               {turnoActivo
                 ? `Turno en curso: ${formatearCronometroSegundos(segundosTurnoActivo)}`
                 : `${promedios.cantidadTurnos} turno${promedios.cantidadTurnos === 1 ? '' : 's'} · ${promedios.totalHoras} h acumuladas`}
@@ -681,7 +684,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
               type="button"
               disabled={operandoTurno}
               onClick={() => void handleFinalizarTurno()}
-              className="px-3 py-1.5 rounded-[4px] text-xs font-semibold bg-[#9E2A2B] text-[#F4F1EA] hover:bg-[#822122] inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
+              className="px-3 py-1.5 rounded-[4px] text-xs font-semibold bg-[var(--color-acento-secundario)] text-[var(--color-papel-claro)] hover:bg-[var(--color-acento-secundario-oscuro)] inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
             >
               {operandoTurno ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -695,7 +698,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
               type="button"
               disabled={operandoTurno || cargando || !artistaUid}
               onClick={() => void handleIniciarTurno()}
-              className="px-3 py-1.5 rounded-[4px] text-xs font-semibold border border-[#166534]/35 bg-[#F0FDF4] text-[#166534] hover:bg-[#DCFCE7] inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
+              className="px-3 py-1.5 rounded-[4px] text-xs font-semibold border border-[var(--color-exito)]/35 bg-[var(--color-exito-fondo)] text-[var(--color-exito)] hover:bg-[var(--color-exito-borde)] inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
             >
               {operandoTurno ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -709,27 +712,27 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
 
         {/* Promedios reales: entradas y actividad en relación al tiempo trabajado */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div className="px-2.5 py-2 bg-white/75 border border-[#181818]/12 rounded-[4px]">
-            <div className="text-[10px] text-[#55534D]">Horas totales</div>
-            <div className="text-sm font-mono font-bold text-[#181818] tabular-nums">
+          <div className="px-2.5 py-2 bg-white/75 border border-[var(--color-texto-oscuro)]/12 rounded-[4px]">
+            <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">Horas totales</div>
+            <div className="text-sm font-mono font-bold text-[var(--color-texto-oscuro)] tabular-nums">
               {promedios.totalHoras} h
             </div>
           </div>
-          <div className="px-2.5 py-2 bg-white/75 border border-[#181818]/12 rounded-[4px]">
-            <div className="text-[10px] text-[#55534D]">Entradas / hora</div>
-            <div className="text-sm font-mono font-bold text-[#9E2A2B] tabular-nums">
+          <div className="px-2.5 py-2 bg-white/75 border border-[var(--color-texto-oscuro)]/12 rounded-[4px]">
+            <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">Entradas / hora</div>
+            <div className="text-sm font-mono font-bold text-[var(--color-acento-secundario)] tabular-nums">
               {promedios.visitantesPorHora !== null ? promedios.visitantesPorHora : '—'}
             </div>
           </div>
-          <div className="px-2.5 py-2 bg-white/75 border border-[#181818]/12 rounded-[4px]">
-            <div className="text-[10px] text-[#55534D]">Arquetipos / turno</div>
-            <div className="text-sm font-mono font-bold text-[#181818] tabular-nums">
+          <div className="px-2.5 py-2 bg-white/75 border border-[var(--color-texto-oscuro)]/12 rounded-[4px]">
+            <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">Arquetipos / turno</div>
+            <div className="text-sm font-mono font-bold text-[var(--color-texto-oscuro)] tabular-nums">
               {promedios.arquetiposPorTurno !== null ? promedios.arquetiposPorTurno : '—'}
             </div>
           </div>
-          <div className="px-2.5 py-2 bg-white/75 border border-[#181818]/12 rounded-[4px]">
-            <div className="text-[10px] text-[#55534D]">Citas / turno</div>
-            <div className="text-sm font-mono font-bold text-[#181818] tabular-nums">
+          <div className="px-2.5 py-2 bg-white/75 border border-[var(--color-texto-oscuro)]/12 rounded-[4px]">
+            <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">Citas / turno</div>
+            <div className="text-sm font-mono font-bold text-[var(--color-texto-oscuro)] tabular-nums">
               {promedios.citasPorTurno !== null ? promedios.citasPorTurno : '—'}
             </div>
           </div>
@@ -740,7 +743,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
             <button
               type="button"
               onClick={() => setVerHistorial((prev) => !prev)}
-              className="text-[11px] font-medium text-[#55534D] hover:text-[#181818] inline-flex items-center gap-1"
+              className="text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] inline-flex items-center gap-1"
             >
               {verHistorial ? (
                 <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
@@ -751,15 +754,15 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
             </button>
 
             {verHistorial && (
-              <ul className="mt-2 divide-y divide-[#181818]/10 border border-[#181818]/12 rounded-[4px] bg-white/70">
+              <ul className="mt-2 divide-y divide-[var(--color-texto-oscuro)]/10 border border-[var(--color-texto-oscuro)]/12 rounded-[4px] bg-white/70">
                 {ultimosTurnos.map((t) => (
                   <li
                     key={t.ID_turno}
                     className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
                   >
-                    <div className="min-w-0 font-mono text-[11px] text-[#181818] tabular-nums">
+                    <div className="min-w-0 font-mono text-[11px] text-[var(--color-texto-oscuro)] tabular-nums">
                       <span>{t.Fecha}</span>
-                      <span className="text-[#55534D]"> · {formatearDuracionMinutos(t.Duracion_min)}</span>
+                      <span className="text-[var(--color-texto-oscuro-suave)]"> · {formatearDuracionMinutos(t.Duracion_min)}</span>
                     </div>
                     {confirmarEliminarId === t.ID_turno ? (
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -767,14 +770,14 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
                           type="button"
                           disabled={eliminandoId === t.ID_turno}
                           onClick={() => void handleEliminarTurno(t.ID_turno)}
-                          className="text-[11px] font-semibold text-[#9E2A2B] hover:underline"
+                          className="text-[11px] font-semibold text-[var(--color-acento-secundario)] hover:underline"
                         >
                           {eliminandoId === t.ID_turno ? 'Borrando...' : 'Confirmar'}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmarEliminarId(null)}
-                          className="text-[11px] text-[#55534D] hover:underline"
+                          className="text-[11px] text-[var(--color-texto-oscuro-suave)] hover:underline"
                         >
                           Cancelar
                         </button>
@@ -784,7 +787,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
                         type="button"
                         aria-label={`Eliminar turno del ${t.Fecha}`}
                         onClick={() => setConfirmarEliminarId(t.ID_turno)}
-                        className="p-1 text-[#55534D] hover:text-[#9E2A2B] rounded"
+                        className="p-1 text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-acento-secundario)] rounded"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -800,7 +803,7 @@ export const HorarioRelojWidget: React.FC<HorarioRelojWidgetProps> = ({
       {mensaje && (
         <p
           className={`text-xs ${
-            mensaje.tipo === 'ok' ? 'text-[#166534]' : 'text-[#9E2A2B]'
+            mensaje.tipo === 'ok' ? 'text-[var(--color-exito)]' : 'text-[var(--color-acento-secundario)]'
           }`}
         >
           {mensaje.texto}

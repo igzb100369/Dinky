@@ -1,12 +1,30 @@
 rules_version = '2';
+// ============================================================================
+// Reglas de Seguridad de Firestore — DINKY (Estudio de Tatuajes)
+// Arquitectura: Plan Starter Tier (Spark) con Firebase Client SDK + Security Rules
+// (sin acceso de escritura servidor vía firebase-admin/IAM Service Account).
+//
+// Principios aplicados:
+//   1. Denegación por defecto: toda ruta no declarada queda bloqueada.
+//   2. Aislamiento por rol/estudio: Dueño del estudio (isStudioOwner) vs. Artista
+//      activo (isActiveArtista) acotado estrictamente a su UID / asignaciones.
+//   3. Verificación de identidad: roles privilegiados exigen email_verified == true.
+//   4. Validación estricta de esquema, tipos, rangos, enumeraciones y longitudes.
+//   5. Inmutabilidad en actualizaciones: IDs y marcas de creación no cambian.
+//   6. Operaciones públicas mínimas y atómicas (lote writeBatch + anti-sobrescritura).
+// ============================================================================
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Default deny catch-all
+    // Regla catch-all de denegación por defecto:
+    // Qué permite: nada. Por qué: asegura que cualquier colección o subcolección
+    // nueva o mal escrita quede cerrada hasta definir reglas explícitas.
+    // SECCIÓN 1: Cierre por defecto (denegar todo acceso no permitido explícitamente)
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // --- Global Helpers ---
+    // --- Helpers globales de autenticación, roles y formato ---
+    // SECCIÓN 2: Helpers de autenticación, identidad y RBAC
     function isSignedIn() {
       return request.auth != null;
     }
@@ -52,6 +70,7 @@ service cloud.firestore {
         getAfter(/databases/$(database)/documents/sesiones/$(sesionId)).data.Artista_ID == request.auth.uid;
     }
 
+    // SECCIÓN 3: Validadores genéricos de formatos, fechas, correos y longitudes
     function isValidFechaYmd(val) {
       return val is string &&
         val.size() == 10 &&
@@ -102,6 +121,13 @@ service cloud.firestore {
         key != '..';
     }
 
+    function isValidEmailFormat(val, maxLen) {
+      return val is string &&
+        val.size() >= 3 &&
+        val.size() <= maxLen &&
+        val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -125,6 +151,7 @@ service cloud.firestore {
     }
 
     // --- Validation Blueprint: Cliente (18 campos requeridos + opcionales) ---
+    // SECCIÓN 4: Esquema y validación de clientes y perfiles de invitación
     function isValidCliente(data) {
       return data.keys().hasAll([
         'ID_cliente', 'Nombre', 'Correo', 'Teléfono', 'Nro_cedula',
@@ -444,6 +471,7 @@ service cloud.firestore {
       );
     }
 
+    // SECCIÓN 5: Esquema y validación de sesiones (staff, público y diagnóstico)
     function isValidSesionStaff(data) {
       let keys = data.keys();
       return keys.hasOnly([
@@ -472,11 +500,15 @@ service cloud.firestore {
       isValidCorreoKey(data.Correo_cliente) &&
       data.Estado in ['Pendiente', 'Confirmada', 'En proceso', 'Finalizada', 'Cancelada'] &&
       data.Tipo_monto in ['', 'Fijo', 'Por sesión', 'A convenir', 'Permuta', 'Seña + saldo'] &&
-      (!('Notas_sesión' in data) || (data['Notas_sesión'] is string && data['Notas_sesión'].size() <= 4000)) &&
-      (!('Notas_internas' in data) || (data.Notas_internas is string && data.Notas_internas.size() <= 4000)) &&
+      (!('Fecha_sesión' in data) || isStringWithMax(data['Fecha_sesión'], 64)) &&
+      (!('Notas_pago' in data) || isStringWithMax(data.Notas_pago, 500)) &&
+      (!('Presupuesto_cliente' in data) || isStringWithMax(data.Presupuesto_cliente, 80)) &&
+      (!('Analisis_presupuesto' in data) || isStringWithMax(data.Analisis_presupuesto, 1000)) &&
+      (!('Notas_sesión' in data) || isStringWithMax(data['Notas_sesión'], 4000)) &&
+      (!('Notas_internas' in data) || isStringWithMax(data.Notas_internas, 4000)) &&
       (!('Consistencia_puntaje' in data) || data.Consistencia_puntaje == null || (data.Consistencia_puntaje is int && data.Consistencia_puntaje >= 0 && data.Consistencia_puntaje <= 6)) &&
       (!('Piezas' in data) || isValidPiezasList(data.Piezas)) &&
-      (!('Historial_estados' in data) || (data.Historial_estados is list && data.Historial_estados.size() <= 30)) &&
+      (!('Historial_estados' in data) || isValidHistorialEstadosList(data.Historial_estados)) &&
       (!('Material_usado' in data) || isValidMaterialUsadoList(data.Material_usado)) &&
       (!('Artista_ID' in data) || data.Artista_ID == '' || isValidId(data.Artista_ID)) &&
       (!('Pendiente_consulta' in data) || data.Pendiente_consulta is bool) &&
@@ -484,7 +516,8 @@ service cloud.firestore {
       (!('Firma_cliente' in data) || isValidDataImageOrUrl(data.Firma_cliente, 150000)) &&
       (!('Firma_tutor' in data) || isValidDataImageOrUrl(data.Firma_tutor, 150000)) &&
       (!('Firma_tatuador' in data) || isValidDataImageOrUrl(data.Firma_tatuador, 150000)) &&
-      (!('Invitacion_codigo' in data) || data.Invitacion_codigo == '' || isValidInvitacionCodigo(data.Invitacion_codigo));
+      (!('Invitacion_codigo' in data) || data.Invitacion_codigo == '' || isValidInvitacionCodigo(data.Invitacion_codigo)) &&
+      isValidSesionCamposOperativos(data);
     }
 
     // --- Validation Blueprint: Sesion (32 campos requeridos + opcionales) ---
@@ -940,12 +973,9 @@ service cloud.firestore {
       (!('Historial_estados' in data) || (
         data.Historial_estados is list &&
         data.Historial_estados.size() == 1 &&
-        data.Historial_estados[0] is map &&
+        isValidHistorialEstadoItem(data.Historial_estados[0]) &&
         data.Historial_estados[0].estado == 'Pendiente' &&
-        data.Historial_estados[0].usuario == 'público' &&
-        data.Historial_estados[0].timestamp is string &&
-        data.Historial_estados[0].timestamp.size() >= 10 &&
-        data.Historial_estados[0].timestamp.size() <= 64
+        data.Historial_estados[0].usuario == 'público'
       )) &&
       (
         isValidPublicIntakeEscenarioSinDescubrimiento(data) ||
@@ -994,17 +1024,28 @@ service cloud.firestore {
         isValidPublicSesionUpdateWithLookup(sesionId + '_' + existing().Codigo_cita);
     }
 
+    // Administradores del estudio (/admins/{adminUid}):
+    // Qué permite: solo lectura puntual (get) por el dueño del estudio. Sin listado ni escritura cliente.
+    // Por qué: evita auto-asignación de privilegios de administrador desde el navegador.
+    // SECCIÓN 6: Administradores y verificación de conexión
     match /admins/{adminUid} {
       allow get: if isStudioOwner() && isValidId(adminUid);
       allow list, write: if false;
     }
 
+    // Prueba de conexión (/test/connection):
+    // Qué permite: lectura puntual para usuarios autenticados. Sin listado ni escritura.
+    // Por qué: permite verificar conectividad de Firestore al iniciar el panel sin exponer datos.
     match /test/connection {
       allow get: if isSignedIn();
       allow list, write: if false;
     }
 
-    // Contadores secuenciales (solo enteros, sin PII)
+    // Contadores secuenciales (/contadores/dinky — solo enteros, sin PII):
+    // Qué permite: lectura y avance transaccional de nextClienteSeq y nextSesionSeq para generar IDs CLI-/SES-.
+    // Por qué: el alta pública necesita incrementar +1 en lote; se limita el salto público a <= +1
+    // para impedir el agotamiento malicioso de secuencias (el dueño puede ajustar monotonicamente en importaciones).
+    // SECCIÓN 7: Contadores internos y unicidad de correos
     match /contadores/{contadorId} {
       allow get: if contadorId == 'dinky';
       allow list, delete: if false;
@@ -1012,15 +1053,26 @@ service cloud.firestore {
         incoming().keys().hasAll(['nextClienteSeq', 'nextSesionSeq']) &&
         incoming().keys().hasOnly(['nextClienteSeq', 'nextSesionSeq']) &&
         incoming().nextClienteSeq is int && incoming().nextClienteSeq >= 1 &&
-        incoming().nextSesionSeq is int && incoming().nextSesionSeq >= 1;
+        incoming().nextSesionSeq is int && incoming().nextSesionSeq >= 1 && (
+          isStudioOwner() ||
+          (incoming().nextClienteSeq <= 2 && incoming().nextSesionSeq <= 2)
+        );
       allow update: if contadorId == 'dinky' &&
         incoming().keys().hasAll(['nextClienteSeq', 'nextSesionSeq']) &&
         incoming().keys().hasOnly(['nextClienteSeq', 'nextSesionSeq']) &&
         incoming().nextClienteSeq is int && incoming().nextClienteSeq >= existing().nextClienteSeq &&
-        incoming().nextSesionSeq is int && incoming().nextSesionSeq >= existing().nextSesionSeq;
+        incoming().nextSesionSeq is int && incoming().nextSesionSeq >= existing().nextSesionSeq && (
+          isStudioOwner() || (
+            incoming().nextClienteSeq <= existing().nextClienteSeq + 1 &&
+            incoming().nextSesionSeq <= existing().nextSesionSeq + 1
+          )
+        );
     }
 
-    // Índice de unicidad de correos normalizados (sin list; get por clave exacta solo devuelve clienteId)
+    // Índice de unicidad de correos normalizados (/correos_unicos/{correoKey}):
+    // Qué permite: get exacto (solo devuelve clienteId, sin listado público) y create atómico junto con clientes/.
+    // Por qué: evita duplicados de clientes y sobrescritura pública; el enlace correo -> clienteId se valida
+    // con getAfter() para impedir asociar un correo ajeno a un cliente distinto.
     match /correos_unicos/{correoKey} {
       allow get: if isStudioOwner() || isValidCorreoKey(correoKey);
       allow list: if false;
@@ -1028,8 +1080,10 @@ service cloud.firestore {
         incoming().keys().hasAll(['clienteId']) &&
         incoming().keys().hasOnly(['clienteId']) &&
         isValidId(incoming().clienteId) && (
-          isStudioOwner() ||
-          existsAfter(/databases/$(database)/documents/clientes/$(incoming().clienteId))
+          isStudioOwner() || (
+            existsAfter(/databases/$(database)/documents/clientes/$(incoming().clienteId)) &&
+            getAfter(/databases/$(database)/documents/clientes/$(incoming().clienteId)).data.Correo == correoKey
+          )
         );
       allow update: if isStudioOwner() &&
         isValidCorreoKey(correoKey) &&
@@ -1039,6 +1093,12 @@ service cloud.firestore {
       allow delete: if isStudioOwner();
     }
 
+    // Fichas de clientes (/clientes/{clienteId}):
+    // Qué permite: lectura/edición por dueño del estudio o artista autorizado en Artistas_autorizados.
+    // Alta pública permitida únicamente vía create atómico (sin sobrescritura, Tipo_cliente == 'Nuevo',
+    // sin fotos de cédula y enlazado a correos_unicos en el mismo writeBatch). Borrado solo dueño.
+    // Por qué: protege PII y documentos de identidad entre artistas y frente a visitantes anónimos.
+    // SECCIÓN 8: Colección de clientes
     match /clientes/{clienteId} {
       allow get: if isValidId(clienteId) && (
         isStudioOwner() ||
@@ -1130,6 +1190,12 @@ service cloud.firestore {
       );
     }
 
+    // Sesiones (/sesiones/{sesionId}):
+    // Qué permite: dueño gestiona todas las sesiones; artista activo solo las que tienen su Artista_ID.
+    // Alta pública únicamente atómica con clientes/, limites_publicos/, citas_publicas/ y sesion_codigos/.
+    // Update público restringido a reagendar Fecha_sesión con >=48h de anticipación y sincronizando citas_publicas.
+    // Por qué: garantiza atomicidad de reservas, evita manipulación de precios/estados y aísla sesiones entre artistas.
+    // SECCIÓN 9: Colección de sesiones y citas públicas
     match /sesiones/{sesionId} {
       allow get: if isValidId(sesionId) && (
         isStudioOwner() ||
@@ -1243,6 +1309,7 @@ service cloud.firestore {
     }
 
     // Perfil del estudio (legible públicamente sin list público; solo escribible por el tatuador autenticado)
+    // SECCIÓN 10: Perfil público del estudio y perfiles de invitación
     match /perfil_estudio/{perfilId} {
       allow get: if isValidId(perfilId);
       allow list: if isStudioOwner();
@@ -1332,6 +1399,7 @@ service cloud.firestore {
     }
 
     // Proyección pública controlada para doble validación (clave SHA-256 de correo+cédula+teléfono; sin list público, sin modificación pública)
+    // SECCIÓN 11: Proyección pública de clientes recurrentes y límites anti-abuso
     match /clientes_recurrentes_publico/{lookupHash} {
       allow get: if isStudioOwner() || isValidSha256Hex(lookupHash);
       allow list: if isStudioOwner();
@@ -1402,6 +1470,7 @@ service cloud.firestore {
     }
 
     // Registro silencioso de errores (solo creación validada con serverTimestamp; lectura/borrado exclusivos del tatuador)
+    // SECCIÓN 12: Bitácora de errores, logs y bloqueos de agenda
     match /errores/{errorId} {
       allow get, list: if isStudioOwner();
       allow create: if isValidId(errorId) && isValidErrorLog(incoming());
@@ -1463,6 +1532,9 @@ service cloud.firestore {
       data.Creado_en is timestamp;
     }
 
+    // Bloqueos de agenda (/bloqueos/{bloqueoId}):
+    // Qué permite: dueño gestiona todos; artista activo solo puede leer/crear/editar/borrar sus propios bloqueos.
+    // Por qué: evita que un artista altere o visualice bloqueos privados de otros artistas o del estudio.
     match /bloqueos/{bloqueoId} {
       allow get: if isValidId(bloqueoId) && (
         isStudioOwner() ||
@@ -1546,6 +1618,10 @@ service cloud.firestore {
         data.Actualizado_en == request.time;
     }
 
+    // Correos pre-autorizados (/accesos_autorizados/{correo}):
+    // Qué permite: el dueño administra altas/bajas/roles; cada correo verificado solo puede consultar su propio doc.
+    // Por qué: habilita la vinculación segura de nuevos artistas al iniciar sesión por primera vez sin exponer la lista.
+    // SECCIÓN 13: Accesos autorizados, seguridad y artistas
     match /accesos_autorizados/{correo} {
       allow get: if isValidCorreoKey(correo) && (
         isStudioOwner() ||
@@ -1565,10 +1641,16 @@ service cloud.firestore {
       allow delete: if isStudioOwner() && isValidCorreoKey(correo);
     }
 
+    // Configuración interna de seguridad (/seguridad_estudio/{docId}):
+    // Qué permite: nada desde el cliente. Por qué: reservado para datos sensibles no accesibles por navegador.
     match /seguridad_estudio/{docId} {
       allow read, write: if false;
     }
 
+    // Artistas del estudio (/artistas/{artistaUid}):
+    // Qué permite: dueño gestiona el equipo; cada usuario verificado lee su perfil y puede auto-vincularse
+    // únicamente si su correo figura como 'Activo' en accesos_autorizados con el mismo rol.
+    // Por qué: evita escalación de privilegios (no puede cambiar su propio Rol ni Estado tras vincularse).
     match /artistas/{artistaUid} {
       allow get: if isValidId(artistaUid) && (
         (isVerifiedEmail() && request.auth.uid == artistaUid) ||
@@ -1630,6 +1712,10 @@ service cloud.firestore {
       data.Fecha_actualizacion is timestamp;
     }
 
+    // Inventario de insumos (/items/{itemId}):
+    // Qué permite: lectura, creación y actualización para personal activo del panel; borrado solo dueño.
+    // Por qué: protege costos y stock frente al público y evita eliminaciones accidentales por artistas.
+    // SECCIÓN 14: Inventario, recetas, movimientos, proveedores y parámetros
     match /items/{itemId} {
       allow get: if isValidId(itemId) && isPanelStaff();
       allow list: if isPanelStaff();
@@ -1663,6 +1749,9 @@ service cloud.firestore {
       data.Unidad is string && data.Unidad.size() >= 1 && data.Unidad.size() <= 24;
     }
 
+    // Recetas de consumo por estilo (/recetas/{recetaId}):
+    // Qué permite: gestión por personal activo verificando existencia de items/{Item_ID}; borrado solo dueño.
+    // Por qué: mantiene integridad referencial con el inventario y reserva los costos operativos al equipo.
     match /recetas/{recetaId} {
       allow get: if isValidId(recetaId) && isPanelStaff();
       allow list: if isPanelStaff();
@@ -1719,6 +1808,10 @@ service cloud.firestore {
       );
     }
 
+    // Movimientos de stock (/movimientos/{movimientoId}):
+    // Qué permite: personal activo registra Entrada/Salida/Ajuste inmutables (sin update) sincronizando
+    // Stock_actual de forma atómica con items/{Item_ID}. Borrado solo dueño.
+    // Por qué: conserva trazabilidad auditable y evita discrepancias entre movimientos y existencias.
     match /movimientos/{movimientoId} {
       allow get: if isValidId(movimientoId) && isPanelStaff();
       allow list: if isPanelStaff();
@@ -1767,6 +1860,9 @@ service cloud.firestore {
       data.Fecha_registro is timestamp;
     }
 
+    // Proveedores (/proveedores/{proveedorId}):
+    // Qué permite: lectura, alta y edición por personal activo; borrado solo dueño.
+    // Por qué: resguarda datos de contacto comerciales del estudio fuera del acceso público.
     match /proveedores/{proveedorId} {
       allow get: if isValidId(proveedorId) && isPanelStaff();
       allow list: if isPanelStaff();
@@ -1827,6 +1923,9 @@ service cloud.firestore {
       ));
     }
 
+    // Parámetros económicos del estudio (/parametros/dinky — singleton):
+    // Qué permite: get/create/update solo por personal activo validando rangos numéricos; sin list ni delete.
+    // Por qué: evita exponer tarifas/costos por hora al público y previene borrado del documento base.
     match /parametros/{parametroId} {
       allow get: if parametroId == 'dinky' && isPanelStaff();
       allow list: if false;
@@ -1888,6 +1987,10 @@ service cloud.firestore {
         isArtistOwningSesion(alcanceId);
     }
 
+    // Progreso del manual operativo (/manual_progreso/{alcanceId}):
+    // Qué permite: dueño accede a todos; artista solo a 'general' o sesiones asignadas a su UID. Sin list.
+    // Por qué: mantiene el aislamiento por sesión y verifica autoría mediante request.auth.token.email.
+    // SECCIÓN 15: Progreso de manuales y recordatorios
     match /manual_progreso/{alcanceId} {
       allow get: if isSignedIn() && isValidId(alcanceId) && canAccessManualAlcance(alcanceId);
       allow list: if false;
@@ -1939,6 +2042,9 @@ service cloud.firestore {
       data.Actualizado_por == request.auth.token.email.lower();
     }
 
+    // Respuestas de checklist de recordatorios (/recordatorios_respuestas/{sesionId}):
+    // Qué permite: dueño gestiona todas; artista solo las de sesiones donde es propietario. Borrado solo dueño.
+    // Por qué: asegura que ningún artista pueda leer o modificar recordatorios de sesiones ajenas.
     match /recordatorios_respuestas/{sesionId} {
       allow get: if isSignedIn() && isValidId(sesionId) && (
         isStudioOwner() ||
@@ -1993,6 +2099,9 @@ service cloud.firestore {
       data.Fecha_actualizacion == request.time;
     }
 
+    // Progreso individual del manual por usuario (/progreso_manual/{docId}):
+    // Qué permite: dueño ve todos; artista solo documentos cuyo ID_usuario coincida con su correo verificado.
+    // Por qué: evita cruce de estado personal del manual entre cuentas del estudio.
     match /progreso_manual/{docId} {
       allow get: if isSignedIn() && isValidId(docId) && (
         isStudioOwner() ||
@@ -2047,6 +2156,9 @@ service cloud.firestore {
       data.Fecha_actualizacion == request.time;
     }
 
+    // Recordatorios sí/no por usuario y sesión (/recordatorios_si_no/{docId}):
+    // Qué permite: dueño gestiona todos; artista solo los asociados a su correo verificado.
+    // Por qué: mantiene privacidad del checklist entre usuarios del equipo.
     match /recordatorios_si_no/{docId} {
       allow get: if isSignedIn() && isValidId(docId) && (
         isStudioOwner() ||
@@ -2155,6 +2267,7 @@ service cloud.firestore {
     }
 
     // Captura automática de visitantes del enlace de invitación (sin lectura/listado público; máx. 25 actualizaciones por sesión)
+    // SECCIÓN 16: Capturas de invitados, horarios y turnos de trabajo
     match /capturas_invitados/{envioId} {
       allow get: if isValidEnvioId(envioId) && (
         isStudioOwner() ||
@@ -2222,6 +2335,9 @@ service cloud.firestore {
       data.Actualizado_en is timestamp;
     }
 
+    // Horarios semanales privados (/horarios_artistas/{artistaUid}):
+    // Qué permite: dueño gestiona todos; artista solo su propio documento ({request.auth.uid}).
+    // Por qué: impide que un artista modifique la disponibilidad de otro miembro del equipo.
     match /horarios_artistas/{artistaUid} {
       allow get: if isValidId(artistaUid) && (
         isStudioOwner() ||
@@ -2275,6 +2391,9 @@ service cloud.firestore {
       data.Arquetipos_snapshot is int && data.Arquetipos_snapshot >= 0 && data.Arquetipos_snapshot <= 100000;
     }
 
+    // Turnos de trabajo (/turnos_trabajo/{turnoId}):
+    // Qué permite: dueño gestiona todos; artista solo sus propios turnos (estado inicial 'activo' y cierre con Fin_at >= Inicio_at).
+    // Por qué: resguarda registros de asistencia/productividad e impide adulterar fechas o tiempos de inicio.
     match /turnos_trabajo/{turnoId} {
       allow get: if isValidTurnoId(turnoId) && (
         isStudioOwner() ||
@@ -2368,18 +2487,67 @@ service cloud.firestore {
         (lista.size() < 14 || isValidVariableServicio(lista[13]));
     }
 
+    function isValidCategoriaServicio(c) {
+      return c is map &&
+        c.keys().hasAll(['id', 'nombre', 'orden']) &&
+        c.keys().hasOnly(['id', 'nombre', 'orden', 'activa', 'estudioId']) &&
+        c.id is string && c.id.size() >= 1 && c.id.size() <= 40 &&
+        c.id.matches('^[a-zA-Z0-9_-]+$') &&
+        c.nombre is string && c.nombre.size() >= 1 && c.nombre.size() <= 60 &&
+        c.orden is number && c.orden >= 0 && c.orden <= 100 &&
+        (!('activa' in c) || c.activa is bool) &&
+        (!('estudioId' in c) || isValidId(c.estudioId));
+    }
+
+    function isValidCategoriaServicioDoc(data, docId) {
+      return data.keys().hasAll(['id', 'nombre', 'orden', 'activa', 'estudioId']) &&
+        data.keys().hasOnly(['id', 'nombre', 'orden', 'activa', 'estudioId', 'actualizadoEn']) &&
+        isValidId(docId) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 40 &&
+        data.id.matches('^[a-zA-Z0-9_-]+$') &&
+        data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 60 &&
+        data.orden is number && data.orden >= 0 && data.orden <= 100 &&
+        data.activa is bool &&
+        isValidId(data.estudioId) &&
+        docId == data.estudioId + '__' + data.id &&
+        (!('actualizadoEn' in data) || isStringWithMax(data.actualizadoEn, 64));
+    }
+
+    function isValidCategoriasServicioList(lista) {
+      return lista is list &&
+        lista.size() >= 1 &&
+        lista.size() <= 16 &&
+        (lista.size() < 1 || isValidCategoriaServicio(lista[0])) &&
+        (lista.size() < 2 || isValidCategoriaServicio(lista[1])) &&
+        (lista.size() < 3 || isValidCategoriaServicio(lista[2])) &&
+        (lista.size() < 4 || isValidCategoriaServicio(lista[3])) &&
+        (lista.size() < 5 || isValidCategoriaServicio(lista[4])) &&
+        (lista.size() < 6 || isValidCategoriaServicio(lista[5])) &&
+        (lista.size() < 7 || isValidCategoriaServicio(lista[6])) &&
+        (lista.size() < 8 || isValidCategoriaServicio(lista[7])) &&
+        (lista.size() < 9 || isValidCategoriaServicio(lista[8])) &&
+        (lista.size() < 10 || isValidCategoriaServicio(lista[9])) &&
+        (lista.size() < 11 || isValidCategoriaServicio(lista[10])) &&
+        (lista.size() < 12 || isValidCategoriaServicio(lista[11])) &&
+        (lista.size() < 13 || isValidCategoriaServicio(lista[12])) &&
+        (lista.size() < 14 || isValidCategoriaServicio(lista[13])) &&
+        (lista.size() < 15 || isValidCategoriaServicio(lista[14])) &&
+        (lista.size() < 16 || isValidCategoriaServicio(lista[15]));
+    }
+
     function isValidConfiguracionServicios(data, estudioId) {
       return data.keys().hasAll([
         'estudioId', 'ownerUid', 'tasaBcvPublica', 'condicionesGenerales', 'actualizadoEn'
       ]) && data.keys().hasOnly([
         'estudioId', 'ownerUid', 'tasaBcvPublica', 'condicionesGenerales',
-        'actualizadoEn', 'actualizadoPor'
+        'categorias', 'actualizadoEn', 'actualizadoPor'
       ]) &&
       isValidId(estudioId) &&
       data.estudioId == estudioId &&
       isValidId(data.ownerUid) &&
       data.tasaBcvPublica is number && data.tasaBcvPublica >= 0 && data.tasaBcvPublica <= 100000000 &&
       isValidCondicionesServicios(data.condicionesGenerales) &&
+      (!('categorias' in data) || isValidCategoriasServicioList(data.categorias)) &&
       isStringWithMax(data.actualizadoEn, 64) &&
       (!('actualizadoPor' in data) || isStringWithMax(data.actualizadoPor, 180));
     }
@@ -2390,8 +2558,9 @@ service cloud.firestore {
         'destacado', 'activo', 'precioEtiqueta', 'explicacionCliente',
         'incluyeCliente', 'condicionesCliente', 'mensajeWhatsApp', 'variables', 'actualizadoEn'
       ]) && data.keys().hasOnly([
-        'id', 'estudioId', 'orden', 'categoria', 'codigo', 'titulo', 'subtitulo',
+        'id', 'estudioId', 'orden', 'categoria', 'codigo', 'slug', 'titulo', 'subtitulo',
         'destacado', 'activo', 'imagenUrl', 'precioEtiqueta', 'precioUsd',
+        'fechaVencimiento', 'cupoDisponible', 'cupoTotal',
         'explicacionCliente', 'incluyeCliente', 'condicionesCliente',
         'mensajeWhatsApp', 'variables', 'actualizadoEn'
       ]) &&
@@ -2400,8 +2569,10 @@ service cloud.firestore {
       data.id == servicioId &&
       data.estudioId == estudioId &&
       data.orden is number && data.orden >= 0 && data.orden <= 500 &&
-      data.categoria in ['promocion', 'lienzo', 'referido', 'personalizado'] &&
+      data.categoria is string && data.categoria.size() >= 1 && data.categoria.size() <= 40 &&
+      data.categoria.matches('^[a-zA-Z0-9_-]+$') &&
       isStringWithMax(data.codigo, 32) &&
+      (!('slug' in data) || (isStringWithMax(data.slug, 64) && data.slug.matches('^[a-z0-9-]*$'))) &&
       data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 120 &&
       isStringWithMax(data.subtitulo, 180) &&
       data.destacado is bool &&
@@ -2409,6 +2580,12 @@ service cloud.firestore {
       (!('imagenUrl' in data) || isValidImagenServicioUrl(data.imagenUrl)) &&
       isStringWithMax(data.precioEtiqueta, 60) &&
       (!('precioUsd' in data) || data.precioUsd == null || (data.precioUsd is number && data.precioUsd >= 0 && data.precioUsd <= 1000000)) &&
+      // Vigencia y cupos opcionales: fechaVencimiento debe ser timestamp o null; cupos entre 0 y 10000;
+      // si ambos cupos existen y no son nulos, cupoTotal no puede ser menor que cupoDisponible.
+      (!('fechaVencimiento' in data) || data.fechaVencimiento == null || data.fechaVencimiento is timestamp) &&
+      (!('cupoDisponible' in data) || data.cupoDisponible == null || (data.cupoDisponible is number && data.cupoDisponible >= 0 && data.cupoDisponible <= 10000)) &&
+      (!('cupoTotal' in data) || data.cupoTotal == null || (data.cupoTotal is number && data.cupoTotal >= 0 && data.cupoTotal <= 10000)) &&
+      (!('cupoTotal' in data) || !('cupoDisponible' in data) || data.cupoTotal == null || data.cupoDisponible == null || data.cupoTotal >= data.cupoDisponible) &&
       isStringWithMax(data.explicacionCliente, 600) &&
       isValidTextoCortoLista10(data.incluyeCliente, 200) &&
       isStringWithMax(data.condicionesCliente, 500) &&
@@ -2432,6 +2609,49 @@ service cloud.firestore {
       isStringWithMax(data.actualizadoEn, 64);
     }
 
+    function isValidConsultaServicio(data, consultaId) {
+      return data.keys().hasAll([
+        'id', 'nombre', 'correo', 'interes', 'estado', 'notasPrivadas', 'creadaEn', 'correoEnviado'
+      ]) && data.keys().hasOnly([
+        'id', 'nombre', 'correo', 'telefono', 'interes',
+        'servicioInteresId', 'servicioInteresTitulo',
+        'estado', 'notasPrivadas', 'fechaUltimoContacto',
+        'clienteId', 'sesionId',
+        'convertidaEn', 'actualizadaEn', 'creadaEn', 'correoEnviado'
+      ]) &&
+      isValidId(consultaId) &&
+      data.id == consultaId &&
+      data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 160 &&
+      isValidEmailFormat(data.correo, 200) &&
+      (!('telefono' in data) || isStringWithMax(data.telefono, 40)) &&
+      data.interes is string && data.interes.size() >= 1 && data.interes.size() <= 2000 &&
+      (!('servicioInteresId' in data) || data.servicioInteresId == '' || (data.servicioInteresId.size() <= 64 && isValidId(data.servicioInteresId))) &&
+      (!('servicioInteresTitulo' in data) || isStringWithMax(data.servicioInteresTitulo, 120)) &&
+      data.estado in ['nueva', 'en_conversacion', 'agendada', 'archivada'] &&
+      isStringWithMax(data.notasPrivadas, 1500) &&
+      (!('fechaUltimoContacto' in data) || data.fechaUltimoContacto == null || data.fechaUltimoContacto is timestamp) &&
+      (!('clienteId' in data) || data.clienteId == '' || (data.clienteId.size() <= 64 && isValidId(data.clienteId))) &&
+      (!('sesionId' in data) || data.sesionId == '' || (data.sesionId.size() <= 64 && isValidId(data.sesionId))) &&
+      (!('convertidaEn' in data) || isStringWithMax(data.convertidaEn, 64)) &&
+      (!('actualizadaEn' in data) || isStringWithMax(data.actualizadaEn, 64)) &&
+      isStringWithMax(data.creadaEn, 64) &&
+      data.correoEnviado is bool;
+    }
+
+    function isValidPublicConsultaServicioCreate(data, consultaId) {
+      return consultaId.matches('^CON-[A-Za-z0-9_-]{4,60}$') &&
+        data.estado == 'nueva' &&
+        data.notasPrivadas == '' &&
+        data.correoEnviado == false &&
+        !data.keys().hasAny(['fechaUltimoContacto', 'clienteId', 'sesionId', 'convertidaEn']);
+    }
+
+    // Configuración pública del catálogo por estudio (/configuracion_servicios/{estudioId}):
+    // Qué permite: lectura puntual (get) pública de condiciones/tasa; listado solo dueño.
+    // Escritura exclusiva del estudio dueño (isStudioOwner o artista con estudioId == auth.uid),
+    // salvo sincronización acotada de tasaBcvPublica en 'principal' por personal activo.
+    // Por qué: el portal público necesita leer condiciones generales sin poder editar ni listar estudios.
+    // SECCIÓN 17: Catálogo de servicios, guías internas, consultas y categorías
     match /configuracion_servicios/{estudioId} {
       allow get: if isValidId(estudioId);
       allow list: if isStudioOwner();
@@ -2452,6 +2672,10 @@ service cloud.firestore {
         );
       allow delete: if isValidId(estudioId) && isServiciosEstudioOwner(estudioId);
 
+      // Servicios públicos (/configuracion_servicios/{estudioId}/servicios/{servicioId}):
+      // Qué permite: lectura (get/list) pública SOLO de servicios activos (incluye consulta por slug).
+      // Borradores/pausados y toda escritura (create/update/delete) son exclusivos del estudio dueño.
+      // Por qué: permite mostrar el catálogo y enlaces /promo/:slug sin exponer borradores ni permitir cambios ajenos.
       match /servicios/{servicioId} {
         allow get: if isValidId(estudioId) && isValidId(servicioId) && (
           resource.data.activo == true || isServiciosEstudioOwner(estudioId)
@@ -2459,23 +2683,97 @@ service cloud.firestore {
         allow list: if isValidId(estudioId) && (
           isServiciosEstudioOwner(estudioId) || resource.data.activo == true
         );
-        allow create, update: if isValidId(estudioId) && isValidId(servicioId) &&
+        allow create: if isValidId(estudioId) && isValidId(servicioId) &&
           isServiciosEstudioOwner(estudioId) &&
           isValidServicioPublico(incoming(), estudioId, servicioId);
+        allow update: if isValidId(estudioId) && isValidId(servicioId) &&
+          isServiciosEstudioOwner(estudioId) &&
+          isValidServicioPublico(incoming(), estudioId, servicioId) &&
+          incoming().id == existing().id &&
+          incoming().estudioId == existing().estudioId &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'orden', 'categoria', 'codigo', 'slug', 'titulo', 'subtitulo',
+            'destacado', 'activo', 'imagenUrl', 'precioEtiqueta', 'precioUsd',
+            'fechaVencimiento', 'cupoDisponible', 'cupoTotal',
+            'explicacionCliente', 'incluyeCliente', 'condicionesCliente',
+            'mensajeWhatsApp', 'variables', 'actualizadoEn'
+          ]);
         allow delete: if isValidId(estudioId) && isValidId(servicioId) &&
           isServiciosEstudioOwner(estudioId);
       }
 
+      // Guías internas de servicio (/configuracion_servicios/{estudioId}/guias/{servicioId}):
+      // Qué permite: lectura y escritura EXCLUSIVAS del estudio dueño; nunca legibles públicamente.
+      // Por qué: contienen checklists y criterios internos del tatuador separados de la colección pública.
       match /guias/{servicioId} {
         allow get: if isValidId(estudioId) && isValidId(servicioId) &&
           isServiciosEstudioOwner(estudioId);
         allow list: if isValidId(estudioId) && isServiciosEstudioOwner(estudioId);
-        allow create, update: if isValidId(estudioId) && isValidId(servicioId) &&
+        allow create: if isValidId(estudioId) && isValidId(servicioId) &&
           isServiciosEstudioOwner(estudioId) &&
           isValidGuiaServicioInterna(incoming(), estudioId, servicioId);
+        allow update: if isValidId(estudioId) && isValidId(servicioId) &&
+          isServiciosEstudioOwner(estudioId) &&
+          isValidGuiaServicioInterna(incoming(), estudioId, servicioId) &&
+          incoming().id == existing().id &&
+          incoming().estudioId == existing().estudioId &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'guiaTatuador', 'checklistTatuador', 'actualizadoEn'
+          ]);
         allow delete: if isValidId(estudioId) && isValidId(servicioId) &&
           isServiciosEstudioOwner(estudioId);
       }
+    }
+
+    // Consultas de servicios y embudo (/consultas_servicios/{consultaId}):
+    // Qué permite: lectura (get/list), edición (update) y borrado (delete) EXCLUSIVOS del dueño del estudio.
+    // Creación pública permitida SOLO con esquema inicial estricto (ID CON-..., estado 'nueva',
+    // notasPrivadas vacías, correoEnviado false y sin campos privados de seguimiento).
+    // Por qué: admite envíos legítimos sin exponer datos de clientes ni permitir sobrescribir o adulterar el embudo.
+    match /consultas_servicios/{consultaId} {
+      allow get: if isValidId(consultaId) && isStudioOwner();
+      allow list: if isStudioOwner();
+      allow create: if isValidId(consultaId) &&
+        isValidConsultaServicio(incoming(), consultaId) && (
+          isStudioOwner() ||
+          isValidPublicConsultaServicioCreate(incoming(), consultaId)
+        );
+      allow update: if isValidId(consultaId) &&
+        isStudioOwner() &&
+        isValidConsultaServicio(incoming(), consultaId) &&
+        incoming().id == existing().id &&
+        incoming().creadaEn == existing().creadaEn &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'estado', 'notasPrivadas', 'fechaUltimoContacto',
+          'clienteId', 'sesionId', 'telefono', 'convertidaEn', 'actualizadaEn'
+        ]);
+      allow delete: if isValidId(consultaId) && isStudioOwner();
+    }
+
+    // Categorías personalizadas (/categorias_servicio/{estudioId}__{id}):
+    // Qué permite: lectura pública SOLO de categorías con activa == true; gestión completa (crear, editar,
+    // reordenar, desactivar, eliminar) exclusiva del estudio dueño (docId == estudioId + '__' + id).
+    // Por qué: mantiene aislamiento entre estudios y oculta categorías desactivadas al portal público.
+    match /categorias_servicio/{categoriaDocId} {
+      allow get: if isValidId(categoriaDocId) && (
+        resource.data.activa == true || isServiciosEstudioOwner(resource.data.estudioId)
+      );
+      allow list: if isStudioOwner() ||
+        resource.data.activa == true ||
+        (isActiveArtista() && resource.data.estudioId == request.auth.uid);
+      allow create: if isValidId(categoriaDocId) &&
+        isValidCategoriaServicioDoc(incoming(), categoriaDocId) &&
+        isServiciosEstudioOwner(incoming().estudioId);
+      allow update: if isValidId(categoriaDocId) &&
+        isValidCategoriaServicioDoc(incoming(), categoriaDocId) &&
+        incoming().estudioId == existing().estudioId &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'nombre', 'orden', 'activa', 'actualizadoEn'
+        ]) &&
+        isServiciosEstudioOwner(existing().estudioId);
+      allow delete: if isValidId(categoriaDocId) &&
+        isServiciosEstudioOwner(existing().estudioId);
     }
   }
 }

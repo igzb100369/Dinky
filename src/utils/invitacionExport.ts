@@ -1,4 +1,5 @@
 import { BRAND_CONFIG } from '../config/marca';
+import { translateNow } from '../i18n';
 import type {
   MarcaCalidadRitual,
   OrigenesRitual,
@@ -433,9 +434,9 @@ export function construirEnlaceMailtoExport(
   const sujetoBase =
     paquete.tipo === 'cita'
       ? paquete.actualizacion
-        ? `Actualización de cita ${BRAND_CONFIG.nombreCorto}`
-        : `Solicitud de cita ${BRAND_CONFIG.nombreCorto}`
-      : `Arquetipo ${BRAND_CONFIG.nombreCorto}`;
+        ? translateNow('email.exportSubjectUpdate', { brand: BRAND_CONFIG.nombreCorto })
+        : translateNow('email.exportSubjectQuote', { brand: BRAND_CONFIG.nombreCorto })
+      : translateNow('email.exportSubjectArchetype', { brand: BRAND_CONFIG.nombreCorto });
   const ref = paquete.idEnvio ? ` [${paquete.idEnvio}]` : '';
   const nombre = paquete.cliente.nombre ? ` — ${paquete.cliente.nombre}` : '';
   const subject = encodeURIComponent(`${sujetoBase}${ref}${nombre}`);

@@ -1,5 +1,6 @@
 import React from 'react';
 import { registrarErrorSilencioso } from '../firebase';
+import { translateNow } from '../i18n';
 import { BinderClip } from './DinkyMotifs';
 
 interface ErrorBoundaryState {
@@ -19,7 +20,7 @@ export class ErrorBoundary extends React.Component<
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
       hasError: true,
-      message: error?.message || 'Ha ocurrido un error inesperado.',
+      message: error?.message || translateNow('errorBoundary.unexpected'),
     };
   }
 
@@ -39,7 +40,7 @@ export class ErrorBoundary extends React.Component<
       try {
         const parsed = JSON.parse(this.state.message);
         if (parsed && typeof parsed.error === 'string') {
-          readableMessage = `${parsed.error} (Operación: ${parsed.operationType ?? 'desconocida'})`;
+          readableMessage = `${parsed.error} (${translateNow('errorBoundary.operation')}: ${parsed.operationType ?? translateNow('errorBoundary.unknown')})`;
         }
       } catch {
         // Not JSON, keep message as-is
@@ -49,18 +50,18 @@ export class ErrorBoundary extends React.Component<
         <div className="min-h-screen dinky-bg-slate flex items-center justify-center p-6">
           <div className="max-w-lg w-full dinky-paper-sheet p-8">
             <BinderClip />
-            <h1 className="font-heading text-xl font-semibold uppercase tracking-wide text-[#181818]">
-              Ocurrió un error en la aplicación
+            <h1 className="font-heading text-xl font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
+              {translateNow('errorBoundary.title')}
             </h1>
-            <p className="mt-3 text-sm text-[#55534D] leading-relaxed">
+            <p className="mt-3 text-sm text-[var(--color-texto-oscuro-suave)] leading-relaxed">
               {readableMessage}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-6 px-4 py-2 text-sm font-medium bg-[#181818] text-[#F5F5F3] rounded-[4px] hover:bg-[#232629] transition-colors whitespace-nowrap"
+              className="mt-6 px-4 py-2 text-sm font-medium bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] rounded-[4px] hover:bg-[var(--color-superficie-oscura)] transition-colors whitespace-nowrap"
             >
-              Recargar aplicación
+              {translateNow('errorBoundary.reload')}
             </button>
           </div>
         </div>

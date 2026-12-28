@@ -42,7 +42,7 @@ export const CartaCeroOverlay: React.FC<CartaCeroOverlayProps> = ({
           ? { duration: 0.25 }
           : { duration: 0.85, ease: [0.22, 1, 0.36, 1] }
       }
-      className="fixed inset-0 z-50 bg-[#141517] text-[#F5F5F3] flex flex-col justify-between overflow-y-auto"
+      className="fixed inset-0 min-h-[100dvh] z-50 bg-[var(--color-fondo-oscuro)] text-[var(--color-texto-claro)] flex flex-col justify-between overflow-y-auto overflow-x-clip"
     >
       <RitualEscenaLayer escena="carta0" pasoKey="carta0" />
 
@@ -80,7 +80,7 @@ export const CartaCeroOverlay: React.FC<CartaCeroOverlayProps> = ({
                   'radial-gradient(circle, rgba(245,180,97,0.34) 0%, rgba(212,163,115,0.14) 38%, rgba(20,21,23,0) 72%)',
               }}
             >
-              <span className="w-1.5 h-2.5 rounded-full bg-[#FDE68A] opacity-85 blur-[0.5px]" />
+              <span className="w-1.5 h-2.5 rounded-full bg-[var(--color-advertencia-borde)] opacity-85 blur-[0.5px]" />
             </div>
           </motion.div>
         ))}
@@ -94,8 +94,8 @@ export const CartaCeroOverlay: React.FC<CartaCeroOverlayProps> = ({
         />
       </div>
 
-      <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 sm:px-10 py-8">
-        <div className="carta0-scene w-full max-w-[290px] sm:max-w-[330px]">
+      <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-10 py-3 sm:py-8">
+        <div className="carta0-scene w-full max-w-[min(255px,40dvh)] sm:max-w-[330px]">
           <motion.div
             initial={
               reducedMotion
@@ -116,7 +116,7 @@ export const CartaCeroOverlay: React.FC<CartaCeroOverlayProps> = ({
             className="relative w-full aspect-[385/600]"
           >
             {/* Reverso oficial original antes del giro */}
-            <div className="carta0-face absolute inset-0 rounded-[8px] overflow-hidden border border-[#C87D55]/65 shadow-[0_18px_38px_rgba(0,0,0,0.65)]">
+            <div className="carta0-face absolute inset-0 rounded-[8px] overflow-hidden border border-[var(--color-cobre)]/65 shadow-[0_18px_38px_rgba(0,0,0,0.65)]">
               <img
                 src="/cartas/reverso.jpg"
                 alt={`Reverso oficial del mazo ${BRAND_CONFIG.nombreCorto}`}
@@ -125,7 +125,7 @@ export const CartaCeroOverlay: React.FC<CartaCeroOverlayProps> = ({
             </div>
 
             {/* Anverso revelado tras el giro 3D */}
-            <div className="carta0-face carta0-face-front absolute inset-0 rounded-[8px] overflow-hidden border border-[#C87D55]/75 shadow-[0_18px_38px_rgba(0,0,0,0.65)]">
+            <div className="carta0-face carta0-face-front absolute inset-0 rounded-[8px] overflow-hidden border border-[var(--color-cobre)]/75 shadow-[0_18px_38px_rgba(0,0,0,0.65)]">
               <img
                 src="/cartas/0-el-tratado.jpg"
                 alt={`${CARTA_0_NARRATIVA.etiqueta}: ${CARTA_0_NARRATIVA.texto}`}
@@ -146,12 +146,12 @@ export const CartaCeroOverlay: React.FC<CartaCeroOverlayProps> = ({
               ? { duration: 0.25 }
               : { duration: 0.85, delay: 2.35, ease: [0.22, 1, 0.36, 1] }
           }
-          className="mt-8"
+          className="mt-5 sm:mt-8"
         >
           <DinkyMotionButton
             type="button"
             onClick={onComenzar}
-            className="px-7 py-3.5 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center gap-2 whitespace-nowrap shadow-[0_10px_24px_rgba(158,42,43,0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5F5F3]"
+            className="px-7 py-3.5 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center gap-2 whitespace-nowrap shadow-[0_10px_24px_rgba(158,42,43,0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-texto-claro)]"
           >
             {CARTA_0_NARRATIVA.boton}
             <ArrowRight className="w-4 h-4" aria-hidden="true" />

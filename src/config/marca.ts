@@ -12,6 +12,13 @@ export interface BrandPaletteConfig {
   acentoOscuro: string;
   cobre: string;
   dorado: string;
+  tintaAcento: string;
+  focoOscuro: string;
+  focoClaro: string;
+  error: string;
+  exito: string;
+  advertencia: string;
+  info: string;
 }
 
 export interface BrandSocialConfig {
@@ -44,6 +51,10 @@ export interface BrandConfig {
   nombreCompleto: string;
   /** Prefijo para archivos exportados PNG/PDF/TXT (sin espacios ni símbolos especiales). */
   prefijoArchivo: string;
+  /** Slug por defecto sugerido para enlaces y códigos de invitación. */
+  slugInvitacion: string;
+  /** Ruta pública al manual editorial del estudio. */
+  manualUrl: string;
   /** Descripción general usada en SEO / OpenGraph. */
   descripcionMeta: string;
   /** Frase breve del pie de página. */
@@ -106,6 +117,12 @@ export const BRAND_CONFIG: BrandConfig = {
     NOMBRE_CORTO.trim()
       .replace(/[^a-zA-Z0-9_-]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'Estudio',
+  slugInvitacion:
+    NOMBRE_CORTO.trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'estudio',
+  manualUrl: '/manual-dinky-edicion-autor.html',
   descripcionMeta: `Sistema interno de ${NOMBRE_ESTUDIO} para gestión de clientes, formulario de ingreso, sesiones y motor de arquetipos.`,
   eslogan:
     'Sin prisas. Un espacio informativo para acompañar tu próximo trazo.',
@@ -132,6 +149,13 @@ export const BRAND_CONFIG: BrandConfig = {
     acentoOscuro: '#7F1D1D',
     cobre: '#C87D55',
     dorado: '#D4A373',
+    tintaAcento: '#6B4E2A',
+    focoOscuro: '#D4A373',
+    focoClaro: '#9E2A2B',
+    error: '#991B1B',
+    exito: '#166534',
+    advertencia: '#92400E',
+    info: '#1D4E89',
   },
   bienvenida: {
     saludoInicial: `Bienvenido a ${NOMBRE_CORTO}. Tu estudio de tatuajes de autor.`,
@@ -289,6 +313,29 @@ export function aplicarTemaMarcaEnDocumento(
   setMetaAttr('link[rel="apple-touch-icon"]', 'href', config.logoUrl);
 
   const root = document.documentElement.style;
+  // Tokens canónicos en español (se derivan el resto de matices vía color-mix en index.css)
+  root.setProperty('--color-fondo-oscuro', config.paleta.fondoOscuro);
+  root.setProperty('--color-superficie-oscura', config.paleta.superficieOscura);
+  root.setProperty('--color-papel', config.paleta.papel);
+  root.setProperty('--color-papel-claro', config.paleta.papelClaro);
+  root.setProperty('--color-texto-oscuro', config.paleta.tinta);
+  root.setProperty('--color-texto-oscuro-suave', config.paleta.tintaSuave);
+  root.setProperty('--color-texto-claro', config.paleta.textoClaro);
+  root.setProperty('--color-texto-claro-suave', config.paleta.textoSuave);
+  root.setProperty('--color-borde', config.paleta.bordeMetal);
+  root.setProperty('--color-acento', config.paleta.dorado);
+  root.setProperty('--color-acento-secundario', config.paleta.acento);
+  root.setProperty('--color-acento-secundario-oscuro', config.paleta.acentoOscuro);
+  root.setProperty('--color-cobre', config.paleta.cobre);
+  root.setProperty('--color-tinta-acento', config.paleta.tintaAcento);
+  root.setProperty('--color-foco-oscuro', config.paleta.focoOscuro);
+  root.setProperty('--color-foco-claro', config.paleta.focoClaro);
+  root.setProperty('--color-error', config.paleta.error);
+  root.setProperty('--color-exito', config.paleta.exito);
+  root.setProperty('--color-advertencia', config.paleta.advertencia);
+  root.setProperty('--color-info', config.paleta.info);
+
+  // Alias heredados para compatibilidad
   root.setProperty('--dinky-bg-dark', config.paleta.fondoOscuro);
   root.setProperty('--dinky-surface', config.paleta.superficieOscura);
   root.setProperty('--dinky-paper', config.paleta.papel);
@@ -301,6 +348,9 @@ export function aplicarTemaMarcaEnDocumento(
   root.setProperty('--dinky-crimson', config.paleta.acento);
   root.setProperty('--dinky-copper', config.paleta.cobre);
   root.setProperty('--dinky-gold', config.paleta.dorado);
+  root.setProperty('--dinky-ink-accent', config.paleta.tintaAcento);
+  root.setProperty('--dinky-focus-dark', config.paleta.focoOscuro);
+  root.setProperty('--dinky-focus-light', config.paleta.focoClaro);
   root.setProperty('--brand-accent', config.paleta.acento);
   root.setProperty('--brand-accent-dark', config.paleta.acentoOscuro);
 }

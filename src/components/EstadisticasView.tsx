@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { normalizarCorreo } from '../engine/archetypeEngine';
+import { formatHora } from '../utils/formatoRegional';
+import { useTranslation } from '../i18n';
 import {
   obtenerCapturasInvitadosUnaVez,
   obtenerDatosParaEstadisticas,
@@ -76,12 +78,12 @@ const COLOR_ARQUETIPO_SVG: Record<NombreArquetipoTendencia, string> = {
 };
 
 const CLASE_SWATCH_ARQUETIPO: Record<NombreArquetipoTendencia, string> = {
-  Estructuralista: 'bg-[#181818]',
-  Alquimista: 'bg-[#9E2A2B]',
-  Centinela: 'bg-[#B45309]',
-  Nómada: 'bg-[#2F6B5E]',
-  Ancla: 'bg-[#4A5D7A]',
-  Observador: 'bg-[#9A7B56]',
+  Estructuralista: 'bg-[var(--color-texto-oscuro)]',
+  Alquimista: 'bg-[var(--color-acento-secundario)]',
+  Centinela: 'bg-[var(--color-advertencia)]',
+  Nómada: 'bg-[var(--color-exito-oscuro)]',
+  Ancla: 'bg-[var(--color-info)]',
+  Observador: 'bg-[var(--color-tinta-acento-claro)]',
 };
 
 const LIMITE_FILAS_TABLA_TENDENCIAS = 10;
@@ -145,6 +147,7 @@ function formatearListaEs(items: string[]): string {
 export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
   onIrASesiones,
 }) => {
+  const { regionLocale } = useTranslation();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [sesiones, setSesiones] = useState<Sesion[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -625,14 +628,14 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
               key={idx}
               className="dinky-paper-sheet p-5 h-24 animate-pulse"
             >
-              <div className="h-3 w-24 bg-[#D8CEB6] rounded mb-3" />
-              <div className="h-7 w-14 bg-[#D8CEB6] rounded" />
+              <div className="h-3 w-24 bg-[var(--color-papel-borde)] rounded mb-3" />
+              <div className="h-7 w-14 bg-[var(--color-papel-borde)] rounded" />
             </div>
           ))}
         </div>
         <div className="dinky-paper-sheet p-6 h-72 animate-pulse">
-          <div className="h-4 w-48 bg-[#D8CEB6] rounded mb-6" />
-          <div className="h-44 bg-[#F4F1EA] rounded" />
+          <div className="h-4 w-48 bg-[var(--color-papel-borde)] rounded mb-6" />
+          <div className="h-44 bg-[var(--color-papel-claro)] rounded" />
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="dinky-paper-sheet p-6 h-60 animate-pulse" />
@@ -644,13 +647,13 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
 
   if (error) {
     return (
-      <div className="dinky-paper-sheet border-[#FECACA] p-8 text-center space-y-4">
+      <div className="dinky-paper-sheet border-[var(--color-error-borde)] p-8 text-center space-y-4">
         <BinderClip />
-        <p className="text-sm text-[#991B1B]">{error}</p>
+        <p className="text-sm text-[var(--color-error)]">{error}</p>
         <DinkyMotionButton
           type="button"
           onClick={() => void cargarEstadisticas()}
-          className="px-4 py-2 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+          className="px-4 py-2 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
         >
           <RefreshCw className="w-4 h-4" aria-hidden="true" />
           Reintentar
@@ -662,23 +665,23 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
   const bloqueRecomendacionesPortafolio = (
     <section className="dinky-paper-sheet">
       <BinderClip align="right" />
-      <div className="px-6 py-4 border-b border-[#181818]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
+      <div className="px-6 py-4 border-b border-[var(--color-texto-oscuro)]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
         <div className="flex items-start gap-2.5">
           <Lightbulb
-            className="w-4 h-4 text-[#9E2A2B] shrink-0 mt-0.5"
+            className="w-4 h-4 text-[var(--color-acento-secundario)] shrink-0 mt-0.5"
             aria-hidden="true"
           />
           <div>
-            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               Recomendaciones de portafolio
             </h2>
-            <p className="text-xs text-[#55534D] mt-0.5">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
               Sugerencias calculadas al abrir Estadísticas a partir del corte actual
             </p>
           </div>
         </div>
         {metricas.clientesConPresupuesto > 0 && (
-          <span className="text-[11px] text-[#55534D] tabular-nums shrink-0">
+          <span className="text-[11px] text-[var(--color-texto-oscuro-suave)] tabular-nums shrink-0">
             Presupuesto: {metricas.clientesConPresupuesto}{' '}
             {metricas.clientesConPresupuesto === 1 ? 'cliente' : 'clientes'} con rango
           </span>
@@ -686,20 +689,20 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
       </div>
 
       {metricas.recomendacionesPortafolio.length === 0 ? (
-        <div className="p-6 text-sm text-[#55534D]">
+        <div className="p-6 text-sm text-[var(--color-texto-oscuro-suave)]">
           Aún no hay suficientes datos para generar recomendaciones de portafolio.
         </div>
       ) : (
-        <ul className="divide-y divide-[#181818]/12">
+        <ul className="divide-y divide-[var(--color-texto-oscuro)]/12">
           {metricas.recomendacionesPortafolio.map((rec) => (
             <li
               key={rec.clave}
               className="px-6 py-4 flex flex-col sm:flex-row sm:items-baseline gap-1.5 sm:gap-4"
             >
-              <span className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[#9E2A2B] sm:w-28 shrink-0">
+              <span className="text-[11px] font-heading uppercase tracking-wider font-semibold text-[var(--color-acento-secundario)] sm:w-28 shrink-0">
                 {rec.categoria}
               </span>
-              <p className="text-sm text-[#181818] leading-relaxed">
+              <p className="text-sm text-[var(--color-texto-oscuro)] leading-relaxed">
                 {rec.texto}
               </p>
             </li>
@@ -721,7 +724,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
   }) => {
     if (opts.filas.length === 0) {
       return (
-        <p className="text-xs text-[#55534D] py-3">{opts.mensajeVacio}</p>
+        <p className="text-xs text-[var(--color-texto-oscuro-suave)] py-3">{opts.mensajeVacio}</p>
       );
     }
     const hayMas = opts.filas.length > LIMITE_FILAS_TABLA_TENDENCIAS;
@@ -731,10 +734,10 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         : opts.filas;
     return (
       <div className="space-y-2">
-        <div className="overflow-x-auto border border-[#181818]/12 rounded-[4px] bg-white/70">
+        <div className="overflow-x-auto border border-[var(--color-texto-oscuro)]/12 rounded-[4px] bg-white/70">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-[#181818]/15 bg-[#F4F1EA] text-[11px] font-medium text-[#55534D]">
+              <tr className="border-b border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)] text-[11px] font-medium text-[var(--color-texto-oscuro-suave)]">
                 <th className="py-2 px-3 min-w-[160px]">{opts.columnaNombre}</th>
                 {tendencias.meses.map((m) => (
                   <th
@@ -744,38 +747,38 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                     {m.etiquetaCorta}
                   </th>
                 ))}
-                <th className="py-2 px-3 text-right whitespace-nowrap font-semibold text-[#181818]">
+                <th className="py-2 px-3 text-right whitespace-nowrap font-semibold text-[var(--color-texto-oscuro)]">
                   Total
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#181818]/10">
+            <tbody className="divide-y divide-[var(--color-texto-oscuro)]/10">
               {visibles.map((fila) => (
                 <tr
                   key={fila.clave}
-                  className="hover:bg-[#F4F1EA]/55 transition-colors"
+                  className="hover:bg-[var(--color-papel-claro)]/55 transition-colors"
                 >
-                  <td className="py-2 px-3 font-medium text-[#181818]">
+                  <td className="py-2 px-3 font-medium text-[var(--color-texto-oscuro)]">
                     {fila.etiqueta}
                   </td>
                   {fila.conteos.map((valor, idx) => (
                     <td
                       key={tendencias.meses[idx].clave}
                       className={`py-2 px-2.5 text-right font-mono tabular-nums ${
-                        valor > 0 ? 'text-[#181818]' : 'text-[#55534D]/55'
+                        valor > 0 ? 'text-[var(--color-texto-oscuro)]' : 'text-[var(--color-texto-oscuro-suave)]/55'
                       }`}
                     >
                       {valor > 0 ? valor : '0'}
                     </td>
                   ))}
-                  <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold text-[#181818]">
+                  <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold text-[var(--color-texto-oscuro)]">
                     {fila.total}
                   </td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
-              <tr className="border-t border-[#181818]/20 bg-[#F4F1EA]/70 font-semibold text-[#181818]">
+              <tr className="border-t border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)]/70 font-semibold text-[var(--color-texto-oscuro)]">
                 <td className="py-2 px-3">Total</td>
                 {opts.totalesPorMes.map((valor, idx) => (
                   <td
@@ -796,7 +799,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
           <button
             type="button"
             onClick={opts.onToggleTodas}
-            className="text-xs font-medium text-[#9E2A2B] hover:underline"
+            className="text-xs font-medium text-[var(--color-acento-secundario)] hover:underline"
           >
             {opts.mostrarTodas
               ? `Mostrar solo los ${LIMITE_FILAS_TABLA_TENDENCIAS} principales`
@@ -879,25 +882,25 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         className="dinky-paper-sheet"
       >
         <BinderClip />
-        <div className="px-6 py-4 border-b border-[#181818]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
+        <div className="px-6 py-4 border-b border-[var(--color-texto-oscuro)]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
           <div className="flex items-start gap-2.5">
             <TrendingUp
-              className="w-4 h-4 text-[#9E2A2B] shrink-0 mt-0.5"
+              className="w-4 h-4 text-[var(--color-acento-secundario)] shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <div>
               <h2
                 id="titulo-tendencias"
-                className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]"
+                className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]"
               >
                 Tendencias
               </h2>
-              <p className="text-xs text-[#55534D] mt-0.5">
+              <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
                 Evolución de los últimos 6 meses ({tendencias.rangoEtiqueta}) · calculado al abrir Estadísticas (hasta {MAX_SESIONES_TENDENCIAS} sesiones más recientes)
               </p>
             </div>
           </div>
-          <span className="text-[11px] text-[#55534D] tabular-nums shrink-0">
+          <span className="text-[11px] text-[var(--color-texto-oscuro-suave)] tabular-nums shrink-0">
             {tendencias.mesesConDatos} de 6 meses con datos ·{' '}
             {tendencias.sesionesEnVentana}{' '}
             {tendencias.sesionesEnVentana === 1 ? 'sesión' : 'sesiones'}
@@ -906,39 +909,39 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
 
         {tendencias.datosInsuficientes ? (
           <div className="p-8 text-center space-y-1.5">
-            <p className="text-sm font-medium text-[#181818]">
+            <p className="text-sm font-medium text-[var(--color-texto-oscuro)]">
               {MENSAJE_TENDENCIAS_INSUFICIENTES}
             </p>
-            <p className="text-xs text-[#55534D]">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
               Se necesitan sesiones registradas en al menos 2 meses distintos dentro de los últimos 6 meses ({tendencias.rangoEtiqueta}).
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#181818]/15">
+          <div className="divide-y divide-[var(--color-texto-oscuro)]/15">
             {/* 1. Arquetipos por mes */}
             <div className="p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5">
                 <div>
-                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                     Arquetipos por mes
                   </h3>
-                  <p className="text-xs text-[#55534D]">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                     Distribución mensual de sesiones con arquetipo definido (últimos 6 meses)
                   </p>
                 </div>
-                <span className="text-xs text-[#55534D] tabular-nums shrink-0">
+                <span className="text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums shrink-0">
                   {tendencias.totalArquetipos}{' '}
                   {tendencias.totalArquetipos === 1 ? 'sesión' : 'sesiones'}
                 </span>
               </div>
 
               {tendencias.totalArquetipos === 0 ? (
-                <p className="text-xs text-[#55534D] py-2">
+                <p className="text-xs text-[var(--color-texto-oscuro-suave)] py-2">
                   No hay sesiones con arquetipo definido en los últimos 6 meses.
                 </p>
               ) : (
                 <>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[#55534D]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[var(--color-texto-oscuro-suave)]">
                     {ARQUETIPOS_TENDENCIAS.map((arq) => (
                       <span key={arq} className="inline-flex items-center gap-1.5">
                         <span
@@ -950,7 +953,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                     ))}
                   </div>
 
-                  <div className="overflow-x-auto rounded-[4px] border border-[#181818]/12 bg-[#F4F1EA]/45 p-3">
+                  <div className="overflow-x-auto rounded-[4px] border border-[var(--color-texto-oscuro)]/12 bg-[var(--color-papel-claro)]/45 p-3">
                     <div className="min-w-[460px]">
                       <svg
                         viewBox={`0 0 ${svgW} ${barH}`}
@@ -1084,14 +1087,14 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
             <div className="p-6 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5">
                 <div>
-                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                     Estilos más pedidos por mes
                   </h3>
-                  <p className="text-xs text-[#55534D]">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                     Usa el estilo registrado en la sesión (o el estilo recomendado si aún no fue editado)
                   </p>
                 </div>
-                <span className="text-xs text-[#55534D] tabular-nums shrink-0">
+                <span className="text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums shrink-0">
                   {tendencias.totalEstilos}{' '}
                   {tendencias.totalEstilos === 1 ? 'sesión' : 'sesiones'}
                 </span>
@@ -1113,14 +1116,14 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
             <div className="p-6 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5">
                 <div>
-                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                     Zonas más tatuadas por mes
                   </h3>
-                  <p className="text-xs text-[#55534D]">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                     Frecuencia mensual por zona corporal (incluye piezas múltiples; omite &quot;Por definir&quot;)
                   </p>
                 </div>
-                <span className="text-xs text-[#55534D] tabular-nums shrink-0">
+                <span className="text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums shrink-0">
                   {tendencias.totalZonas}{' '}
                   {tendencias.totalZonas === 1 ? 'registro' : 'registros'}
                 </span>
@@ -1142,27 +1145,27 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
             <div className="p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5">
                 <div>
-                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                     Presupuesto promedio por mes
                   </h3>
-                  <p className="text-xs text-[#55534D]">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                     Promedio mensual del presupuesto del cliente en USD (punto medio de cada rango registrado)
                   </p>
                 </div>
                 {tendencias.promedioGeneralPresupuestoUsd !== null && (
-                  <span className="text-xs text-[#181818] font-mono tabular-nums font-semibold shrink-0">
+                  <span className="text-xs text-[var(--color-texto-oscuro)] font-mono tabular-nums font-semibold shrink-0">
                     Prom. 6m: {formatearUsd(tendencias.promedioGeneralPresupuestoUsd)}
                   </span>
                 )}
               </div>
 
               {tendencias.mesesConPresupuesto === 0 ? (
-                <p className="text-xs text-[#55534D] py-2">
+                <p className="text-xs text-[var(--color-texto-oscuro-suave)] py-2">
                   No hay presupuestos del cliente registrados en los últimos 6 meses.
                 </p>
               ) : (
                 <>
-                  <div className="overflow-x-auto rounded-[4px] border border-[#181818]/12 bg-[#F4F1EA]/45 p-3">
+                  <div className="overflow-x-auto rounded-[4px] border border-[var(--color-texto-oscuro)]/12 bg-[var(--color-papel-claro)]/45 p-3">
                     <div className="min-w-[460px]">
                       <svg
                         viewBox={`0 0 ${svgW} ${lineH}`}
@@ -1271,10 +1274,10 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="overflow-x-auto border border-[#181818]/12 rounded-[4px] bg-white/70">
+                  <div className="overflow-x-auto border border-[var(--color-texto-oscuro)]/12 rounded-[4px] bg-white/70">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-[#181818]/15 bg-[#F4F1EA] text-[11px] font-medium text-[#55534D]">
+                        <tr className="border-b border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)] text-[11px] font-medium text-[var(--color-texto-oscuro-suave)]">
                           <th className="py-2 px-3 min-w-[140px]">Métrica</th>
                           {tendencias.presupuestoPorMes.map((p) => (
                             <th
@@ -1284,41 +1287,41 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                               {p.etiquetaCorta}
                             </th>
                           ))}
-                          <th className="py-2 px-3 text-right whitespace-nowrap font-semibold text-[#181818]">
+                          <th className="py-2 px-3 text-right whitespace-nowrap font-semibold text-[var(--color-texto-oscuro)]">
                             Período
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#181818]/10">
+                      <tbody className="divide-y divide-[var(--color-texto-oscuro)]/10">
                         <tr>
-                          <td className="py-2 px-3 font-medium text-[#181818]">
+                          <td className="py-2 px-3 font-medium text-[var(--color-texto-oscuro)]">
                             Promedio (USD)
                           </td>
                           {tendencias.presupuestoPorMes.map((p) => (
                             <td
                               key={p.claveMes}
-                              className="py-2 px-2.5 text-right font-mono tabular-nums font-semibold text-[#181818]"
+                              className="py-2 px-2.5 text-right font-mono tabular-nums font-semibold text-[var(--color-texto-oscuro)]"
                             >
                               {formatearUsd(p.promedioUsd)}
                             </td>
                           ))}
-                          <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold text-[#181818]">
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold text-[var(--color-texto-oscuro)]">
                             {formatearUsd(tendencias.promedioGeneralPresupuestoUsd)}
                           </td>
                         </tr>
                         <tr>
-                          <td className="py-2 px-3 text-[#55534D]">
+                          <td className="py-2 px-3 text-[var(--color-texto-oscuro-suave)]">
                             Sesiones con dato
                           </td>
                           {tendencias.presupuestoPorMes.map((p) => (
                             <td
                               key={p.claveMes}
-                              className="py-2 px-2.5 text-right font-mono tabular-nums text-[#55534D]"
+                              className="py-2 px-2.5 text-right font-mono tabular-nums text-[var(--color-texto-oscuro-suave)]"
                             >
                               {p.sesiones}
                             </td>
                           ))}
-                          <td className="py-2 px-3 text-right font-mono tabular-nums text-[#55534D]">
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-[var(--color-texto-oscuro-suave)]">
                             {tendencias.totalSesionesConPresupuesto}
                           </td>
                         </tr>
@@ -1327,7 +1330,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                   </div>
 
                   {tendencias.mesesConPresupuesto === 1 && (
-                    <p className="text-[11px] text-[#55534D]">
+                    <p className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
                       Solo 1 mes cuenta con presupuesto del cliente registrado; la línea aparecerá al registrar al menos 2 meses.
                     </p>
                   )}
@@ -1339,29 +1342,29 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
             <div className="p-6 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5">
                 <div>
-                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                  <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                     Tasa de conversión (ritual → cita) por mes
                   </h3>
-                  <p className="text-xs text-[#55534D]">
+                  <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                     Clientes únicos con ritual completado en el mes que tienen al menos una cita agendada (no cancelada) en ese mes o posterior
                   </p>
                 </div>
                 {tendencias.tasaConversionGlobalPct !== null && (
-                  <span className="text-xs text-[#181818] font-mono tabular-nums font-semibold shrink-0">
+                  <span className="text-xs text-[var(--color-texto-oscuro)] font-mono tabular-nums font-semibold shrink-0">
                     Global 6m: {tendencias.tasaConversionGlobalPct}%
                   </span>
                 )}
               </div>
 
               {tendencias.totalClientesRitualUnicos === 0 ? (
-                <p className="text-xs text-[#55534D] py-2">
+                <p className="text-xs text-[var(--color-texto-oscuro-suave)] py-2">
                   No hay sesiones con ritual completado en los últimos 6 meses.
                 </p>
               ) : (
-                <div className="overflow-x-auto border border-[#181818]/12 rounded-[4px] bg-white/70">
+                <div className="overflow-x-auto border border-[var(--color-texto-oscuro)]/12 rounded-[4px] bg-white/70">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-[#181818]/15 bg-[#F4F1EA] text-[11px] font-medium text-[#55534D]">
+                      <tr className="border-b border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)] text-[11px] font-medium text-[var(--color-texto-oscuro-suave)]">
                         <th className="py-2 px-3">Mes</th>
                         <th className="py-2 px-3 text-right whitespace-nowrap">
                           Clientes con ritual
@@ -1377,30 +1380,30 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#181818]/10">
+                    <tbody className="divide-y divide-[var(--color-texto-oscuro)]/10">
                       {tendencias.conversionPorMes.map((fila) => (
                         <tr
                           key={fila.claveMes}
-                          className="hover:bg-[#F4F1EA]/55 transition-colors"
+                          className="hover:bg-[var(--color-papel-claro)]/55 transition-colors"
                         >
-                          <td className="py-2 px-3 font-mono font-medium text-[#181818] whitespace-nowrap">
+                          <td className="py-2 px-3 font-mono font-medium text-[var(--color-texto-oscuro)] whitespace-nowrap">
                             {fila.etiquetaCorta}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono tabular-nums text-[#181818]">
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-[var(--color-texto-oscuro)]">
                             {fila.clientesRitual}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono tabular-nums text-[#181818]">
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-[var(--color-texto-oscuro)]">
                             {fila.clientesAgendaron}
                           </td>
                           <td
                             className={`py-2 px-3 text-right font-mono tabular-nums font-semibold ${
                               fila.tasaPct === null
-                                ? 'text-[#55534D]'
+                                ? 'text-[var(--color-texto-oscuro-suave)]'
                                 : fila.tasaPct >= 50
-                                  ? 'text-[#166534]'
+                                  ? 'text-[var(--color-exito)]'
                                   : fila.tasaPct > 0
-                                    ? 'text-[#92400E]'
-                                    : 'text-[#991B1B]'
+                                    ? 'text-[var(--color-advertencia)]'
+                                    : 'text-[var(--color-error)]'
                             }`}
                           >
                             {fila.tasaPct !== null ? `${fila.tasaPct}%` : '—'}
@@ -1439,7 +1442,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                       ))}
                     </tbody>
                     <tfoot>
-                      <tr className="border-t border-[#181818]/20 bg-[#F4F1EA]/70 font-semibold text-[#181818]">
+                      <tr className="border-t border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)]/70 font-semibold text-[var(--color-texto-oscuro)]">
                         <td className="py-2 px-3">Total (únicos)</td>
                         <td className="py-2 px-3 text-right font-mono tabular-nums">
                           {tendencias.totalClientesRitualUnicos}
@@ -1464,7 +1467,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
               tendencias.sesionesSinFecha > 0 ||
               tendencias.sesionesFuturas > 0 ||
               tendencias.incluyeRangoAbiertoPresupuesto) && (
-              <div className="px-6 py-3 bg-[#F4F1EA]/50 text-[11px] text-[#55534D] space-y-0.5">
+              <div className="px-6 py-3 bg-[var(--color-papel-claro)]/50 text-[11px] text-[var(--color-texto-oscuro-suave)] space-y-0.5">
                 {tendencias.sesionesRecortadas > 0 && (
                   <p>
                     Se analizaron las {tendencias.sesionesEvaluadas} sesiones más recientes de {tendencias.sesionesTotalesRecibidas} registradas (se omitieron {tendencias.sesionesRecortadas} más antiguas).
@@ -1522,25 +1525,25 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         className="dinky-paper-sheet"
       >
         <BinderClip align="right" />
-        <div className="px-6 py-4 border-b border-[#181818]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
+        <div className="px-6 py-4 border-b border-[var(--color-texto-oscuro)]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
           <div className="flex items-start gap-2.5">
             <Receipt
-              className="w-4 h-4 text-[#9E2A2B] shrink-0 mt-0.5"
+              className="w-4 h-4 text-[var(--color-acento-secundario)] shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <div>
               <h2
                 id="titulo-cierres"
-                className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]"
+                className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]"
               >
                 Cierres
               </h2>
-              <p className="text-xs text-[#55534D] mt-0.5">
+              <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
                 Ingresos, gastos, margen, señas cobradas y saldos pendientes ({cierres.rangoEtiqueta}) · montos base en USD
               </p>
             </div>
           </div>
-          <span className="text-[11px] text-[#55534D] tabular-nums shrink-0">
+          <span className="text-[11px] text-[var(--color-texto-oscuro-suave)] tabular-nums shrink-0">
             Mes actual: {actual.etiquetaLarga}
           </span>
         </div>
@@ -1548,7 +1551,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         {errorInventarioCierres && (
           <div
             role="alert"
-            className="mx-6 mt-4 p-3 bg-[#FFFBEB] border border-[#F59E0B] rounded-[4px] flex items-start gap-2 text-xs text-[#92400E]"
+            className="mx-6 mt-4 p-3 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] rounded-[4px] flex items-start gap-2 text-xs text-[var(--color-advertencia)]"
           >
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{errorInventarioCierres}</span>
@@ -1557,22 +1560,22 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
 
         {!cierres.tieneDatos ? (
           <div className="p-8 text-center space-y-1.5">
-            <p className="text-sm font-medium text-[#181818]">
+            <p className="text-sm font-medium text-[var(--color-texto-oscuro)]">
               {MENSAJE_SIN_DATOS_CIERRES}
             </p>
-            <p className="text-xs text-[#55534D]">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
               No hay sesiones finalizadas, señas, saldos pendientes ni entradas de inventario en los últimos 6 meses ({cierres.rangoEtiqueta}).
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#181818]/15">
+          <div className="divide-y divide-[var(--color-texto-oscuro)]/15">
             {/* Resumen del mes actual */}
             <div className="p-6 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                   Resumen del mes actual ({actual.etiquetaLarga})
                 </h3>
-                <span className="text-xs text-[#55534D] tabular-nums">
+                <span className="text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
                   {actual.sesionesFinalizadas}{' '}
                   {actual.sesionesFinalizadas === 1
                     ? 'sesión finalizada'
@@ -1581,109 +1584,109 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
-                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro-suave)]">
                     Ingresos del mes
                   </span>
-                  <span className="block font-mono text-2xl font-bold text-[#181818] tabular-nums">
+                  <span className="block font-mono text-2xl font-bold text-[var(--color-texto-oscuro)] tabular-nums">
                     {formatearMontoPricing(actual.ingresosUsd, 'USD')}
                   </span>
                   {actual.ingresosBs > 0 && (
-                    <span className="block font-mono text-xs text-[#55534D] tabular-nums">
+                    <span className="block font-mono text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
                       + {formatearMontoPricing(actual.ingresosBs, 'Bs a tasa BCV')}
                     </span>
                   )}
-                  <span className="block text-[10px] text-[#55534D]">
+                  <span className="block text-[10px] text-[var(--color-texto-oscuro-suave)]">
                     Montos acordados de sesiones finalizadas
                   </span>
                 </div>
 
-                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
-                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro-suave)]">
                     Gastos del mes
                   </span>
-                  <span className="block font-mono text-2xl font-bold text-[#181818] tabular-nums">
+                  <span className="block font-mono text-2xl font-bold text-[var(--color-texto-oscuro)] tabular-nums">
                     {formatearMontoPricing(actual.gastosTotalUsd, 'USD')}
                   </span>
-                  <span className="block text-[10px] text-[#55534D] tabular-nums">
+                  <span className="block text-[10px] text-[var(--color-texto-oscuro-suave)] tabular-nums">
                     Recetas: {formatearMontoPricing(actual.gastoMaterialRecetaUsd, 'USD')} · Entradas inv.: {formatearMontoPricing(actual.gastoEntradasInventarioUsd, 'USD')}
                   </span>
                 </div>
 
-                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
-                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro-suave)]">
                     Margen del mes
                   </span>
                   <span
                     className={`block font-mono text-2xl font-bold tabular-nums ${
                       actual.margenUsd > 0
-                        ? 'text-[#166534]'
+                        ? 'text-[var(--color-exito)]'
                         : actual.margenUsd < 0
-                          ? 'text-[#991B1B]'
-                          : 'text-[#181818]'
+                          ? 'text-[var(--color-error)]'
+                          : 'text-[var(--color-texto-oscuro)]'
                     }`}
                   >
                     {formatearMontoPricing(actual.margenUsd, 'USD')}
                   </span>
-                  <span className="block text-[10px] text-[#55534D]">
+                  <span className="block text-[10px] text-[var(--color-texto-oscuro-suave)]">
                     Ingresos − gastos (USD)
                   </span>
                 </div>
 
-                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
-                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro-suave)]">
                     Margen porcentual
                   </span>
                   <span
                     className={`block font-mono text-2xl font-bold tabular-nums ${
                       actual.margenPct === null
-                        ? 'text-[#55534D]'
+                        ? 'text-[var(--color-texto-oscuro-suave)]'
                         : actual.margenPct >= 0
-                          ? 'text-[#166534]'
-                          : 'text-[#991B1B]'
+                          ? 'text-[var(--color-exito)]'
+                          : 'text-[var(--color-error)]'
                     }`}
                   >
                     {formatearPorcentajeMargen(actual.margenPct)}
                   </span>
-                  <span className="block text-[10px] text-[#55534D]">
+                  <span className="block text-[10px] text-[var(--color-texto-oscuro-suave)]">
                     (Margen / ingresos) × 100
                   </span>
                 </div>
 
-                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
-                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro-suave)]">
                     Seña cobrada del mes
                   </span>
-                  <span className="block font-mono text-2xl font-bold text-[#181818] tabular-nums">
+                  <span className="block font-mono text-2xl font-bold text-[var(--color-texto-oscuro)] tabular-nums">
                     {formatearMontoPricing(actual.senasUsd, 'USD')}
                   </span>
                   {actual.senasBs > 0 && (
-                    <span className="block font-mono text-xs text-[#55534D] tabular-nums">
+                    <span className="block font-mono text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
                       + {formatearMontoPricing(actual.senasBs, 'Bs a tasa BCV')}
                     </span>
                   )}
-                  <span className="block text-[10px] text-[#55534D]">
+                  <span className="block text-[10px] text-[var(--color-texto-oscuro-suave)]">
                     Señas pagadas en el mes (excluye canceladas)
                   </span>
                 </div>
 
-                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
-                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[#55534D]">
+                <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+                  <span className="block text-[11px] font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro-suave)]">
                     Saldo pendiente del mes
                   </span>
                   <span
                     className={`block font-mono text-2xl font-bold tabular-nums ${
-                      actual.saldosUsd > 0 ? 'text-[#9E2A2B]' : 'text-[#181818]'
+                      actual.saldosUsd > 0 ? 'text-[var(--color-acento-secundario)]' : 'text-[var(--color-texto-oscuro)]'
                     }`}
                   >
                     {formatearMontoPricing(actual.saldosUsd, 'USD')}
                   </span>
                   {actual.saldosBs > 0 && (
-                    <span className="block font-mono text-xs text-[#55534D] tabular-nums">
+                    <span className="block font-mono text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
                       + {formatearMontoPricing(actual.saldosBs, 'Bs a tasa BCV')}
                     </span>
                   )}
-                  <span className="block text-[10px] text-[#55534D]">
+                  <span className="block text-[10px] text-[var(--color-texto-oscuro-suave)]">
                     Saldos pendientes de sesiones del mes
                   </span>
                 </div>
@@ -1693,10 +1696,10 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
             {/* Tabla últimos 6 meses */}
             <div className="p-6 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5">
-                <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                   Cierres de los últimos 6 meses
                 </h3>
-                <span className="text-xs text-[#55534D] tabular-nums">
+                <span className="text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
                   {cierres.totalSesionesFinalizadas}{' '}
                   {cierres.totalSesionesFinalizadas === 1
                     ? 'sesión finalizada'
@@ -1705,10 +1708,10 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                 </span>
               </div>
 
-              <div className="overflow-x-auto border border-[#181818]/12 rounded-[4px] bg-white/70">
+              <div className="overflow-x-auto border border-[var(--color-texto-oscuro)]/12 rounded-[4px] bg-white/70">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-[#181818]/15 bg-[#F4F1EA] text-[11px] font-medium text-[#55534D]">
+                    <tr className="border-b border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)] text-[11px] font-medium text-[var(--color-texto-oscuro-suave)]">
                       <th className="py-2.5 px-4">Mes</th>
                       <th className="py-2.5 px-4 text-right whitespace-nowrap">
                         Ingresos
@@ -1724,19 +1727,19 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#181818]/10">
+                  <tbody className="divide-y divide-[var(--color-texto-oscuro)]/10">
                     {cierres.filas.map((fila) => (
                       <tr
                         key={fila.claveMes}
                         className={`transition-colors ${
                           fila.esMesActual
-                            ? 'bg-[#F4F1EA]/65'
-                            : 'hover:bg-[#F4F1EA]/45'
+                            ? 'bg-[var(--color-papel-claro)]/65'
+                            : 'hover:bg-[var(--color-papel-claro)]/45'
                         }`}
                       >
                         <td className="py-2.5 px-4 align-top whitespace-nowrap">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono font-semibold text-[#181818]">
+                            <span className="font-mono font-semibold text-[var(--color-texto-oscuro)]">
                               {fila.etiquetaCorta}
                             </span>
                             {fila.esMesActual && (
@@ -1744,7 +1747,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                             )}
                           </div>
                           {fila.sesionesFinalizadas > 0 && (
-                            <span className="block text-[10px] text-[#55534D] mt-0.5 tabular-nums">
+                            <span className="block text-[10px] text-[var(--color-texto-oscuro-suave)] mt-0.5 tabular-nums">
                               {fila.sesionesFinalizadas}{' '}
                               {fila.sesionesFinalizadas === 1
                                 ? 'finalizada'
@@ -1753,19 +1756,19 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                           )}
                         </td>
 
-                        <td className="py-2.5 px-4 align-top text-right font-mono tabular-nums whitespace-nowrap text-[#181818]">
+                        <td className="py-2.5 px-4 align-top text-right font-mono tabular-nums whitespace-nowrap text-[var(--color-texto-oscuro)]">
                           <span>{formatearMontoPricing(fila.ingresosUsd, 'USD')}</span>
                           {fila.ingresosBs > 0 && (
-                            <span className="block text-[10px] text-[#55534D]">
+                            <span className="block text-[10px] text-[var(--color-texto-oscuro-suave)]">
                               + {formatearMontoPricing(fila.ingresosBs, 'Bs a tasa BCV')}
                             </span>
                           )}
                         </td>
 
-                        <td className="py-2.5 px-4 align-top text-right font-mono tabular-nums whitespace-nowrap text-[#181818]">
+                        <td className="py-2.5 px-4 align-top text-right font-mono tabular-nums whitespace-nowrap text-[var(--color-texto-oscuro)]">
                           <span>{formatearMontoPricing(fila.gastosTotalUsd, 'USD')}</span>
                           {fila.gastosTotalUsd > 0 && (
-                            <span className="block font-sans text-[10px] text-[#55534D]">
+                            <span className="block font-sans text-[10px] text-[var(--color-texto-oscuro-suave)]">
                               Mat. {formatearMontoPricing(fila.gastoMaterialRecetaUsd, 'USD')} + Inv. {formatearMontoPricing(fila.gastoEntradasInventarioUsd, 'USD')}
                             </span>
                           )}
@@ -1774,10 +1777,10 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                         <td
                           className={`py-2.5 px-4 align-top text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
                             fila.margenUsd > 0
-                              ? 'text-[#166534]'
+                              ? 'text-[var(--color-exito)]'
                               : fila.margenUsd < 0
-                                ? 'text-[#991B1B]'
-                                : 'text-[#55534D]'
+                                ? 'text-[var(--color-error)]'
+                                : 'text-[var(--color-texto-oscuro-suave)]'
                           }`}
                         >
                           {formatearMontoPricing(fila.margenUsd, 'USD')}
@@ -1786,10 +1789,10 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                         <td
                           className={`py-2.5 px-4 align-top text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
                             fila.margenPct === null
-                              ? 'text-[#55534D]'
+                              ? 'text-[var(--color-texto-oscuro-suave)]'
                               : fila.margenPct >= 0
-                                ? 'text-[#166534]'
-                                : 'text-[#991B1B]'
+                                ? 'text-[var(--color-exito)]'
+                                : 'text-[var(--color-error)]'
                           }`}
                         >
                           {formatearPorcentajeMargen(fila.margenPct)}
@@ -1798,14 +1801,14 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="border-t border-[#181818]/20 bg-[#F4F1EA]/75 font-semibold text-[#181818]">
+                    <tr className="border-t border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)]/75 font-semibold text-[var(--color-texto-oscuro)]">
                       <td className="py-2.5 px-4 whitespace-nowrap">Total 6 meses</td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
                         <span>
                           {formatearMontoPricing(cierres.totalIngresosUsd, 'USD')}
                         </span>
                         {cierres.totalIngresosBs > 0 && (
-                          <span className="block text-[10px] font-normal text-[#55534D]">
+                          <span className="block text-[10px] font-normal text-[var(--color-texto-oscuro-suave)]">
                             + {formatearMontoPricing(cierres.totalIngresosBs, 'Bs a tasa BCV')}
                           </span>
                         )}
@@ -1815,7 +1818,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                           {formatearMontoPricing(cierres.totalGastosUsd, 'USD')}
                         </span>
                         {cierres.totalGastosUsd > 0 && (
-                          <span className="block font-sans text-[10px] font-normal text-[#55534D]">
+                          <span className="block font-sans text-[10px] font-normal text-[var(--color-texto-oscuro-suave)]">
                             Mat. {formatearMontoPricing(cierres.totalGastoMaterialRecetaUsd, 'USD')} + Inv. {formatearMontoPricing(cierres.totalGastoEntradasInventarioUsd, 'USD')}
                           </span>
                         )}
@@ -1823,10 +1826,10 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                       <td
                         className={`py-2.5 px-4 text-right font-mono tabular-nums whitespace-nowrap ${
                           cierres.totalMargenUsd > 0
-                            ? 'text-[#166534]'
+                            ? 'text-[var(--color-exito)]'
                             : cierres.totalMargenUsd < 0
-                              ? 'text-[#991B1B]'
-                              : 'text-[#181818]'
+                              ? 'text-[var(--color-error)]'
+                              : 'text-[var(--color-texto-oscuro)]'
                         }`}
                       >
                         {formatearMontoPricing(cierres.totalMargenUsd, 'USD')}
@@ -1834,10 +1837,10 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                       <td
                         className={`py-2.5 px-4 text-right font-mono tabular-nums whitespace-nowrap ${
                           cierres.totalMargenPct === null
-                            ? 'text-[#55534D]'
+                            ? 'text-[var(--color-texto-oscuro-suave)]'
                             : cierres.totalMargenPct >= 0
-                              ? 'text-[#166534]'
-                              : 'text-[#991B1B]'
+                              ? 'text-[var(--color-exito)]'
+                              : 'text-[var(--color-error)]'
                         }`}
                       >
                         {formatearPorcentajeMargen(cierres.totalMargenPct)}
@@ -1849,7 +1852,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
             </div>
 
             {tieneNotasCierre && (
-              <div className="px-6 py-3 bg-[#F4F1EA]/50 text-[11px] text-[#55534D] space-y-0.5">
+              <div className="px-6 py-3 bg-[var(--color-papel-claro)]/50 text-[11px] text-[var(--color-texto-oscuro-suave)] space-y-0.5">
                 {cierres.totalGastoMaterialRecetaUsd > 0 &&
                   cierres.totalGastoEntradasInventarioUsd > 0 && (
                     <p>
@@ -1909,8 +1912,8 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
       role={estadoCsv.tipo === 'aviso' ? 'alert' : 'status'}
       className={`px-4 py-2.5 rounded-[4px] border text-xs flex items-center justify-between gap-3 ${
         estadoCsv.tipo === 'ok'
-          ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
-          : 'bg-[#FFFBEB] border-[#F59E0B] text-[#92400E]'
+          ? 'bg-[var(--color-exito-fondo)] border-[var(--color-exito-borde)] text-[var(--color-exito)]'
+          : 'bg-[var(--color-advertencia-fondo)] border-[var(--color-advertencia-media)] text-[var(--color-advertencia)]'
       }`}
     >
       <div className="flex items-center gap-2 min-w-0">
@@ -1939,7 +1942,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
           <DinkyMotionButton
             type="button"
             onClick={handleExportarReportesCsv}
-            className="px-4 py-2 border border-[#6E7378]/60 bg-[#232629] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:border-[#D4A373]/70 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-4 py-2 border border-[var(--color-borde)]/60 bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] hover:border-[var(--color-acento)]/70 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             Exportar reportes a CSV
@@ -1948,10 +1951,10 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         {avisoExportacionCsv}
         <div className="dinky-paper-sheet p-10 text-center space-y-3">
           <BinderClip />
-          <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+          <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
             Sin registros para calcular estadísticas
           </h2>
-          <p className="text-sm text-[#55534D] max-w-md mx-auto">
+          <p className="text-sm text-[var(--color-texto-oscuro-suave)] max-w-md mx-auto">
             Cuando registres clientes y sesiones en el estudio, aquí verás el resumen
             de arquetipos, estilos recomendados, zonas tatuadas y presupuestos.
           </p>
@@ -1959,7 +1962,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
             <DinkyMotionButton
               type="button"
               onClick={onIrASesiones}
-              className="px-4 py-2 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] transition-colors whitespace-nowrap"
+              className="px-4 py-2 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] transition-colors whitespace-nowrap"
             >
               Ir a Sesiones
             </DinkyMotionButton>
@@ -1973,7 +1976,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
   }
 
   const horaCalculo = calculadoEn
-    ? calculadoEn.toLocaleTimeString('es-ES', {
+    ? formatHora(calculadoEn, regionLocale, {
         hour: '2-digit',
         minute: '2-digit',
       })
@@ -1983,12 +1986,12 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
     <div className="space-y-6">
       {/* Encabezado contextual sobre fondo oscuro */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="text-xs text-[#B8BCC2] flex flex-wrap items-center gap-2">
+        <div className="text-xs text-[var(--color-texto-claro-suave)] flex flex-wrap items-center gap-2">
           <span>Corte calculado al abrir la pantalla</span>
           {horaCalculo && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums font-mono text-[#F5F5F3]">{horaCalculo}</span>
+              <span className="tabular-nums font-mono text-[var(--color-texto-claro)]">{horaCalculo}</span>
             </>
           )}
         </div>
@@ -1996,7 +1999,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
           <DinkyMotionButton
             type="button"
             onClick={handleExportarReportesCsv}
-            className="px-4 py-2 border border-[#D4A373]/60 bg-[#9E2A2B] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:bg-[#842223] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-4 py-2 border border-[var(--color-acento)]/60 bg-[var(--color-acento-secundario)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] hover:bg-[var(--color-acento-secundario-oscuro)] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             Exportar reportes a CSV
@@ -2004,7 +2007,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
           <DinkyMotionButton
             type="button"
             onClick={() => void cargarEstadisticas()}
-            className="px-4 py-2 border border-[#6E7378]/60 bg-[#232629] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:border-[#D4A373]/70 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-4 py-2 border border-[var(--color-borde)]/60 bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] hover:border-[var(--color-acento)]/70 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             Recalcular
@@ -2019,37 +2022,37 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
         <div className="dinky-paper-sheet p-5">
-          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="text-xs font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
             Total de clientes
           </div>
-          <div className="mt-2 text-3xl font-bold text-[#181818] tabular-nums font-display">
+          <div className="mt-2 text-3xl font-bold text-[var(--color-texto-oscuro)] tabular-nums font-display">
             {metricas.totalClientes}
           </div>
         </div>
 
         <div className="dinky-paper-sheet p-5">
-          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="text-xs font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
             Total de sesiones
           </div>
-          <div className="mt-2 text-3xl font-bold text-[#181818] tabular-nums font-display">
+          <div className="mt-2 text-3xl font-bold text-[var(--color-texto-oscuro)] tabular-nums font-display">
             {metricas.totalSesiones}
           </div>
         </div>
 
         <div className="dinky-paper-sheet p-5">
-          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="text-xs font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
             Sesiones pendientes
           </div>
-          <div className="mt-2 text-3xl font-bold text-[#B45309] tabular-nums font-display">
+          <div className="mt-2 text-3xl font-bold text-[var(--color-advertencia)] tabular-nums font-display">
             {metricas.sesionesPendientes}
           </div>
         </div>
 
         <div className="dinky-paper-sheet p-5">
-          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="text-xs font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
             Sesiones confirmadas
           </div>
-          <div className="mt-2 text-3xl font-bold text-[#9E2A2B] tabular-nums font-display">
+          <div className="mt-2 text-3xl font-bold text-[var(--color-acento-secundario)] tabular-nums font-display">
             {metricas.sesionesConfirmadas}
           </div>
         </div>
@@ -2058,16 +2061,16 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
       {/* 2. Gráfico de barras: Distribución de arquetipos (clientes por arquetipo) */}
       <section className="dinky-paper-sheet p-6">
         <BinderClip />
-        <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 pb-5 border-b border-[#181818]/15">
+        <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 pb-5 border-b border-[var(--color-texto-oscuro)]/15">
           <div>
-            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               Distribución de arquetipos
             </h2>
-            <p className="text-xs text-[#55534D] mt-0.5">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
               Cantidad de clientes clasificados en cada uno de los 6 arquetipos
             </p>
           </div>
-          <div className="text-xs text-[#55534D] tabular-nums">
+          <div className="text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
             <span>{metricas.clientesConArquetipo} clientes diagnosticados</span>
             {metricas.clientesSinArquetipo > 0 && (
               <>
@@ -2081,7 +2084,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         <div className="pt-6 overflow-x-auto">
           <div className="min-w-[560px]">
             <div
-              className="grid grid-cols-6 gap-4 items-end h-56 pb-3 border-b border-[#181818]/15"
+              className="grid grid-cols-6 gap-4 items-end h-56 pb-3 border-b border-[var(--color-texto-oscuro)]/15"
               role="img"
               aria-label="Gráfico de barras de clientes por arquetipo"
             >
@@ -2095,7 +2098,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                     key={item.arquetipo}
                     className="flex flex-col items-center justify-end h-full"
                   >
-                    <div className="text-sm font-semibold text-[#181818] tabular-nums mb-1.5">
+                    <div className="text-sm font-semibold text-[var(--color-texto-oscuro)] tabular-nums mb-1.5">
                       {item.cantidad}
                     </div>
                     <div
@@ -2114,10 +2117,10 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
             <div className="grid grid-cols-6 gap-4 pt-3">
               {metricas.distribucionArquetipos.map((item) => (
                 <div key={item.arquetipo} className="text-center">
-                  <div className="text-xs font-medium text-[#181818] truncate">
+                  <div className="text-xs font-medium text-[var(--color-texto-oscuro)] truncate">
                     {item.arquetipo}
                   </div>
-                  <div className="text-[11px] text-[#55534D] tabular-nums font-mono mt-0.5">
+                  <div className="text-[11px] text-[var(--color-texto-oscuro-suave)] tabular-nums font-mono mt-0.5">
                     {item.porcentaje}%
                   </div>
                 </div>
@@ -2132,47 +2135,47 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         {/* 3. Estilos más pedidos */}
         <section className="dinky-paper-sheet">
           <BinderClip />
-          <div className="px-6 py-4 border-b border-[#181818]/15 flex items-baseline justify-between gap-4">
+          <div className="px-6 py-4 border-b border-[var(--color-texto-oscuro)]/15 flex items-baseline justify-between gap-4">
             <div>
-              <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+              <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                 Estilos más pedidos
               </h2>
-              <p className="text-xs text-[#55534D] mt-0.5">
+              <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
                 Frecuencia de estilo recomendado por sesión
               </p>
             </div>
-            <span className="text-xs text-[#55534D] tabular-nums shrink-0">
+            <span className="text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums shrink-0">
               {metricas.totalConEstilo} sesiones
             </span>
           </div>
 
           {metricas.estilosMasPedidos.length === 0 ? (
-            <div className="p-6 text-sm text-[#55534D]">
+            <div className="p-6 text-sm text-[var(--color-texto-oscuro-suave)]">
               Aún no hay sesiones con estilo recomendado calculado.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#181818]/15 bg-[#F4F1EA]/70 text-xs font-medium text-[#55534D]">
+                  <tr className="border-b border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)]/70 text-xs font-medium text-[var(--color-texto-oscuro-suave)]">
                     <th className="py-2.5 px-6">Estilo recomendado</th>
                     <th className="py-2.5 px-4 text-right">Sesiones</th>
                     <th className="py-2.5 px-6 text-right">Part.</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#181818]/12 text-sm">
+                <tbody className="divide-y divide-[var(--color-texto-oscuro)]/12 text-sm">
                   {metricas.estilosMasPedidos.map((fila) => (
                     <tr
                       key={fila.etiqueta}
-                      className="hover:bg-[#F4F1EA]/65 transition-colors"
+                      className="hover:bg-[var(--color-papel-claro)]/65 transition-colors"
                     >
-                      <td className="py-3 px-6 font-medium text-[#181818]">
+                      <td className="py-3 px-6 font-medium text-[var(--color-texto-oscuro)]">
                         {fila.etiqueta}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[#181818]">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[var(--color-texto-oscuro)]">
                         {fila.cantidad}
                       </td>
-                      <td className="py-3 px-6 text-right font-mono tabular-nums text-[#55534D]">
+                      <td className="py-3 px-6 text-right font-mono tabular-nums text-[var(--color-texto-oscuro-suave)]">
                         {fila.porcentaje}%
                       </td>
                     </tr>
@@ -2186,47 +2189,47 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         {/* 4. Zonas más tatuadas */}
         <section className="dinky-paper-sheet">
           <BinderClip />
-          <div className="px-6 py-4 border-b border-[#181818]/15 flex items-baseline justify-between gap-4">
+          <div className="px-6 py-4 border-b border-[var(--color-texto-oscuro)]/15 flex items-baseline justify-between gap-4">
             <div>
-              <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+              <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                 Zonas más tatuadas
               </h2>
-              <p className="text-xs text-[#55534D] mt-0.5">
+              <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
                 Zonas corporales registradas en las sesiones
               </p>
             </div>
-            <span className="text-xs text-[#55534D] tabular-nums shrink-0">
+            <span className="text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums shrink-0">
               {metricas.totalConZona} sesiones
             </span>
           </div>
 
           {metricas.zonasMasTatuadas.length === 0 ? (
-            <div className="p-6 text-sm text-[#55534D]">
+            <div className="p-6 text-sm text-[var(--color-texto-oscuro-suave)]">
               Aún no hay zonas corporales registradas en las sesiones.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#181818]/15 bg-[#F4F1EA]/70 text-xs font-medium text-[#55534D]">
+                  <tr className="border-b border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)]/70 text-xs font-medium text-[var(--color-texto-oscuro-suave)]">
                     <th className="py-2.5 px-6">Zona del cuerpo</th>
                     <th className="py-2.5 px-4 text-right">Sesiones</th>
                     <th className="py-2.5 px-6 text-right">Part.</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#181818]/12 text-sm">
+                <tbody className="divide-y divide-[var(--color-texto-oscuro)]/12 text-sm">
                   {metricas.zonasMasTatuadas.map((fila) => (
                     <tr
                       key={fila.etiqueta}
-                      className="hover:bg-[#F4F1EA]/65 transition-colors"
+                      className="hover:bg-[var(--color-papel-claro)]/65 transition-colors"
                     >
-                      <td className="py-3 px-6 font-medium text-[#181818]">
+                      <td className="py-3 px-6 font-medium text-[var(--color-texto-oscuro)]">
                         {fila.etiqueta}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[#181818]">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[var(--color-texto-oscuro)]">
                         {fila.cantidad}
                       </td>
-                      <td className="py-3 px-6 text-right font-mono tabular-nums text-[#55534D]">
+                      <td className="py-3 px-6 text-right font-mono tabular-nums text-[var(--color-texto-oscuro-suave)]">
                         {fila.porcentaje}%
                       </td>
                     </tr>
@@ -2241,12 +2244,12 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
       {/* 5. Presupuesto promedio por arquetipo */}
       <section className="dinky-paper-sheet">
         <BinderClip />
-        <div className="px-6 py-4 border-b border-[#181818]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
+        <div className="px-6 py-4 border-b border-[var(--color-texto-oscuro)]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
           <div>
-            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               Presupuesto promedio por arquetipo
             </h2>
-            <p className="text-xs text-[#55534D] mt-0.5">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
               Promedio calculado con el punto medio del presupuesto estimado por
               sesión y el monto acordado cuando está registrado
             </p>
@@ -2256,7 +2259,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#181818]/15 bg-[#F4F1EA]/70 text-xs font-medium text-[#55534D]">
+              <tr className="border-b border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)]/70 text-xs font-medium text-[var(--color-texto-oscuro-suave)]">
                 <th className="py-2.5 px-6">Arquetipo</th>
                 <th className="py-2.5 px-4 text-right">Sesiones</th>
                 <th className="py-2.5 px-4 text-right">
@@ -2267,22 +2270,22 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#181818]/12 text-sm">
+            <tbody className="divide-y divide-[var(--color-texto-oscuro)]/12 text-sm">
               {metricas.presupuestoPorArquetipo.map((fila) => (
                 <tr
                   key={fila.arquetipo}
-                  className="hover:bg-[#F4F1EA]/65 transition-colors"
+                  className="hover:bg-[var(--color-papel-claro)]/65 transition-colors"
                 >
-                  <td className="py-3 px-6 font-medium text-[#181818]">
+                  <td className="py-3 px-6 font-medium text-[var(--color-texto-oscuro)]">
                     {fila.arquetipo}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums text-[#55534D]">
+                  <td className="py-3 px-4 text-right font-mono tabular-nums text-[var(--color-texto-oscuro-suave)]">
                     {fila.sesiones}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#181818]">
+                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[var(--color-texto-oscuro)]">
                     {formatearUsd(fila.presupuestoPromedio)}
                   </td>
-                  <td className="py-3 px-6 text-right font-mono tabular-nums text-[#55534D]">
+                  <td className="py-3 px-6 text-right font-mono tabular-nums text-[var(--color-texto-oscuro-suave)]">
                     {fila.montoAcordadoPromedio !== null ? (
                       <span>
                         {formatearUsd(fila.montoAcordadoPromedio)}{' '}
@@ -2313,16 +2316,16 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
       {/* 9. Origen: Enlace de invitación vs. Presencial + tiempo trabajado */}
       <section className="dinky-paper-sheet">
         <BinderClip />
-        <div className="px-6 py-4 border-b border-[#181818]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
+        <div className="px-6 py-4 border-b border-[var(--color-texto-oscuro)]/15 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
           <div>
-            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               Origen: Enlace de invitación vs. Presencial
             </h2>
-            <p className="text-xs text-[#55534D] mt-0.5">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
               Separa cuántas personas hicieron el test de arquetipo y cuántas agendaron por el enlace frente a atención presencial, sin depender de WhatsApp ni correo.
             </p>
           </div>
-          <span className="text-xs font-mono text-[#55534D] tabular-nums">
+          <span className="text-xs font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums">
             Entradas por enlace: {monitoreoOrigen.entraronEnlace}
           </span>
         </div>
@@ -2331,16 +2334,16 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="dinky-paper-inset p-4 space-y-3">
               <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
                   Test del arquetipo
                 </h3>
-                <span className="text-xs font-mono text-[#55534D] tabular-nums">
+                <span className="text-xs font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums">
                   Total: {monitoreoOrigen.totalArquetipos}
                 </span>
               </div>
-              <div className="h-3 w-full rounded-full bg-[#181818]/10 overflow-hidden flex">
+              <div className="h-3 w-full rounded-full bg-[var(--color-texto-oscuro)]/10 overflow-hidden flex">
                 <div
-                  className="bg-[#9E2A2B] h-full"
+                  className="bg-[var(--color-acento-secundario)] h-full"
                   style={{
                     width: `${
                       monitoreoOrigen.totalArquetipos > 0
@@ -2350,7 +2353,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                   }}
                 />
                 <div
-                  className="bg-[#181818] h-full"
+                  className="bg-[var(--color-texto-oscuro)] h-full"
                   style={{
                     width: `${
                       monitoreoOrigen.totalArquetipos > 0
@@ -2362,14 +2365,14 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <div className="text-xs text-[#55534D]">Por enlace</div>
-                  <div className="font-mono font-bold text-[#9E2A2B] tabular-nums">
+                  <div className="text-xs text-[var(--color-texto-oscuro-suave)]">Por enlace</div>
+                  <div className="font-mono font-bold text-[var(--color-acento-secundario)] tabular-nums">
                     {monitoreoOrigen.arquetipoPorEnlace} ({monitoreoOrigen.participacionArquetipoEnlacePct}%)
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-[#55534D]">Presencial</div>
-                  <div className="font-mono font-bold text-[#181818] tabular-nums">
+                  <div className="text-xs text-[var(--color-texto-oscuro-suave)]">Presencial</div>
+                  <div className="font-mono font-bold text-[var(--color-texto-oscuro)] tabular-nums">
                     {monitoreoOrigen.arquetipoPresencial} ({monitoreoOrigen.totalArquetipos > 0 ? 100 - monitoreoOrigen.participacionArquetipoEnlacePct : 0}%)
                   </div>
                 </div>
@@ -2378,16 +2381,16 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
 
             <div className="dinky-paper-inset p-4 space-y-3">
               <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
                   Citas y agendamientos
                 </h3>
-                <span className="text-xs font-mono text-[#55534D] tabular-nums">
+                <span className="text-xs font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums">
                   Total: {monitoreoOrigen.totalAgendados}
                 </span>
               </div>
-              <div className="h-3 w-full rounded-full bg-[#181818]/10 overflow-hidden flex">
+              <div className="h-3 w-full rounded-full bg-[var(--color-texto-oscuro)]/10 overflow-hidden flex">
                 <div
-                  className="bg-[#9E2A2B] h-full"
+                  className="bg-[var(--color-acento-secundario)] h-full"
                   style={{
                     width: `${
                       monitoreoOrigen.totalAgendados > 0
@@ -2397,7 +2400,7 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
                   }}
                 />
                 <div
-                  className="bg-[#181818] h-full"
+                  className="bg-[var(--color-texto-oscuro)] h-full"
                   style={{
                     width: `${
                       monitoreoOrigen.totalAgendados > 0
@@ -2409,14 +2412,14 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <div className="text-xs text-[#55534D]">Por enlace</div>
-                  <div className="font-mono font-bold text-[#9E2A2B] tabular-nums">
+                  <div className="text-xs text-[var(--color-texto-oscuro-suave)]">Por enlace</div>
+                  <div className="font-mono font-bold text-[var(--color-acento-secundario)] tabular-nums">
                     {monitoreoOrigen.agendadoPorEnlace} ({monitoreoOrigen.participacionCitaEnlacePct}%)
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-[#55534D]">Presencial</div>
-                  <div className="font-mono font-bold text-[#181818] tabular-nums">
+                  <div className="text-xs text-[var(--color-texto-oscuro-suave)]">Presencial</div>
+                  <div className="font-mono font-bold text-[var(--color-texto-oscuro)] tabular-nums">
                     {monitoreoOrigen.agendadoPresencial} ({monitoreoOrigen.totalAgendados > 0 ? 100 - monitoreoOrigen.participacionCitaEnlacePct : 0}%)
                   </div>
                 </div>
@@ -2426,44 +2429,44 @@ export const EstadisticasView: React.FC<EstadisticasViewProps> = ({
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div className="dinky-paper-inset px-3 py-2.5">
-              <div className="text-[10px] text-[#55534D]">Conversión a arquetipo</div>
-              <div className="font-mono text-base font-bold text-[#181818] tabular-nums">
+              <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">Conversión a arquetipo</div>
+              <div className="font-mono text-base font-bold text-[var(--color-texto-oscuro)] tabular-nums">
                 {monitoreoOrigen.tasaArquetipoEnlacePct}%
               </div>
             </div>
             <div className="dinky-paper-inset px-3 py-2.5">
-              <div className="text-[10px] text-[#55534D]">Conversión a cita</div>
-              <div className="font-mono text-base font-bold text-[#166534] tabular-nums">
+              <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">Conversión a cita</div>
+              <div className="font-mono text-base font-bold text-[var(--color-exito)] tabular-nums">
                 {monitoreoOrigen.tasaCitaEnlacePct}%
               </div>
             </div>
             <div className="dinky-paper-inset px-3 py-2.5">
-              <div className="text-[10px] text-[#55534D]">Turnos cerrados</div>
-              <div className="font-mono text-base font-bold text-[#181818] tabular-nums">
+              <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">Turnos cerrados</div>
+              <div className="font-mono text-base font-bold text-[var(--color-texto-oscuro)] tabular-nums">
                 {promediosTrabajo.cantidadTurnos}
               </div>
             </div>
             <div className="dinky-paper-inset px-3 py-2.5">
-              <div className="text-[10px] text-[#55534D]">Horas trabajadas</div>
-              <div className="font-mono text-base font-bold text-[#181818] tabular-nums">
+              <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">Horas trabajadas</div>
+              <div className="font-mono text-base font-bold text-[var(--color-texto-oscuro)] tabular-nums">
                 {promediosTrabajo.totalHoras} h
               </div>
             </div>
             <div className="dinky-paper-inset px-3 py-2.5">
-              <div className="text-[10px] text-[#55534D]">Entradas / hora</div>
-              <div className="font-mono text-base font-bold text-[#9E2A2B] tabular-nums">
+              <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">Entradas / hora</div>
+              <div className="font-mono text-base font-bold text-[var(--color-acento-secundario)] tabular-nums">
                 {promediosTrabajo.visitantesPorHora !== null ? promediosTrabajo.visitantesPorHora : '—'}
               </div>
             </div>
             <div className="dinky-paper-inset px-3 py-2.5">
-              <div className="text-[10px] text-[#55534D]">Citas / turno</div>
-              <div className="font-mono text-base font-bold text-[#181818] tabular-nums">
+              <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">Citas / turno</div>
+              <div className="font-mono text-base font-bold text-[var(--color-texto-oscuro)] tabular-nums">
                 {promediosTrabajo.citasPorTurno !== null ? promediosTrabajo.citasPorTurno : '—'}
               </div>
             </div>
           </div>
           {monitoreoOrigen.canceladasPresencial > 0 && (
-            <p className="text-[11px] text-[#55534D]">
+            <p className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
               Nota: {monitoreoOrigen.canceladasPresencial} sesión{monitoreoOrigen.canceladasPresencial === 1 ? '' : 'es'} presencial{monitoreoOrigen.canceladasPresencial === 1 ? '' : 'es'} cancelada{monitoreoOrigen.canceladasPresencial === 1 ? '' : 's'} excluida{monitoreoOrigen.canceladasPresencial === 1 ? '' : 's'} del total de agendamientos.
             </p>
           )}

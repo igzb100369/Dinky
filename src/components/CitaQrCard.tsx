@@ -103,30 +103,30 @@ export const CitaQrCard: React.FC<CitaQrCardProps> = ({
             alt={`Código QR para consultar la cita ${sesionLimpia}`}
             width={compact ? 128 : 168}
             height={compact ? 128 : 168}
-            className={`border border-[#181818]/20 rounded-[4px] bg-[#F4F1EA] p-1.5 ${
+            className={`border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-[var(--color-papel-claro)] p-1.5 ${
               compact ? 'w-32 h-32' : 'w-40 h-40 mx-auto'
             }`}
           />
         ) : (
           <div
-            className={`border border-[#181818]/20 rounded-[4px] bg-[#F4F1EA] flex flex-col items-center justify-center gap-1.5 text-xs text-[#55534D] ${
+            className={`border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-[var(--color-papel-claro)] flex flex-col items-center justify-center gap-1.5 text-xs text-[var(--color-texto-oscuro-suave)] ${
               compact ? 'w-32 h-32' : 'w-40 h-40 mx-auto'
             }`}
           >
-            <QrCode className="w-6 h-6 text-[#55534D]" aria-hidden="true" />
+            <QrCode className="w-6 h-6 text-[var(--color-texto-oscuro-suave)]" aria-hidden="true" />
             <span>{errorQr ? 'QR no disponible' : 'Generando QR...'}</span>
           </div>
         )}
       </div>
 
       <div className={`min-w-0 space-y-2 ${compact ? 'flex-1 text-left' : ''}`}>
-        <div className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+        <div className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
           Acceso directo con código QR
         </div>
-        <p className="text-xs text-[#55534D] leading-relaxed">
-          Escanea para abrir <strong className="text-[#181818]">Mi cita</strong> con tu sesión{' '}
-          <span className="font-mono text-[#181818]">{sesionLimpia}</span> y código{' '}
-          <span className="font-mono text-[#9E2A2B] font-semibold">{codigoLimpio}</span>.
+        <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
+          Escanea para abrir <strong className="text-[var(--color-texto-oscuro)]">Mi cita</strong> con tu sesión{' '}
+          <span className="font-mono text-[var(--color-texto-oscuro)]">{sesionLimpia}</span> y código{' '}
+          <span className="font-mono text-[var(--color-acento-secundario)] font-semibold">{codigoLimpio}</span>.
         </p>
 
         <div
@@ -138,7 +138,7 @@ export const CitaQrCard: React.FC<CitaQrCardProps> = ({
             href={waHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3 py-1.5 border border-[#166534]/35 bg-[#F0FDF4] hover:bg-[#DCFCE7] text-xs font-semibold text-[#166534] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            className="px-3 py-1.5 border border-[var(--color-exito)]/35 bg-[var(--color-exito-fondo)] hover:bg-[var(--color-exito-borde)] text-xs font-semibold text-[var(--color-exito)] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
             Enviar QR por WhatsApp
@@ -155,11 +155,11 @@ export const CitaQrCard: React.FC<CitaQrCardProps> = ({
                 })
                 .catch(() => {});
             }}
-            className="px-3 py-1.5 border border-[#181818]/20 bg-white/80 hover:bg-white text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            className="px-3 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-white/80 hover:bg-white text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
           >
             {enlaceCopiado ? (
               <>
-                <Check className="w-3.5 h-3.5 text-[#166534]" aria-hidden="true" />
+                <Check className="w-3.5 h-3.5 text-[var(--color-exito)]" aria-hidden="true" />
                 Enlace copiado
               </>
             ) : (
@@ -174,7 +174,7 @@ export const CitaQrCard: React.FC<CitaQrCardProps> = ({
             <a
               href={qrDataUrl}
               download={`${BRAND_CONFIG.prefijoArchivo}-${sesionLimpia}-${codigoLimpio}.png`}
-              className="px-3 py-1.5 border border-[#181818]/20 bg-white/80 hover:bg-white text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              className="px-3 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-white/80 hover:bg-white text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               Descargar QR

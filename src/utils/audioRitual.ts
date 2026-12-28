@@ -63,9 +63,19 @@ function obtenerAudioContextClass(): typeof AudioContext | null {
   return window.AudioContext ?? win.webkitAudioContext ?? null;
 }
 
+function tieneActivacionUsuario(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = (navigator as Navigator & {
+    userActivation?: { hasBeenActive?: boolean; isActive?: boolean };
+  }).userActivation;
+  if (!ua) return true;
+  return Boolean(ua.isActive || ua.hasBeenActive);
+}
+
 function asegurarContexto(ignorarReducedMotion = false): AudioContext | null {
   if (!ignorarReducedMotion && prefiereMovimientoReducido()) return null;
   if (!audioDesbloqueado) return null;
+  if (!tieneActivacionUsuario()) return null;
   const AudioCtx = obtenerAudioContextClass();
   if (!AudioCtx) return null;
   try {

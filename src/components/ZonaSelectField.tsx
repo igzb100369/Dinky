@@ -44,7 +44,7 @@ export const ZonaSelectField: React.FC<ZonaSelectFieldProps> = ({
   onChange,
   label = 'Zona',
   required = false,
-  labelClassName = 'block text-xs font-medium text-[#181818] mb-1',
+  labelClassName = 'block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1',
   selectClassName = 'dinky-input-paper w-full px-3 py-2 text-sm',
   inputClassName = 'dinky-input-paper w-full px-2.5 py-1.5 text-xs',
 }) => {
@@ -86,7 +86,7 @@ export const ZonaSelectField: React.FC<ZonaSelectFieldProps> = ({
 
       {seleccion === ZONA_CUERPO_OTRO && (
         <div className="mt-2">
-          <label className="block text-xs text-[#55534D] mb-1">
+          <label className="block text-xs text-[var(--color-texto-oscuro-suave)] mb-1">
             Especificar zona
           </label>
           <input

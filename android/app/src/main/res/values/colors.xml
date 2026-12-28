@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Paleta sincronizada con BRAND_CONFIG (src/config/marca.ts) -->
+    <color name="colorPrimary">#141517</color>
+    <color name="colorPrimaryDark">#0D0E10</color>
+    <color name="colorAccent">#9E2A2B</color>
+    <color name="brand_gold">#D4A373</color>
+    <color name="brand_paper">#F4F1EA</color>
+    <color name="splash_background">#141517</color>
+</resources>

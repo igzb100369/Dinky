@@ -1050,7 +1050,7 @@ export const RESUMEN_CONDICIONES_REAGENDADO_TEXTO = `Reagendas con más de 48 ho
 Si reagendas por segunda vez o fuera de la ventana de 48 horas: pierdes el 30% de reserva de espacio y solo queda el 20% de material a tu favor para una nueva cita.
 Vigencia del abono: 45 días desde el pago.`;
 
-export const STUDIO_OWNER_EMAIL = 'IbrahimGomez13@gmail.com';
+export const STUDIO_OWNER_EMAIL = BRAND_CONFIG.correoContacto;
 
 // Sincronizado con firebase-blueprint.json
 export const BLUEPRINT_LIMITS = {

@@ -1,4 +1,5 @@
 import { BRAND_CONFIG } from '../config/marca';
+import { formatFecha } from './formatoRegional';
 import { obtenerPerfilArquetipo } from '../engine/archetypeEngine';
 import { type PaqueteInvitacionDinky } from './invitacionExport';
 import {
@@ -366,7 +367,7 @@ function dibujarSelloYPie(
 
   const fechaTxt =
     datos.fechaEmision ||
-    new Date().toLocaleDateString('es-VE', {
+    formatFecha(new Date(), undefined, {
       day: '2-digit',
       month: 'long',
       year: 'numeric',

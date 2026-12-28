@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BRAND_CONFIG } from '../config/marca';
+import { formatFecha, formatHora } from '../utils/formatoRegional';
+import { useTranslation } from '../i18n';
 import {
   ArrowRight,
   Bell,
@@ -45,7 +47,7 @@ import {
 } from '../utils/imagenConsulta';
 import { generarCodigoInvitacionParaArtista } from '../utils/invitacionUrl';
 import { calcularMonitoreoOrigen } from '../utils/monitoreoOrigen';
-import { leerUltimoBackupLocal } from './BackupView';
+import { leerUltimoBackupLocal } from '../utils/backupLocal';
 import {
   BinderClip,
   DinkyMotionButton,
@@ -97,6 +99,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
   perfilEstudio = null,
   artistas = [],
 }) => {
+  const { regionLocale } = useTranslation();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [sesiones, setSesiones] = useState<Sesion[]>([]);
   const [capturas, setCapturas] = useState<CapturaInvitado[]>([]);
@@ -190,7 +193,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
     const nombreEstudio = perfilEstudio?.nombreTatuador?.trim() || BRAND_CONFIG.nombreEstudio;
     if (esDueno) {
       return {
-        codigoSugerido: 'dinky',
+        codigoSugerido: BRAND_CONFIG.slugInvitacion,
         artistaId: '',
         nombrePublico: nombreEstudio,
         nombreEstudio,
@@ -277,14 +280,14 @@ export const HoyView: React.FC<HoyViewProps> = ({
   const pendientesConsultaCount = contarSesionesPendientesConsulta(sesiones);
 
   const fechaLegible = capitalizarPrimera(
-    calculadoEn.toLocaleDateString('es-VE', {
+    formatFecha(calculadoEn, regionLocale, {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
       year: 'numeric',
     }),
   );
-  const horaCalculo = calculadoEn.toLocaleTimeString('es-VE', {
+  const horaCalculo = formatHora(calculadoEn, regionLocale, {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -309,11 +312,11 @@ export const HoyView: React.FC<HoyViewProps> = ({
       {/* Encabezado contextual sobre fondo oscuro */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="space-y-0.5">
-          <div className="text-sm font-medium text-[#F5F5F3]">{fechaLegible}</div>
-          <div className="text-xs text-[#B8BCC2] flex flex-wrap items-center gap-2">
+          <div className="text-sm font-medium text-[var(--color-texto-claro)]">{fechaLegible}</div>
+          <div className="text-xs text-[var(--color-texto-claro-suave)] flex flex-wrap items-center gap-2">
             <span>Corte calculado al abrir la pantalla</span>
             <span aria-hidden="true">·</span>
-            <span className="tabular-nums font-mono text-[#E6DEC8]">
+            <span className="tabular-nums font-mono text-[var(--color-papel)]">
               {horaCalculo}
             </span>
           </div>
@@ -322,7 +325,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
           type="button"
           disabled={cargando}
           onClick={() => void cargarVistaHoy()}
-          className="self-start sm:self-auto px-4 py-2 border border-[#6E7378]/60 bg-[#232629] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:border-[#D4A373]/70 disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+          className="self-start sm:self-auto px-4 py-2 border border-[var(--color-borde)]/60 bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] hover:border-[var(--color-acento)]/70 disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${cargando ? 'animate-spin' : ''}`}
@@ -333,7 +336,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
       </div>
 
       {error && (
-        <div className="p-4 bg-[#991B1B]/20 border border-[#F87171]/40 rounded-[4px] text-xs text-[#FECACA]">
+        <div className="p-4 bg-[var(--color-error)]/20 border border-[var(--color-error-claro)]/40 rounded-[4px] text-xs text-[var(--color-error-borde)]">
           {error}
         </div>
       )}
@@ -341,7 +344,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
       {!cargando && pendientesConsultaCount > 0 && (
         <div
           role="alert"
-          className="p-4 bg-[#FFFBEB] border border-[#D97706] rounded-[4px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-[#78350F]"
+          className="p-4 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] rounded-[4px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-[var(--color-advertencia-oscuro)]"
         >
           <p className="text-xs sm:text-sm font-medium">
             Tienes {pendientesConsultaCount}{' '}
@@ -355,7 +358,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
               onClick={() =>
                 onVerDetalleSesion(sesionesPendientesConsulta[0].ID_sesion)
               }
-              className="self-start sm:self-auto px-3.5 py-1.5 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-semibold rounded-[4px] whitespace-nowrap inline-flex items-center gap-1.5"
+              className="self-start sm:self-auto px-3.5 py-1.5 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] whitespace-nowrap inline-flex items-center gap-1.5"
             >
               Revisar primera
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -370,13 +373,13 @@ export const HoyView: React.FC<HoyViewProps> = ({
         className="grid grid-cols-1 sm:grid-cols-3 gap-4"
       >
         <div className="dinky-paper-sheet p-5">
-          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="text-xs font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
             Citas de hoy
           </div>
-          <div className="mt-2 text-3xl font-bold text-[#181818] tabular-nums font-display">
+          <div className="mt-2 text-3xl font-bold text-[var(--color-texto-oscuro)] tabular-nums font-display">
             {cargando ? '—' : citasHoyActivas.length}
           </div>
-          <div className="mt-1 text-xs text-[#55534D] tabular-nums">
+          <div className="mt-1 text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
             {cargando
               ? 'Calculando...'
               : citasHoy.length === 0
@@ -390,23 +393,23 @@ export const HoyView: React.FC<HoyViewProps> = ({
         </div>
 
         <div className="dinky-paper-sheet p-5">
-          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="text-xs font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
             Ingresos estimados
           </div>
-          <div className="mt-2 text-3xl font-bold text-[#9E2A2B] tabular-nums font-display">
+          <div className="mt-2 text-3xl font-bold text-[var(--color-acento-secundario)] tabular-nums font-display">
             {cargando ? '—' : formatearUsd(ingresosDia.totalUsd)}
           </div>
-          <div className="mt-1 text-xs text-[#55534D]">{subtituloIngresos}</div>
+          <div className="mt-1 text-xs text-[var(--color-texto-oscuro-suave)]">{subtituloIngresos}</div>
         </div>
 
         <div className="dinky-paper-sheet p-5">
-          <div className="text-xs font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="text-xs font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
             Sesiones pendientes
           </div>
-          <div className="mt-2 text-3xl font-bold text-[#B45309] tabular-nums font-display">
+          <div className="mt-2 text-3xl font-bold text-[var(--color-advertencia)] tabular-nums font-display">
             {cargando ? '—' : pendientesConfirmar.length}
           </div>
-          <div className="mt-1 text-xs text-[#55534D]">
+          <div className="mt-1 text-xs text-[var(--color-texto-oscuro-suave)]">
             Por confirmar en toda la agenda
           </div>
         </div>
@@ -419,10 +422,10 @@ export const HoyView: React.FC<HoyViewProps> = ({
           className="dinky-paper-sheet p-5 sm:p-6 space-y-5"
         >
           <BinderClip />
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#181818]/15 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-3">
             <div className="flex items-center gap-2">
-              <Link2 className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />
-              <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+              <Link2 className="w-4 h-4 text-[var(--color-acento-secundario)]" aria-hidden="true" />
+              <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                 Enlace de invitación y turno
               </h2>
             </div>
@@ -430,7 +433,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
               <button
                 type="button"
                 onClick={onIrASesiones}
-                className="text-xs font-medium text-[#9E2A2B] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                className="text-xs font-medium text-[var(--color-acento-secundario)] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
               >
                 Ver registros ({monitoreoOrigen.entraronEnlace})
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -455,42 +458,42 @@ export const HoyView: React.FC<HoyViewProps> = ({
               {/* Registro directo en la app (independiente de WhatsApp / correo) */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div className="dinky-paper-inset px-3 py-2.5">
-                  <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
+                  <div className="text-[10px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                     Entraron
                   </div>
-                  <div className="mt-0.5 text-xl font-display font-bold text-[#181818] tabular-nums">
+                  <div className="mt-0.5 text-xl font-display font-bold text-[var(--color-texto-oscuro)] tabular-nums">
                     {cargando ? '—' : monitoreoOrigen.entraronEnlace}
                   </div>
-                  <div className="text-[10px] text-[#55534D]">por enlace</div>
+                  <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">por enlace</div>
                 </div>
                 <div className="dinky-paper-inset px-3 py-2.5">
-                  <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
+                  <div className="text-[10px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                     Pendientes
                   </div>
-                  <div className="mt-0.5 text-xl font-display font-bold text-[#B45309] tabular-nums">
+                  <div className="mt-0.5 text-xl font-display font-bold text-[var(--color-advertencia)] tabular-nums">
                     {cargando ? '—' : monitoreoOrigen.capturasPendientes}
                   </div>
-                  <div className="text-[10px] text-[#55534D]">sin importar</div>
+                  <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">sin importar</div>
                 </div>
                 <div className="dinky-paper-inset px-3 py-2.5">
-                  <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
+                  <div className="text-[10px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                     Arquetipos
                   </div>
-                  <div className="mt-0.5 text-xl font-display font-bold text-[#9E2A2B] tabular-nums">
+                  <div className="mt-0.5 text-xl font-display font-bold text-[var(--color-acento-secundario)] tabular-nums">
                     {cargando ? '—' : monitoreoOrigen.arquetipoPorEnlace}
                   </div>
-                  <div className="text-[10px] text-[#55534D]">
+                  <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">
                     {monitoreoOrigen.tasaArquetipoEnlacePct}% del enlace
                   </div>
                 </div>
                 <div className="dinky-paper-inset px-3 py-2.5">
-                  <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
+                  <div className="text-[10px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                     Solicitudes
                   </div>
-                  <div className="mt-0.5 text-xl font-display font-bold text-[#166534] tabular-nums">
+                  <div className="mt-0.5 text-xl font-display font-bold text-[var(--color-exito)] tabular-nums">
                     {cargando ? '—' : monitoreoOrigen.agendadoPorEnlace}
                   </div>
-                  <div className="text-[10px] text-[#55534D]">
+                  <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">
                     {monitoreoOrigen.tasaCitaEnlacePct}% del enlace
                   </div>
                 </div>
@@ -526,14 +529,14 @@ export const HoyView: React.FC<HoyViewProps> = ({
         className="dinky-paper-sheet p-5 sm:p-6 space-y-4"
       >
         <BinderClip />
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#181818]/15 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-texto-oscuro)]/15 pb-3">
           <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />
-            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+            <Users className="w-4 h-4 text-[var(--color-acento-secundario)]" aria-hidden="true" />
+            <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
               Origen: Enlace vs. Presencial
             </h2>
           </div>
-          <span className="text-[11px] text-[#55534D]">
+          <span className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
             Sin duplicar capturas importadas
           </span>
         </div>
@@ -541,16 +544,16 @@ export const HoyView: React.FC<HoyViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="dinky-paper-inset p-4 space-y-2.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+              <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
                 Test de arquetipo
               </span>
-              <span className="font-mono text-xs text-[#55534D] tabular-nums">
+              <span className="font-mono text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
                 Total: {cargando ? '—' : monitoreoOrigen.totalArquetipos}
               </span>
             </div>
-            <div className="h-2.5 w-full rounded-full bg-[#181818]/10 overflow-hidden flex">
+            <div className="h-2.5 w-full rounded-full bg-[var(--color-texto-oscuro)]/10 overflow-hidden flex">
               <div
-                className="bg-[#9E2A2B] h-full transition-all"
+                className="bg-[var(--color-acento-secundario)] h-full transition-all"
                 style={{
                   width: `${
                     monitoreoOrigen.totalArquetipos > 0
@@ -560,7 +563,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
                 }}
               />
               <div
-                className="bg-[#181818] h-full transition-all"
+                className="bg-[var(--color-texto-oscuro)] h-full transition-all"
                 style={{
                   width: `${
                     monitoreoOrigen.totalArquetipos > 0
@@ -572,20 +575,20 @@ export const HoyView: React.FC<HoyViewProps> = ({
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
-                <div className="flex items-center gap-1.5 text-[#55534D]">
-                  <span className="w-2 h-2 rounded-full bg-[#9E2A2B]" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-[var(--color-texto-oscuro-suave)]">
+                  <span className="w-2 h-2 rounded-full bg-[var(--color-acento-secundario)]" aria-hidden="true" />
                   Por enlace
                 </div>
-                <div className="font-mono font-bold text-[#181818] tabular-nums mt-0.5">
+                <div className="font-mono font-bold text-[var(--color-texto-oscuro)] tabular-nums mt-0.5">
                   {cargando ? '—' : monitoreoOrigen.arquetipoPorEnlace} ({monitoreoOrigen.participacionArquetipoEnlacePct}%)
                 </div>
               </div>
               <div>
-                <div className="flex items-center gap-1.5 text-[#55534D]">
-                  <span className="w-2 h-2 rounded-full bg-[#181818]" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-[var(--color-texto-oscuro-suave)]">
+                  <span className="w-2 h-2 rounded-full bg-[var(--color-texto-oscuro)]" aria-hidden="true" />
                   Presencial
                 </div>
-                <div className="font-mono font-bold text-[#181818] tabular-nums mt-0.5">
+                <div className="font-mono font-bold text-[var(--color-texto-oscuro)] tabular-nums mt-0.5">
                   {cargando ? '—' : monitoreoOrigen.arquetipoPresencial} ({monitoreoOrigen.totalArquetipos > 0 ? 100 - monitoreoOrigen.participacionArquetipoEnlacePct : 0}%)
                 </div>
               </div>
@@ -594,16 +597,16 @@ export const HoyView: React.FC<HoyViewProps> = ({
 
           <div className="dinky-paper-inset p-4 space-y-2.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[#181818]">
+              <span className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
                 Agendamientos / citas
               </span>
-              <span className="font-mono text-xs text-[#55534D] tabular-nums">
+              <span className="font-mono text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
                 Total: {cargando ? '—' : monitoreoOrigen.totalAgendados}
               </span>
             </div>
-            <div className="h-2.5 w-full rounded-full bg-[#181818]/10 overflow-hidden flex">
+            <div className="h-2.5 w-full rounded-full bg-[var(--color-texto-oscuro)]/10 overflow-hidden flex">
               <div
-                className="bg-[#9E2A2B] h-full transition-all"
+                className="bg-[var(--color-acento-secundario)] h-full transition-all"
                 style={{
                   width: `${
                     monitoreoOrigen.totalAgendados > 0
@@ -613,7 +616,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
                 }}
               />
               <div
-                className="bg-[#181818] h-full transition-all"
+                className="bg-[var(--color-texto-oscuro)] h-full transition-all"
                 style={{
                   width: `${
                     monitoreoOrigen.totalAgendados > 0
@@ -625,20 +628,20 @@ export const HoyView: React.FC<HoyViewProps> = ({
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
-                <div className="flex items-center gap-1.5 text-[#55534D]">
-                  <span className="w-2 h-2 rounded-full bg-[#9E2A2B]" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-[var(--color-texto-oscuro-suave)]">
+                  <span className="w-2 h-2 rounded-full bg-[var(--color-acento-secundario)]" aria-hidden="true" />
                   Por enlace
                 </div>
-                <div className="font-mono font-bold text-[#181818] tabular-nums mt-0.5">
+                <div className="font-mono font-bold text-[var(--color-texto-oscuro)] tabular-nums mt-0.5">
                   {cargando ? '—' : monitoreoOrigen.agendadoPorEnlace} ({monitoreoOrigen.participacionCitaEnlacePct}%)
                 </div>
               </div>
               <div>
-                <div className="flex items-center gap-1.5 text-[#55534D]">
-                  <span className="w-2 h-2 rounded-full bg-[#181818]" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-[var(--color-texto-oscuro-suave)]">
+                  <span className="w-2 h-2 rounded-full bg-[var(--color-texto-oscuro)]" aria-hidden="true" />
                   Presencial
                 </div>
-                <div className="font-mono font-bold text-[#181818] tabular-nums mt-0.5">
+                <div className="font-mono font-bold text-[var(--color-texto-oscuro)] tabular-nums mt-0.5">
                   {cargando ? '—' : monitoreoOrigen.agendadoPresencial} ({monitoreoOrigen.totalAgendados > 0 ? 100 - monitoreoOrigen.participacionCitaEnlacePct : 0}%)
                 </div>
               </div>
@@ -652,13 +655,13 @@ export const HoyView: React.FC<HoyViewProps> = ({
         <div className="lg:col-span-7 space-y-6">
           <section className="dinky-paper-sheet p-5 sm:p-6 space-y-4">
             <BinderClip />
-            <div className="flex items-center justify-between gap-3 border-b border-[#181818]/15 pb-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-3.5">
               <div className="flex items-center gap-2">
                 <CalendarCheck
-                  className="w-4 h-4 text-[#9E2A2B]"
+                  className="w-4 h-4 text-[var(--color-acento-secundario)]"
                   aria-hidden="true"
                 />
-                <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                   Citas de hoy
                 </h2>
                 {!cargando && (
@@ -668,19 +671,19 @@ export const HoyView: React.FC<HoyViewProps> = ({
                   />
                 )}
               </div>
-              <span className="text-[11px] font-mono text-[#55534D] tabular-nums">
+              <span className="text-[11px] font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums">
                 {hoyYmd}
               </span>
             </div>
 
             {cargando ? (
               <div className="space-y-2.5">
-                <div className="h-12 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
-                <div className="h-12 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+                <div className="h-12 bg-[var(--color-papel-claro)] rounded-[4px] animate-pulse" />
+                <div className="h-12 bg-[var(--color-papel-claro)] rounded-[4px] animate-pulse" />
               </div>
             ) : citasHoy.length === 0 ? (
               <div className="dinky-paper-inset p-6 text-center">
-                <p className="text-sm font-medium text-[#181818]">
+                <p className="text-sm font-medium text-[var(--color-texto-oscuro)]">
                   No tienes citas programadas para hoy.
                 </p>
               </div>
@@ -688,7 +691,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
               <div className="overflow-x-auto -mx-2 px-2">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#181818]/15 text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+                    <tr className="border-b border-[var(--color-texto-oscuro)]/15 text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                       <th className="py-2 pr-3 whitespace-nowrap">Hora</th>
                       <th className="py-2 pr-3 whitespace-nowrap">Cliente</th>
                       <th className="py-2 pr-3 whitespace-nowrap">Zona</th>
@@ -696,26 +699,26 @@ export const HoyView: React.FC<HoyViewProps> = ({
                       <th className="py-2 text-right whitespace-nowrap">Detalle</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#181818]/12 text-xs sm:text-sm">
+                  <tbody className="divide-y divide-[var(--color-texto-oscuro)]/12 text-xs sm:text-sm">
                     {citasHoy.map((s) => {
                       const cli = buscarClienteDeSesion(s, mapaClientes);
                       return (
                         <tr
                           key={s.ID_sesion}
-                          className="hover:bg-[#F4F1EA]/70 transition-colors"
+                          className="hover:bg-[var(--color-papel-claro)]/70 transition-colors"
                         >
-                          <td className="py-3 pr-3 font-mono text-xs tabular-nums text-[#55534D] whitespace-nowrap">
+                          <td className="py-3 pr-3 font-mono text-xs tabular-nums text-[var(--color-texto-oscuro-suave)] whitespace-nowrap">
                             {extraerHoraDeSesion(s)}
                           </td>
                           <td className="py-3 pr-3 min-w-[140px]">
-                            <div className="font-medium text-[#181818] truncate max-w-[200px]">
+                            <div className="font-medium text-[var(--color-texto-oscuro)] truncate max-w-[200px]">
                               {cli?.Nombre || s.Correo_cliente}
                             </div>
-                            <div className="font-mono text-[11px] text-[#55534D] tabular-nums">
+                            <div className="font-mono text-[11px] text-[var(--color-texto-oscuro-suave)] tabular-nums">
                               {s.ID_sesion}
                             </div>
                           </td>
-                          <td className="py-3 pr-3 text-[#181818]">
+                          <td className="py-3 pr-3 text-[var(--color-texto-oscuro)]">
                             {s.Zona || 'Por definir'}
                           </td>
                           <td className="py-3 pr-3 whitespace-nowrap">
@@ -725,7 +728,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onVerDetalleSesion(s.ID_sesion)}
-                              className="text-xs font-medium text-[#9E2A2B] hover:underline inline-flex items-center gap-1"
+                              className="text-xs font-medium text-[var(--color-acento-secundario)] hover:underline inline-flex items-center gap-1"
                             >
                               Ver detalle
                               <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -742,10 +745,10 @@ export const HoyView: React.FC<HoyViewProps> = ({
 
           <section className="dinky-paper-sheet p-5 sm:p-6 space-y-4">
             <BinderClip />
-            <div className="flex items-center justify-between gap-3 border-b border-[#181818]/15 pb-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-3.5">
               <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#B45309]" aria-hidden="true" />
-                <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                <Clock className="w-4 h-4 text-[var(--color-advertencia)]" aria-hidden="true" />
+                <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                   Citas pendientes de confirmar
                 </h2>
                 {!cargando && (
@@ -764,7 +767,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
                       filtroEstado: 'Pendiente',
                     })
                   }
-                  className="text-xs font-medium text-[#9E2A2B] hover:underline whitespace-nowrap"
+                  className="text-xs font-medium text-[var(--color-acento-secundario)] hover:underline whitespace-nowrap"
                 >
                   Ver todas
                 </button>
@@ -773,29 +776,29 @@ export const HoyView: React.FC<HoyViewProps> = ({
 
             {cargando ? (
               <div className="space-y-2.5">
-                <div className="h-12 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
-                <div className="h-12 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+                <div className="h-12 bg-[var(--color-papel-claro)] rounded-[4px] animate-pulse" />
+                <div className="h-12 bg-[var(--color-papel-claro)] rounded-[4px] animate-pulse" />
               </div>
             ) : pendientesConfirmar.length === 0 ? (
               <div className="dinky-paper-inset p-5 text-center">
-                <p className="text-xs sm:text-sm text-[#55534D]">
+                <p className="text-xs sm:text-sm text-[var(--color-texto-oscuro-suave)]">
                   No hay citas pendientes de confirmar.
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-[#181818]/12 border border-[#181818]/15 rounded-[4px] bg-[#F4F1EA]/50">
+              <div className="divide-y divide-[var(--color-texto-oscuro)]/12 border border-[var(--color-texto-oscuro)]/15 rounded-[4px] bg-[var(--color-papel-claro)]/50">
                 {pendientesConfirmar.slice(0, 8).map((s) => {
                   const cli = buscarClienteDeSesion(s, mapaClientes);
                   return (
                     <div
                       key={s.ID_sesion}
-                      className="px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 hover:bg-[#E6DEC8]/45 transition-colors"
+                      className="px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 hover:bg-[var(--color-papel)]/45 transition-colors"
                     >
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-[#181818] truncate">
+                        <div className="text-sm font-medium text-[var(--color-texto-oscuro)] truncate">
                           {cli?.Nombre || s.Correo_cliente}
                         </div>
-                        <div className="text-xs text-[#55534D] flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                        <div className="text-xs text-[var(--color-texto-oscuro-suave)] flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                           <span className="font-mono tabular-nums">
                             {s.Fecha_sesión || 'Sin fecha'}
                           </span>
@@ -808,7 +811,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onVerDetalleSesion(s.ID_sesion)}
-                        className="self-start sm:self-auto text-xs font-medium text-[#9E2A2B] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                        className="self-start sm:self-auto text-xs font-medium text-[var(--color-acento-secundario)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                       >
                         Ver detalle
                         <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -825,10 +828,10 @@ export const HoyView: React.FC<HoyViewProps> = ({
         <div className="lg:col-span-5 space-y-6">
           <section className="dinky-paper-sheet p-5 sm:p-6 space-y-4">
             <BinderClip />
-            <div className="flex items-center justify-between gap-3 border-b border-[#181818]/15 pb-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-3.5">
               <div className="flex items-center gap-2">
-                <Bell className="w-4 h-4 text-[#9E2A2B]" aria-hidden="true" />
-                <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                <Bell className="w-4 h-4 text-[var(--color-acento-secundario)]" aria-hidden="true" />
+                <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                   Recordatorios
                 </h2>
                 {!cargando && (
@@ -841,7 +844,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
               <button
                 type="button"
                 onClick={onIrARecordatorios}
-                className="text-xs font-medium text-[#9E2A2B] hover:underline whitespace-nowrap"
+                className="text-xs font-medium text-[var(--color-acento-secundario)] hover:underline whitespace-nowrap"
               >
                 Abrir panel
               </button>
@@ -849,8 +852,8 @@ export const HoyView: React.FC<HoyViewProps> = ({
 
             {cargando ? (
               <div className="space-y-2.5">
-                <div className="h-14 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
-                <div className="h-14 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+                <div className="h-14 bg-[var(--color-papel-claro)] rounded-[4px] animate-pulse" />
+                <div className="h-14 bg-[var(--color-papel-claro)] rounded-[4px] animate-pulse" />
               </div>
             ) : (
               <RecordatoriosLista
@@ -863,13 +866,13 @@ export const HoyView: React.FC<HoyViewProps> = ({
 
           <section className="dinky-paper-sheet p-5 sm:p-6 space-y-4">
             <BinderClip />
-            <div className="flex items-center justify-between gap-3 border-b border-[#181818]/15 pb-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-3.5">
               <div className="flex items-center gap-2">
                 <Stethoscope
-                  className="w-4 h-4 text-[#9E2A2B]"
+                  className="w-4 h-4 text-[var(--color-acento-secundario)]"
                   aria-hidden="true"
                 />
-                <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[#181818]">
+                <h2 className="font-heading text-base font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                   Requieren diagnóstica
                 </h2>
                 {!cargando && (
@@ -888,7 +891,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
                       filtroEspecial: 'diagnostica',
                     })
                   }
-                  className="text-xs font-medium text-[#9E2A2B] hover:underline whitespace-nowrap"
+                  className="text-xs font-medium text-[var(--color-acento-secundario)] hover:underline whitespace-nowrap"
                 >
                   Ver todas
                 </button>
@@ -897,11 +900,11 @@ export const HoyView: React.FC<HoyViewProps> = ({
 
             {cargando ? (
               <div className="space-y-2.5">
-                <div className="h-14 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+                <div className="h-14 bg-[var(--color-papel-claro)] rounded-[4px] animate-pulse" />
               </div>
             ) : diagnosticasPendientes.length === 0 ? (
               <div className="dinky-paper-inset p-5 text-center">
-                <p className="text-xs text-[#55534D]">
+                <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                   Ninguna sesión activa requiere sesión diagnóstica adicional.
                 </p>
               </div>
@@ -910,27 +913,27 @@ export const HoyView: React.FC<HoyViewProps> = ({
                 {diagnosticasPendientes.slice(0, 6).map((item) => (
                   <div
                     key={item.sesion.ID_sesion}
-                    className="dinky-paper-inset p-3.5 border border-[#181818]/15 rounded-[4px] space-y-2"
+                    className="dinky-paper-inset p-3.5 border border-[var(--color-texto-oscuro)]/15 rounded-[4px] space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-xs sm:text-sm font-semibold text-[#181818] truncate">
+                        <div className="text-xs sm:text-sm font-semibold text-[var(--color-texto-oscuro)] truncate">
                           {item.cliente?.Nombre || item.sesion.Correo_cliente}
                         </div>
-                        <div className="text-[11px] font-mono text-[#55534D] tabular-nums">
+                        <div className="text-[11px] font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums">
                           {item.sesion.ID_sesion} ·{' '}
                           {item.sesion.Fecha_sesión || 'Sin fecha'}
                         </div>
                       </div>
                       <EstadoMetalBadge estado={item.sesion.Estado} />
                     </div>
-                    <p className="text-xs text-[#55534D] leading-relaxed">
+                    <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
                       {item.motivo}
                     </p>
                     <button
                       type="button"
                       onClick={() => onVerDetalleSesion(item.sesion.ID_sesion)}
-                      className="text-xs font-medium text-[#9E2A2B] hover:underline inline-flex items-center gap-1"
+                      className="text-xs font-medium text-[var(--color-acento-secundario)] hover:underline inline-flex items-center gap-1"
                     >
                       Ver detalle
                       <ArrowRight className="w-3 h-3" aria-hidden="true" />

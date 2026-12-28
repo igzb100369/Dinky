@@ -1237,10 +1237,10 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
     <div className="space-y-4">
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-heading text-base uppercase tracking-wider text-[#F5F5F3]">
+          <h3 className="font-heading text-base uppercase tracking-wider text-[var(--color-texto-claro)]">
             Cédula de Autor
           </h3>
-          <p className="text-xs text-[#B8BCC2]">
+          <p className="text-xs text-[var(--color-texto-claro-suave)]">
             Carta oficial del diagnóstico lista para imprimir o descargar.
           </p>
         </div>
@@ -1251,11 +1251,11 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
               type="button"
               aria-expanded={recomendacionesAbiertas}
               onClick={() => setRecomendacionesAbiertas((prev) => !prev)}
-              className="px-3.5 py-2 border border-[#D4A373]/70 bg-[#232629] text-xs font-medium text-[#F5F5F3] rounded-[4px] hover:border-[#D4A373] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="px-3.5 py-2 border border-[var(--color-acento)]/70 bg-[var(--color-superficie-oscura)] text-xs font-medium text-[var(--color-texto-claro)] rounded-[4px] hover:border-[var(--color-acento)] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <span>Lo que te recomendamos</span>
               <ChevronDown
-                className={`w-3.5 h-3.5 text-[#D4A373] transition-transform duration-200 ${
+                className={`w-3.5 h-3.5 text-[var(--color-acento)] transition-transform duration-200 ${
                   recomendacionesAbiertas ? 'rotate-180' : ''
                 }`}
                 aria-hidden="true"
@@ -1265,7 +1265,7 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
           <DinkyMotionButton
             type="button"
             onClick={handleImprimir}
-            className="px-3.5 py-2 border border-[#6E7378] bg-[#232629] text-xs font-medium text-[#F5F5F3] rounded-[4px] hover:border-[#D4A373] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3.5 py-2 border border-[var(--color-borde)] bg-[var(--color-superficie-oscura)] text-xs font-medium text-[var(--color-texto-claro)] rounded-[4px] hover:border-[var(--color-acento)] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" aria-hidden="true" />
             Imprimir cédula
@@ -1275,39 +1275,39 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
             type="button"
             disabled={generandoPdf}
             onClick={() => void handleDescargarPdf()}
-            className="px-3.5 py-2 border border-[#D4A373]/70 bg-[#232629] hover:border-[#D4A373] text-[#F5F5F3] text-xs font-semibold rounded-[4px] disabled:opacity-60 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3.5 py-2 border border-[var(--color-acento)]/70 bg-[var(--color-superficie-oscura)] hover:border-[var(--color-acento)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] disabled:opacity-60 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <FileDown className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
+            <FileDown className="w-3.5 h-3.5 text-[var(--color-acento)]" aria-hidden="true" />
             {generandoPdf ? 'Generando PDF...' : 'Descargar PDF'}
           </DinkyMotionButton>
           <DinkyMotionButton
             type="button"
             onClick={() => void handleDescargarSocial('estado_wa')}
-            className="px-3 py-2 border border-[#3A7448]/75 bg-[#233228] hover:border-[#4D9A5F] text-[#E6F4E9] text-xs font-semibold rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3 py-2 border border-[var(--color-exito-medio)]/75 bg-[var(--color-exito-oscuro)] hover:border-[var(--color-exito-medio)] text-[var(--color-exito-fondo)] text-xs font-semibold rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Share2 className="w-3.5 h-3.5 text-[#7FC491]" aria-hidden="true" />
+            <Share2 className="w-3.5 h-3.5 text-[var(--color-exito-claro)]" aria-hidden="true" />
             Estado WhatsApp
           </DinkyMotionButton>
           <DinkyMotionButton
             type="button"
             onClick={() => void handleDescargarSocial('historia')}
-            className="px-3 py-2 border border-[#D4A373]/70 bg-[#232629] hover:border-[#D4A373] text-[#F5F5F3] text-xs font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3 py-2 border border-[var(--color-acento)]/70 bg-[var(--color-superficie-oscura)] hover:border-[var(--color-acento)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5 text-[var(--color-acento)]" aria-hidden="true" />
             Story IG (9:16)
           </DinkyMotionButton>
           <DinkyMotionButton
             type="button"
             onClick={() => void handleDescargarSocial('cuadricula')}
-            className="px-3 py-2 border border-[#D4A373]/70 bg-[#232629] hover:border-[#D4A373] text-[#F5F5F3] text-xs font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3 py-2 border border-[var(--color-acento)]/70 bg-[var(--color-superficie-oscura)] hover:border-[var(--color-acento)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5 text-[var(--color-acento)]" aria-hidden="true" />
             Cuadrícula (1:1)
           </DinkyMotionButton>
           <DinkyMotionButton
             type="button"
             onClick={() => void handleDescargarPng()}
-            className="px-3.5 py-2 bg-[#9E2A2B] hover:bg-[#822223] text-[#F5F5F3] text-xs font-semibold rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3.5 py-2 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             Descargar imagen
@@ -1318,13 +1318,13 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
       {errorPdf && (
         <div
           role="alert"
-          className="no-print px-4 py-2.5 bg-[#991B1B]/20 border border-[#F87171]/40 rounded-[4px] text-xs text-[#FECACA] flex items-center justify-between gap-3"
+          className="no-print px-4 py-2.5 bg-[var(--color-error)]/20 border border-[var(--color-error-claro)]/40 rounded-[4px] text-xs text-[var(--color-error-borde)] flex items-center justify-between gap-3"
         >
           <span>{errorPdf}</span>
           <button
             type="button"
             onClick={() => setErrorPdf(null)}
-            className="text-[#FECACA] hover:text-white underline whitespace-nowrap"
+            className="text-[var(--color-error-borde)] hover:text-white underline whitespace-nowrap"
           >
             Cerrar
           </button>
@@ -1334,23 +1334,23 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
       {avisoExtra}
 
       {recomendacion && recomendacionesAbiertas && (
-        <div className="no-print bg-[#141517] border border-[#D4A373]/45 rounded-[4px] p-5 space-y-2.5 text-sm text-[#F5F5F3]">
-          <div className="font-heading text-xs uppercase tracking-wider text-[#D4A373]">
+        <div className="no-print bg-[var(--color-fondo-oscuro)] border border-[var(--color-acento)]/45 rounded-[4px] p-5 space-y-2.5 text-sm text-[var(--color-texto-claro)]">
+          <div className="font-heading text-xs uppercase tracking-wider text-[var(--color-acento)]">
             Lo que te recomendamos · {sesion.Arquetipo}
           </div>
-          <p className="text-xs font-medium text-[#E2B48A] leading-relaxed">
+          <p className="text-xs font-medium text-[var(--color-acento-claro)] leading-relaxed">
             {recomendacion.tradicion}
           </p>
-          <p className="text-xs sm:text-sm text-[#F4F1EA]/90 leading-relaxed">
+          <p className="text-xs sm:text-sm text-[var(--color-papel-claro)]/90 leading-relaxed">
             {recomendacion.narrativaBreveCedula.parrafo1}
           </p>
-          <p className="text-xs sm:text-sm text-[#F4F1EA]/90 leading-relaxed">
+          <p className="text-xs sm:text-sm text-[var(--color-papel-claro)]/90 leading-relaxed">
             {recomendacion.narrativaBreveCedula.parrafo2}
           </p>
-          <p className="text-xs text-[#D4A373] font-medium pt-1">
+          <p className="text-xs text-[var(--color-acento)] font-medium pt-1">
             {recomendacion.narrativaBreveCedula.parrafo4}
           </p>
-          <p className="text-[11px] text-[#B8BCC2] italic border-t border-white/10 pt-2 leading-relaxed">
+          <p className="text-[11px] text-[var(--color-texto-claro-suave)] italic border-t border-white/10 pt-2 leading-relaxed">
             {AVISO_REFERENCIA_CULTURAL}
           </p>
         </div>
@@ -1365,24 +1365,24 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
         <BinderClip align="right" />
 
         {/* Cabecera de carta de baraja */}
-        <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[#181818]/18 pb-5">
+        <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[var(--color-texto-oscuro)]/18 pb-5">
           <div className="flex items-center gap-3.5">
             <DinkyLogo className="h-14 w-14 sm:h-16 sm:w-16 shrink-0" />
             <div>
-              <div className="font-display text-3xl sm:text-4xl font-bold tracking-[0.12em] uppercase text-[#181818] leading-none">
+              <div className="font-display text-3xl sm:text-4xl font-bold tracking-[0.12em] uppercase text-[var(--color-texto-oscuro)] leading-none">
                 {BRAND_CONFIG.nombreCorto}
               </div>
-              <div className="font-script text-2xl sm:text-3xl text-[#9E2A2B] leading-tight mt-0.5">
+              <div className="font-script text-2xl sm:text-3xl text-[var(--color-acento-secundario)] leading-tight mt-0.5">
                 {BRAND_CONFIG.subtitulo}
               </div>
             </div>
           </div>
 
           <div className="text-left sm:text-right space-y-1.5">
-            <div className="text-[10px] font-heading uppercase tracking-[0.18em] text-[#55534D]">
+            <div className="text-[10px] font-heading uppercase tracking-[0.18em] text-[var(--color-texto-oscuro-suave)]">
               Cédula de Autor · Carta Oficial
             </div>
-            <div className="font-mono text-xs text-[#181818] tabular-nums">
+            <div className="font-mono text-xs text-[var(--color-texto-oscuro)] tabular-nums">
               {sesion.ID_sesion} · {sesion.Fecha_sesión || 'Fecha por definir'}
             </div>
           </div>
@@ -1395,16 +1395,16 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
           }`}
         >
           <div>
-            <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+            <div className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               Portador
             </div>
-            <div className="text-xl sm:text-2xl font-semibold text-[#181818] mt-0.5">
+            <div className="text-xl sm:text-2xl font-semibold text-[var(--color-texto-oscuro)] mt-0.5">
               {nombreCliente}
             </div>
             {sesion.Nombre_V && (
-              <div className="text-xs text-[#55534D] mt-1">
+              <div className="text-xs text-[var(--color-texto-oscuro-suave)] mt-1">
                 Figura verbalizada:{' '}
-                <span className="text-[#181818] font-semibold">
+                <span className="text-[var(--color-texto-oscuro)] font-semibold">
                   {sesion.Nombre_V}
                 </span>
               </div>
@@ -1413,7 +1413,7 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
 
           {sesion.Bloque_II && (
             <div className="w-full max-w-[180px] md:mx-auto space-y-1">
-              <div className="text-[10px] font-heading uppercase tracking-wider text-[#55534D] md:text-center">
+              <div className="text-[10px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)] md:text-center">
                 Carta · Bloque II
               </div>
               <CartaRitualVisual opcion={sesion.Bloque_II} compacto />
@@ -1421,12 +1421,12 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
           )}
 
           <div className="md:text-right space-y-1.5">
-            <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+            <div className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               Arquetipo
             </div>
             <div
               className={`font-display text-3xl sm:text-4xl font-bold tracking-[0.06em] uppercase leading-none ${
-                esNoDefinido ? 'text-[#55534D]' : 'text-[#9E2A2B]'
+                esNoDefinido ? 'text-[var(--color-texto-oscuro-suave)]' : 'text-[var(--color-acento-secundario)]'
               }`}
             >
               {sesion.Arquetipo || 'No definido'}
@@ -1440,52 +1440,52 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
         </div>
 
         {/* Lectura técnica de la carta */}
-        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 pt-4 border-t border-[#181818]/18">
+        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 pt-4 border-t border-[var(--color-texto-oscuro)]/18">
           <div>
-            <dt className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+            <dt className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               Consistencia
             </dt>
-            <dd className="text-sm font-semibold text-[#181818] mt-1">
+            <dd className="text-sm font-semibold text-[var(--color-texto-oscuro)] mt-1">
               {consistenciaDisplay}
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+            <dt className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               Estilo recomendado
             </dt>
-            <dd className="text-sm font-semibold text-[#181818] mt-1">
+            <dd className="text-sm font-semibold text-[var(--color-texto-oscuro)] mt-1">
               {sesion.Estilo_recomendado || '—'}
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+            <dt className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               Tamaño recomendado
             </dt>
-            <dd className="text-sm font-mono font-semibold tabular-nums text-[#181818] mt-1">
+            <dd className="text-sm font-mono font-semibold tabular-nums text-[var(--color-texto-oscuro)] mt-1">
               {sesion.Tamaño_recomendado || '—'}
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+            <dt className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               Sesiones
             </dt>
-            <dd className="text-sm font-mono font-semibold tabular-nums text-[#181818] mt-1">
+            <dd className="text-sm font-mono font-semibold tabular-nums text-[var(--color-texto-oscuro)] mt-1">
               {sesion.Sesiones_recomendadas || '—'}
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+            <dt className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               Presupuesto est.
             </dt>
-            <dd className="text-sm font-mono font-semibold tabular-nums text-[#9E2A2B] mt-1">
+            <dd className="text-sm font-mono font-semibold tabular-nums text-[var(--color-acento-secundario)] mt-1">
               {sesion.Presupuesto_estimado || '—'}
             </dd>
           </div>
         </dl>
 
         {sesion.Piezas && sesion.Piezas.length > 1 && (
-          <div className="pt-4 border-t border-[#181818]/18 space-y-2.5">
-            <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="pt-4 border-t border-[var(--color-texto-oscuro)]/18 space-y-2.5">
+            <div className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               Desglose por pieza ({sesion.Piezas.length})
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1495,18 +1495,18 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
                   className="dinky-paper-inset px-3.5 py-2.5 text-xs space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                    <span className="font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
                       Pieza {idx + 1}
                     </span>
                     {p.Arquetipo && p.Arquetipo !== 'No definido' && (
-                      <span className="font-semibold text-[#9E2A2B]">
+                      <span className="font-semibold text-[var(--color-acento-secundario)]">
                         {p.Arquetipo}
                       </span>
                     )}
                   </div>
-                  <div className="text-[#55534D]">
+                  <div className="text-[var(--color-texto-oscuro-suave)]">
                     {p.Zona || 'Zona por definir'} ·{' '}
-                    <span className="font-mono text-[#181818] tabular-nums">
+                    <span className="font-mono text-[var(--color-texto-oscuro)] tabular-nums">
                       {p.Tamaño || 'Tamaño por definir'}
                     </span>
                     {p.Sesiones_recomendadas
@@ -1520,20 +1520,20 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
         )}
 
         {perfil && (
-          <div className="pt-5 border-t border-[#181818]/18 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="pt-5 border-t border-[var(--color-texto-oscuro)]/18 grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D] mb-1">
+              <div className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)] mb-1">
                 Etapa del proceso
               </div>
-              <p className="text-sm font-semibold text-[#181818]">
+              <p className="text-sm font-semibold text-[var(--color-texto-oscuro)]">
                 {perfil.Etapa_proceso}
               </p>
             </div>
             <div className="md:col-span-2">
-              <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D] mb-1">
+              <div className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)] mb-1">
                 Respuesta social
               </div>
-              <p className="text-sm text-[#181818] leading-relaxed">
+              <p className="text-sm text-[var(--color-texto-oscuro)] leading-relaxed">
                 {perfil.Respuesta_social}
               </p>
             </div>
@@ -1541,20 +1541,20 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
         )}
 
         {recomendacion && (
-          <div className="pt-5 border-t border-[#181818]/18 space-y-2.5">
-            <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="pt-5 border-t border-[var(--color-texto-oscuro)]/18 space-y-2.5">
+            <div className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               Lo que te recomendamos
             </div>
-            <div className="space-y-2 text-xs text-[#181818] leading-relaxed">
-              <p className="font-semibold text-[#9E2A2B]">
+            <div className="space-y-2 text-xs text-[var(--color-texto-oscuro)] leading-relaxed">
+              <p className="font-semibold text-[var(--color-acento-secundario)]">
                 {recomendacion.tradicion}
               </p>
               <p>{recomendacion.narrativaBreveCedula.parrafo1}</p>
               <p>{recomendacion.narrativaBreveCedula.parrafo2}</p>
-              <p className="font-medium text-[#9E2A2B]">
+              <p className="font-medium text-[var(--color-acento-secundario)]">
                 {recomendacion.narrativaBreveCedula.parrafo4}
               </p>
-              <p className="text-[11px] text-[#55534D] italic pt-1 border-t border-[#181818]/10">
+              <p className="text-[11px] text-[var(--color-texto-oscuro-suave)] italic pt-1 border-t border-[var(--color-texto-oscuro)]/10">
                 {AVISO_REFERENCIA_CULTURAL}
               </p>
             </div>
@@ -1563,29 +1563,29 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
 
         {/* Frase de autor */}
         <div className="dinky-paper-inset p-5 space-y-2">
-          <div className="text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
             Frase de autor
           </div>
-          <p className="text-base sm:text-lg italic font-serif text-[#181818] leading-relaxed">
+          <p className="text-base sm:text-lg italic font-serif text-[var(--color-texto-oscuro)] leading-relaxed">
             &ldquo;
             {sesion.Frase_autor ||
               'Completa los 4 bloques del ritual para generar la frase de autor.'}
             &rdquo;
           </p>
           {fraseSecundaria && (
-            <p className="text-sm italic font-serif text-[#55534D] leading-relaxed pt-1">
+            <p className="text-sm italic font-serif text-[var(--color-texto-oscuro-suave)] leading-relaxed pt-1">
               {fraseSecundaria}
             </p>
           )}
         </div>
 
         {/* Sello metálico y firma script en la esquina inferior */}
-        <footer className="pt-5 border-t border-[#181818]/18 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-          <div className="space-y-1 text-xs text-[#55534D]">
-            <div className="uppercase tracking-[0.16em] text-[10px] font-heading font-semibold text-[#55534D]">
+        <footer className="pt-5 border-t border-[var(--color-texto-oscuro)]/18 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <div className="space-y-1 text-xs text-[var(--color-texto-oscuro-suave)]">
+            <div className="uppercase tracking-[0.16em] text-[10px] font-heading font-semibold text-[var(--color-texto-oscuro-suave)]">
               Sello del estudio · Contacto y redes
             </div>
-            <div className="text-sm font-semibold text-[#181818]">
+            <div className="text-sm font-semibold text-[var(--color-texto-oscuro)]">
               {selloEstudio.titulo}
             </div>
             {selloEstudio.contacto && <div>{selloEstudio.contacto}</div>}
@@ -1601,27 +1601,27 @@ export const CedulaAutorCard: React.FC<CedulaAutorCardProps> = ({
                     alt="Firma digital del tatuador"
                     className="h-12 w-auto max-w-[180px] object-contain"
                   />
-                  <div className="w-40 border-t border-[#181818]/40 mt-0.5" />
+                  <div className="w-40 border-t border-[var(--color-texto-oscuro)]/40 mt-0.5" />
                 </div>
               ) : (
-                <div className="font-script text-2xl sm:text-3xl text-[#181818] leading-none">
+                <div className="font-script text-2xl sm:text-3xl text-[var(--color-texto-oscuro)] leading-none">
                   {selloEstudio.titulo || BRAND_CONFIG.nombreCorto}
                 </div>
               )}
-              <div className="text-[10px] font-heading uppercase tracking-[0.18em] text-[#55534D] mt-1">
+              <div className="text-[10px] font-heading uppercase tracking-[0.18em] text-[var(--color-texto-oscuro-suave)] mt-1">
                 Firma de Autor
               </div>
             </div>
 
             <div
               aria-hidden="true"
-              className="w-14 h-14 rounded-full bg-gradient-to-b from-[#2F3338] to-[#1A1C1F] border-2 border-[#6E7378] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_10px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0"
+              className="w-14 h-14 rounded-full bg-gradient-to-b from-[var(--color-superficie-borde)] to-[var(--color-fondo-elevado)] border-2 border-[var(--color-borde)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_10px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0"
             >
-              <div className="w-11 h-11 rounded-full border border-[#D4A373]/70 flex flex-col items-center justify-center text-center">
-                <span className="font-display text-[9px] font-bold tracking-[0.14em] text-[#F5F5F3] leading-none">
+              <div className="w-11 h-11 rounded-full border border-[var(--color-acento)]/70 flex flex-col items-center justify-center text-center">
+                <span className="font-display text-[9px] font-bold tracking-[0.14em] text-[var(--color-texto-claro)] leading-none">
                   {BRAND_CONFIG.nombreCorto}
                 </span>
-                <span className="text-[7px] font-mono text-[#D4A373] mt-0.5 leading-none">
+                <span className="text-[7px] font-mono text-[var(--color-acento)] mt-0.5 leading-none">
                   AUTOR
                 </span>
               </div>

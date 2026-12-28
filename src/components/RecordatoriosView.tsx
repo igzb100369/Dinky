@@ -36,8 +36,10 @@ import {
   sesionTieneCamposPendientesConsulta,
 } from '../utils/imagenConsulta';
 import { extraerVerbalizacion } from '../utils/verbalizacion';
-import { leerUltimoBackupLocal } from './BackupView';
+import { leerUltimoBackupLocal } from '../utils/backupLocal';
 import { BinderClip, DinkyMotionButton, MetalBadge } from './DinkyMotifs';
+import { formatHora } from '../utils/formatoRegional';
+import { useTranslation } from '../i18n';
 
 export type SeccionPendienteSesion =
   | 'ritual'
@@ -177,29 +179,29 @@ function extraerMensajeError(err: unknown, fallback: string): string {
 
 function iconoParaAlerta(alerta: RecordatorioAlerta): React.ReactNode {
   if (alerta.id === 'vencen_48h') {
-    return <Clock className="w-4 h-4 text-[#991B1B] shrink-0 mt-0.5" aria-hidden="true" />;
+    return <Clock className="w-4 h-4 text-[var(--color-error)] shrink-0 mt-0.5" aria-hidden="true" />;
   }
   if (alerta.id === 'sin_backup_semana') {
     return (
       <HardDriveDownload
-        className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5"
+        className="w-4 h-4 text-[var(--color-advertencia)] shrink-0 mt-0.5"
         aria-hidden="true"
       />
     );
   }
   if (alerta.id === 'errores_sin_revisar') {
     return (
-      <AlertCircle className="w-4 h-4 text-[#991B1B] shrink-0 mt-0.5" aria-hidden="true" />
+      <AlertCircle className="w-4 h-4 text-[var(--color-error)] shrink-0 mt-0.5" aria-hidden="true" />
     );
   }
   return (
     <AlertTriangle
       className={`w-4 h-4 shrink-0 mt-0.5 ${
         alerta.tono === 'cobre'
-          ? 'text-[#9E2A2B]'
+          ? 'text-[var(--color-acento-secundario)]'
           : alerta.tono === 'alerta'
-            ? 'text-[#B45309]'
-            : 'text-[#55534D]'
+            ? 'text-[var(--color-advertencia)]'
+            : 'text-[var(--color-texto-oscuro-suave)]'
       }`}
       aria-hidden="true"
     />
@@ -207,10 +209,10 @@ function iconoParaAlerta(alerta: RecordatorioAlerta): React.ReactNode {
 }
 
 function bordeLateralParaAlerta(alerta: RecordatorioAlerta): string {
-  if (alerta.tono === 'critico') return 'border-l-[#991B1B]';
-  if (alerta.tono === 'alerta') return 'border-l-[#D97706]';
-  if (alerta.tono === 'cobre') return 'border-l-[#9E2A2B]';
-  return 'border-l-[#6E7378]';
+  if (alerta.tono === 'critico') return 'border-l-[var(--color-error)]';
+  if (alerta.tono === 'alerta') return 'border-l-[var(--color-advertencia-media)]';
+  if (alerta.tono === 'cobre') return 'border-l-[var(--color-acento-secundario)]';
+  return 'border-l-[var(--color-borde)]';
 }
 
 export const RecordatoriosLista: React.FC<{
@@ -222,7 +224,7 @@ export const RecordatoriosLista: React.FC<{
     return (
       <div
         role="status"
-        className="p-6 bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] flex items-center gap-3 text-sm text-[#166534]"
+        className="p-6 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] flex items-center gap-3 text-sm text-[var(--color-exito)]"
       >
         <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
         <p className="font-medium">
@@ -237,7 +239,7 @@ export const RecordatoriosLista: React.FC<{
       {alertas.map((alerta) => (
         <li
           key={alerta.id}
-          className={`dinky-paper-inset border border-[#181818]/15 border-l-4 ${bordeLateralParaAlerta(
+          className={`dinky-paper-inset border border-[var(--color-texto-oscuro)]/15 border-l-4 ${bordeLateralParaAlerta(
             alerta,
           )} rounded-[4px] ${compacto ? 'p-3.5' : 'p-4'} flex flex-col ${
             compacto ? 'gap-2.5' : 'sm:flex-row sm:items-center sm:justify-between gap-3'
@@ -252,12 +254,12 @@ export const RecordatoriosLista: React.FC<{
               <p
                 className={`${
                   compacto ? 'text-xs sm:text-sm' : 'text-sm'
-                } font-semibold text-[#181818] leading-snug`}
+                } font-semibold text-[var(--color-texto-oscuro)] leading-snug`}
               >
                 {alerta.mensaje}
               </p>
               {alerta.detalle && !compacto && (
-                <p className="text-xs text-[#55534D] leading-relaxed">
+                <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
                   {alerta.detalle}
                 </p>
               )}
@@ -267,7 +269,7 @@ export const RecordatoriosLista: React.FC<{
           <button
             type="button"
             onClick={() => onNavegarRecordatorio(alerta.destino)}
-            className="self-start sm:self-auto px-3 py-1.5 border border-[#181818]/25 bg-white/85 hover:bg-[#181818] hover:text-[#F5F5F3] hover:border-[#181818] text-[#181818] text-xs font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="self-start sm:self-auto px-3 py-1.5 border border-[var(--color-texto-oscuro)]/25 bg-white/85 hover:bg-[var(--color-texto-oscuro)] hover:text-[var(--color-texto-claro)] hover:border-[var(--color-texto-oscuro)] text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <span>{alerta.etiquetaEnlace}</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -597,8 +599,9 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
     }
   };
 
+  const { regionLocale } = useTranslation();
   const horaCalculo = calculadoEn
-    ? calculadoEn.toLocaleTimeString('es-VE', {
+    ? formatHora(calculadoEn, regionLocale, {
         hour: '2-digit',
         minute: '2-digit',
       })
@@ -615,7 +618,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
       {!cargando && pendientesConsultaCount > 0 && (
         <div
           role="alert"
-          className="p-4 bg-[#FFFBEB] border border-[#D97706] rounded-[4px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-[#78350F]"
+          className="p-4 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] rounded-[4px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-[var(--color-advertencia-oscuro)]"
         >
           <p className="text-xs sm:text-sm font-medium">
             Tienes {pendientesConsultaCount}{' '}
@@ -636,7 +639,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                   });
                 }
               }}
-              className="self-start sm:self-auto px-3.5 py-1.5 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-semibold rounded-[4px] whitespace-nowrap inline-flex items-center gap-1.5"
+              className="self-start sm:self-auto px-3.5 py-1.5 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] whitespace-nowrap inline-flex items-center gap-1.5"
             >
               Revisar primera
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -647,19 +650,19 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
       {sendgridActivo === false && (
         <div
           role="alert"
-          className="p-4 bg-[#FFFBEB] border border-[#F59E0B] rounded-[4px] text-xs text-[#92400E] flex items-start gap-2.5"
+          className="p-4 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] rounded-[4px] text-xs text-[var(--color-advertencia)] flex items-start gap-2.5"
         >
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#D97706]" aria-hidden="true" />
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-advertencia-media)]" aria-hidden="true" />
           <span className="font-medium">{MENSAJE_SENDGRID_NO_CONFIGURADO}</span>
         </div>
       )}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="text-xs text-[#B8BCC2] flex flex-wrap items-center gap-2">
+        <div className="text-xs text-[var(--color-texto-claro-suave)] flex flex-wrap items-center gap-2">
           <span>Corte calculado al abrir la pantalla (no en tiempo real)</span>
           {horaCalculo && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums font-mono text-[#F5F5F3]">
+              <span className="tabular-nums font-mono text-[var(--color-texto-claro)]">
                 {horaCalculo}
               </span>
             </>
@@ -669,7 +672,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
           type="button"
           disabled={cargando}
           onClick={() => void cargarRecordatorios()}
-          className="self-start sm:self-auto px-4 py-2 border border-[#6E7378]/60 bg-[#232629] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:border-[#D4A373]/70 disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+          className="self-start sm:self-auto px-4 py-2 border border-[var(--color-borde)]/60 bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] hover:border-[var(--color-acento)]/70 disabled:opacity-60 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${cargando ? 'animate-spin' : ''}`}
@@ -682,11 +685,11 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
       <section className="dinky-paper-sheet p-6 sm:p-8 space-y-6">
         <BinderClip />
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#181818]/15 pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-5">
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <Bell className="w-5 h-5 text-[#9E2A2B]" aria-hidden="true" />
-              <h2 className="font-heading text-xl font-semibold uppercase tracking-wide text-[#181818]">
+              <Bell className="w-5 h-5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
+              <h2 className="font-heading text-xl font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                 Recordatorios pendientes
               </h2>
               {!cargando && !error && (
@@ -702,23 +705,23 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                 />
               )}
             </div>
-            <p className="text-xs text-[#55534D] mt-1">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-1">
               Resumen de citas próximas, pendientes de confirmar, migraciones, repeticiones del ritual, presupuesto atípico, diagnósticos, errores y respaldo semanal.
             </p>
           </div>
         </div>
 
         {error && (
-          <div className="p-4 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
+          <div className="p-4 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]">
             {error}
           </div>
         )}
 
         {cargando ? (
           <div className="space-y-3" aria-busy="true" aria-label="Cargando recordatorios">
-            <div className="h-16 bg-[#F4F1EA] border border-[#181818]/10 rounded-[4px] animate-pulse" />
-            <div className="h-16 bg-[#F4F1EA] border border-[#181818]/10 rounded-[4px] animate-pulse" />
-            <div className="h-16 bg-[#F4F1EA] border border-[#181818]/10 rounded-[4px] animate-pulse" />
+            <div className="h-16 bg-[var(--color-papel-claro)] border border-[var(--color-texto-oscuro)]/10 rounded-[4px] animate-pulse" />
+            <div className="h-16 bg-[var(--color-papel-claro)] border border-[var(--color-texto-oscuro)]/10 rounded-[4px] animate-pulse" />
+            <div className="h-16 bg-[var(--color-papel-claro)] border border-[var(--color-texto-oscuro)]/10 rounded-[4px] animate-pulse" />
           </div>
         ) : !error ? (
           <RecordatoriosLista
@@ -732,11 +735,11 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
       <section className="dinky-paper-sheet p-6 sm:p-8 space-y-5">
         <BinderClip />
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#181818]/15 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-4">
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <CheckCircle2 className="w-5 h-5 text-[#9E2A2B]" aria-hidden="true" />
-              <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
+              <CheckCircle2 className="w-5 h-5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
+              <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                 Verificación de campos pendientes (Sí / No)
               </h2>
               <MetalBadge
@@ -748,12 +751,12 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                 tono={checklistPendientes.totalPendientesNo > 0 ? 'alerta' : 'ok'}
               />
             </div>
-            <p className="text-xs text-[#55534D] mt-1">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-1">
               Responde cada pregunta con Sí o No (sincronizado entre dispositivos). Al marcar <strong>Sí</strong>, la alerta se oculta. Si está en <strong>No</strong>, pulsa <strong>Completar</strong> para ir directo a ese apartado en la sesión.
             </p>
             {sinConexion && (
               <p
-                className="text-xs font-medium text-[#92400E] bg-[#FFFBEB] border border-[#F59E0B]/60 rounded-[4px] px-2.5 py-1.5 mt-1.5"
+                className="text-xs font-medium text-[var(--color-advertencia)] bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)]/60 rounded-[4px] px-2.5 py-1.5 mt-1.5"
                 role="status"
               >
                 {MENSAJE_SIN_CONEXION_SYNC}
@@ -761,14 +764,14 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
             )}
             {avisoMigracionSiNo && (
               <p
-                className="text-xs text-[#166534] bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] px-2.5 py-1 mt-1.5"
+                className="text-xs text-[var(--color-exito)] bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] px-2.5 py-1 mt-1.5"
                 role="status"
               >
                 {avisoMigracionSiNo}
               </p>
             )}
             {errorRespuestasSiNo && (
-              <p className="text-xs text-[#991B1B] mt-1" role="alert">
+              <p className="text-xs text-[var(--color-error)] mt-1" role="alert">
                 {errorRespuestasSiNo}
               </p>
             )}
@@ -777,7 +780,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
             <button
               type="button"
               onClick={() => setMostrarOcultasSi((v) => !v)}
-              className="self-start sm:self-auto px-3 py-1.5 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-[#E6DEC8] text-[#181818] text-xs font-medium rounded-[4px] transition-colors whitespace-nowrap"
+              className="self-start sm:self-auto px-3 py-1.5 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-[var(--color-papel)] text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] transition-colors whitespace-nowrap"
             >
               {mostrarOcultasSi
                 ? 'Ocultar respondidas en Sí'
@@ -789,7 +792,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
         {checklistPendientes.grupos.length === 0 ? (
           <div
             role="status"
-            className="p-5 bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] flex items-center gap-3 text-xs sm:text-sm text-[#166534]"
+            className="p-5 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] flex items-center gap-3 text-xs sm:text-sm text-[var(--color-exito)]"
           >
             <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
             <p className="font-medium">
@@ -801,14 +804,14 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
             {checklistPendientes.grupos.map((grupo) => (
               <div
                 key={grupo.sesion.ID_sesion}
-                className="dinky-paper-inset p-4 border border-[#181818]/15 rounded-[4px] space-y-3"
+                className="dinky-paper-inset p-4 border border-[var(--color-texto-oscuro)]/15 rounded-[4px] space-y-3"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#181818]/10 pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-texto-oscuro)]/10 pb-2">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span className="font-mono text-xs font-semibold text-[#9E2A2B]">
+                    <span className="font-mono text-xs font-semibold text-[var(--color-acento-secundario)]">
                       {grupo.sesion.ID_sesion}
                     </span>
-                    <span className="text-sm font-semibold text-[#181818] truncate">
+                    <span className="text-sm font-semibold text-[var(--color-texto-oscuro)] truncate">
                       {grupo.nombreMostrar}
                     </span>
                     <MetalBadge
@@ -822,19 +825,19 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                       }
                     />
                   </div>
-                  <span className="text-[11px] font-mono text-[#55534D] tabular-nums">
+                  <span className="text-[11px] font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums">
                     {(grupo.sesion.Fecha_sesión ?? '').slice(0, 10) || 'Sin fecha'}
                   </span>
                 </div>
 
-                <ul className="divide-y divide-[#181818]/10">
+                <ul className="divide-y divide-[var(--color-texto-oscuro)]/10">
                   {grupo.preguntasVisibles.map((p) => (
                     <li
                       key={p.clave}
                       className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-medium text-[#181818]">
+                        <p className="text-xs sm:text-sm font-medium text-[var(--color-texto-oscuro)]">
                           {p.texto}
                         </p>
                       </div>
@@ -843,7 +846,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                         <div
                           role="group"
                           aria-label={`Respuesta para ${p.texto}`}
-                          className="inline-flex rounded-[4px] border border-[#181818]/20 overflow-hidden"
+                          className="inline-flex rounded-[4px] border border-[var(--color-texto-oscuro)]/20 overflow-hidden"
                         >
                           <button
                             type="button"
@@ -857,8 +860,8 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                             aria-pressed={p.respuesta === 'si'}
                             className={`px-3 py-1 text-xs font-medium transition-colors ${
                               p.respuesta === 'si'
-                                ? 'bg-[#166534] text-white'
-                                : 'bg-white text-[#181818] hover:bg-[#F4F1EA]'
+                                ? 'bg-[var(--color-exito)] text-white'
+                                : 'bg-white text-[var(--color-texto-oscuro)] hover:bg-[var(--color-papel-claro)]'
                             }`}
                           >
                             Sí
@@ -873,10 +876,10 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                               )
                             }
                             aria-pressed={p.respuesta === 'no'}
-                            className={`px-3 py-1 text-xs font-medium border-l border-[#181818]/20 transition-colors ${
+                            className={`px-3 py-1 text-xs font-medium border-l border-[var(--color-texto-oscuro)]/20 transition-colors ${
                               p.respuesta === 'no'
-                                ? 'bg-[#991B1B] text-white'
-                                : 'bg-white text-[#181818] hover:bg-[#F4F1EA]'
+                                ? 'bg-[var(--color-error)] text-white'
+                                : 'bg-white text-[var(--color-texto-oscuro)] hover:bg-[var(--color-papel-claro)]'
                             }`}
                           >
                             No
@@ -892,7 +895,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                                 p.seccion,
                               )
                             }
-                            className="px-3 py-1 border border-[#181818]/25 bg-white hover:bg-[#181818] hover:text-[#F5F5F3] hover:border-[#181818] text-[#181818] text-xs font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                            className="px-3 py-1 border border-[var(--color-texto-oscuro)]/25 bg-white hover:bg-[var(--color-texto-oscuro)] hover:text-[var(--color-texto-claro)] hover:border-[var(--color-texto-oscuro)] text-[var(--color-texto-oscuro)] text-xs font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                           >
                             <span>Completar</span>
                             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -911,11 +914,11 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
       <section className="dinky-paper-sheet p-6 sm:p-8 space-y-5">
         <BinderClip />
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#181818]/15 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-4">
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <Mail className="w-5 h-5 text-[#9E2A2B]" aria-hidden="true" />
-              <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
+              <Mail className="w-5 h-5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
+              <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                 Recordatorios automáticos de citas (48h correo / 24h WhatsApp)
               </h2>
               <MetalBadge
@@ -923,14 +926,14 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                 tono={citasConfirmadasProximas.length > 0 ? 'cobre' : 'neutral'}
               />
             </div>
-            <p className="text-xs text-[#55534D] mt-1">
+            <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-1">
               Al confirmar una cita, el recordatorio por correo se intenta programar 48h antes mediante SendGrid (ventana máxima de programación: 72h). Si falta más tiempo, queda pendiente para enviarlo más cerca de la fecha.
             </p>
           </div>
         </div>
 
         {citasConfirmadasProximas.length === 0 ? (
-          <div className="dinky-paper-inset p-5 text-xs text-[#55534D] rounded-[4px] border border-[#181818]/15">
+          <div className="dinky-paper-inset p-5 text-xs text-[var(--color-texto-oscuro-suave)] rounded-[4px] border border-[var(--color-texto-oscuro)]/15">
             No hay citas confirmadas próximas para recordar.
           </div>
         ) : (
@@ -969,7 +972,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
               return (
                 <li
                   key={s.ID_sesion}
-                  className="dinky-paper-inset p-4 border border-[#181818]/15 rounded-[4px] space-y-2.5"
+                  className="dinky-paper-inset p-4 border border-[var(--color-texto-oscuro)]/15 rounded-[4px] space-y-2.5"
                 >
                   <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                     <div className="min-w-0 space-y-1">
@@ -978,16 +981,16 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onVerDetalleSesion(s.ID_sesion)}
-                            className="font-mono text-xs font-semibold text-[#9E2A2B] hover:underline"
+                            className="font-mono text-xs font-semibold text-[var(--color-acento-secundario)] hover:underline"
                           >
                             {s.ID_sesion}
                           </button>
                         ) : (
-                          <span className="font-mono text-xs font-semibold text-[#181818]">
+                          <span className="font-mono text-xs font-semibold text-[var(--color-texto-oscuro)]">
                             {s.ID_sesion}
                           </span>
                         )}
-                        <span className="text-sm font-semibold text-[#181818] truncate">
+                        <span className="text-sm font-semibold text-[var(--color-texto-oscuro)] truncate">
                           {nombreMostrar}
                         </span>
                         <MetalBadge
@@ -998,8 +1001,8 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                           <MetalBadge label="Menos de 24h" tono="alerta" />
                         )}
                       </div>
-                      <p className="text-xs text-[#55534D]">
-                        <span className="font-mono tabular-nums text-[#181818] font-medium">
+                      <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
+                        <span className="font-mono tabular-nums text-[var(--color-texto-oscuro)] font-medium">
                           {fechaYmd}
                         </span>
                         {hora !== 'Sin hora' ? ` · ${hora}` : ''}
@@ -1023,7 +1026,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                             horasRestantes,
                           )
                         }
-                        className="px-3 py-1.5 bg-[#181818] hover:bg-[#2A2C30] text-[#F5F5F3] text-xs font-medium rounded-[4px] disabled:opacity-50 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                        className="px-3 py-1.5 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-borde)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] disabled:opacity-50 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                       >
                         <Send className="w-3.5 h-3.5" aria-hidden="true" />
                         {enviandoId === s.ID_sesion
@@ -1036,7 +1039,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                           href={waHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="px-3 py-1.5 border border-[#166534]/35 bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#166534] text-xs font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                          className="px-3 py-1.5 border border-[var(--color-exito)]/35 bg-[var(--color-exito-fondo)] hover:bg-[var(--color-exito-borde)] text-[var(--color-exito)] text-xs font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                         >
                           <MessageCircle
                             className="w-3.5 h-3.5"
@@ -1045,7 +1048,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                           WhatsApp 24h
                         </a>
                       ) : (
-                        <span className="text-[11px] text-[#55534D] px-2">
+                        <span className="text-[11px] text-[var(--color-texto-oscuro-suave)] px-2">
                           Sin teléfono para WhatsApp
                         </span>
                       )}
@@ -1057,10 +1060,10 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
                       role="status"
                       className={`p-2.5 rounded-[4px] border text-xs ${
                         feedback.tipo === 'ok'
-                          ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
+                          ? 'bg-[var(--color-exito-fondo)] border-[var(--color-exito-borde)] text-[var(--color-exito)]'
                           : feedback.tipo === 'info'
-                            ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
-                            : 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
+                            ? 'bg-[var(--color-advertencia-fondo)] border-[var(--color-advertencia-borde)] text-[var(--color-advertencia)]'
+                            : 'bg-[var(--color-error-fondo)] border-[var(--color-error-borde)] text-[var(--color-error)]'
                       }`}
                     >
                       {feedback.texto}
@@ -1073,7 +1076,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({
         )}
 
         {!whatsappActivo && (
-          <p className="text-[11px] text-[#55534D] border-t border-[#181818]/15 pt-3">
+          <p className="text-[11px] text-[var(--color-texto-oscuro-suave)] border-t border-[var(--color-texto-oscuro)]/15 pt-3">
             El envío automático por WhatsApp no está configurado todavía (requiere una API de WhatsApp Business). Mientras tanto, usa el botón «WhatsApp 24h» para abrir el mensaje listo con un clic.
           </p>
         )}

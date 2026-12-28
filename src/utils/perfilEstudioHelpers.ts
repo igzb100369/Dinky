@@ -1,4 +1,5 @@
 import { BRAND_CONFIG } from '../config/marca';
+import { translateNow } from '../i18n';
 import {
   Artista,
   Cliente,
@@ -62,7 +63,7 @@ export function construirLineasSelloEstudio(
   const hor = (p.horarios ?? '').trim();
   const partesUbicacion: string[] = [];
   if (dir) partesUbicacion.push(dir);
-  if (hor) partesUbicacion.push(`Horario: ${hor}`);
+  if (hor) partesUbicacion.push(translateNow('email.schedulePrefix', { hours: hor }));
 
   return {
     titulo,
@@ -77,33 +78,36 @@ export function construirMensajeEnvioArquetipo(opts: {
   perfil?: PerfilEstudio | null;
 }): { asunto: string; cuerpo: string; whatsappUrl: string | null; mailtoUrl: string } {
   const { sesion, cliente, perfil } = opts;
-  const nombreCliente = (cliente?.Nombre || sesion.Correo_cliente || 'hola').trim();
+  const nombreCliente = (cliente?.Nombre || sesion.Correo_cliente || translateNow('email.clientFallback')).trim();
   const fraseSecundaria = obtenerFraseSecundariaArquetipo(sesion.Arquetipo);
   const sello = construirLineasSelloEstudio(perfil);
 
   const lineas = [
-    `Hola ${nombreCliente},`,
+    translateNow('email.archetypeGreeting', { name: nombreCliente }),
     '',
-    `Aquí tienes el resultado de tu ritual en ${sello.titulo}:`,
+    translateNow('email.archetypeIntro', { studio: sello.titulo }),
     '',
-    `• Arquetipo: ${sesion.Arquetipo || 'No definido'}`,
+    translateNow('email.archetypeLabel', { value: sesion.Arquetipo || translateNow('email.notDefined') }),
     ...(sesion.Estilo_recomendado
-      ? [`• Estilo recomendado: ${sesion.Estilo_recomendado}`]
+      ? [translateNow('email.styleLabel', { value: sesion.Estilo_recomendado })]
       : []),
     ...(sesion.Tamaño_recomendado
-      ? [`• Tamaño sugerido: ${sesion.Tamaño_recomendado}`]
+      ? [translateNow('email.sizeLabel', { value: sesion.Tamaño_recomendado })]
       : []),
     ...(sesion.Frase_autor ? ['', sesion.Frase_autor] : []),
     ...(fraseSecundaria ? [fraseSecundaria] : []),
     '',
-    'Cuando quieras coordinar tu fecha o conversar tu idea, escríbenos:',
+    translateNow('email.archetypeClosing'),
     sello.titulo,
     ...(sello.contacto ? [sello.contacto] : []),
     ...(sello.ubicacion ? [sello.ubicacion] : []),
   ];
 
   const cuerpo = lineas.join('\n');
-  const asunto = `Tu arquetipo en ${BRAND_CONFIG.nombreCorto}: ${sesion.Arquetipo || 'Resultado del ritual'}`;
+  const asunto = translateNow('email.archetypeSubject', {
+    brand: BRAND_CONFIG.nombreCorto,
+    archetype: sesion.Arquetipo || translateNow('email.ritualResult'),
+  });
   const mailtoUrl = `mailto:${encodeURIComponent(sesion.Correo_cliente)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 
   const telCliente = normalizarNumeroWhatsApp(cliente?.Teléfono || '');
@@ -131,38 +135,40 @@ export function construirCorreoEnvioCedula(opts: {
     (cliente?.Correo ?? '').trim() || (sesion.Correo_cliente ?? '').trim()
   ).replace(/[\r\n]+/g, '');
   const nombreCliente = (cliente?.Nombre || '').trim();
-  const arquetipo = (sesion.Arquetipo || 'No definido').trim();
+  const arquetipo = (sesion.Arquetipo || translateNow('email.notDefined')).trim();
   const sello = construirLineasSelloEstudio(perfil);
   const codigoLimpio = (codigoCita ?? '').trim();
   const enlaceLimpio = (enlaceCita ?? '').trim();
 
   const lineas = [
-    nombreCliente ? `Hola ${nombreCliente},` : 'Hola,',
+    nombreCliente
+      ? translateNow('email.cedulaGreeting', { name: nombreCliente })
+      : translateNow('email.cedulaGreetingAnon'),
     '',
-    `Te comparto tu Cédula de Autor de ${BRAND_CONFIG.nombreEstudio} (adjunta en este correo).`,
+    translateNow('email.cedulaIntro', { studio: BRAND_CONFIG.nombreEstudio }),
     '',
-    `• Sesión: ${sesion.ID_sesion}`,
-    `• Arquetipo: ${arquetipo}`,
-    ...(sesion.Fecha_sesión ? [`• Fecha: ${sesion.Fecha_sesión}`] : []),
+    translateNow('email.sessionLabel', { value: sesion.ID_sesion }),
+    translateNow('email.archetypeLabel', { value: arquetipo }),
+    ...(sesion.Fecha_sesión ? [translateNow('email.dateLabel', { value: sesion.Fecha_sesión })] : []),
     ...(sesion.Estilo_recomendado
-      ? [`• Estilo recomendado: ${sesion.Estilo_recomendado}`]
+      ? [translateNow('email.styleLabel', { value: sesion.Estilo_recomendado })]
       : []),
     ...(enlaceLimpio
       ? [
           '',
-          `Puedes consultar los detalles de tu cita aquí: ${enlaceLimpio}`,
-          ...(codigoLimpio ? [`Código de cita: ${codigoLimpio}`] : []),
+          translateNow('email.appointmentLink', { url: enlaceLimpio }),
+          ...(codigoLimpio ? [translateNow('email.appointmentCode', { code: codigoLimpio })] : []),
         ]
       : []),
     '',
-    'Quedo atento a cualquier duda o ajuste.',
+    translateNow('email.cedulaClosing'),
     '',
     sello.titulo,
     ...(sello.contacto ? [sello.contacto] : []),
     ...(sello.ubicacion ? [sello.ubicacion] : []),
   ];
 
-  const asunto = `Tu Cédula de Autor — ${BRAND_CONFIG.nombreEstudio}`;
+  const asunto = translateNow('email.cedulaSubject', { studio: BRAND_CONFIG.nombreEstudio });
   const cuerpo = lineas.join('\n');
   const mailtoUrl = `mailto:${encodeURIComponent(destinatario)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 

@@ -120,34 +120,34 @@ export const SeguridadEstudioCard: React.FC = () => {
   return (
     <section className="dinky-paper-sheet p-6 sm:p-8 space-y-5">
       <BinderClip />
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#181818]/15 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[var(--color-texto-oscuro)]/15 pb-4">
         <div>
-          <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[#181818]">
+          <h2 className="font-heading text-lg font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
             Seguridad y verificación en 2 pasos
           </h2>
-          <p className="text-xs text-[#55534D] mt-0.5">
+          <p className="text-xs text-[var(--color-texto-oscuro-suave)] mt-0.5">
             Solo la cuenta del estudio (dueño) y los correos autorizados en Artistas y roles pueden entrar al panel. Los clientes siempre usan enlaces de invitación.
           </p>
         </div>
-        <ShieldCheck className="w-5 h-5 text-[#9E2A2B] shrink-0" aria-hidden="true" />
+        <ShieldCheck className="w-5 h-5 text-[var(--color-acento-secundario)] shrink-0" aria-hidden="true" />
       </div>
 
       {/* Paneles de seguridad marcados */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-        <div className="dinky-paper-inset p-3.5 rounded-[4px] border border-[#181818]/15 space-y-1">
-          <div className="flex items-center gap-1.5 font-heading uppercase tracking-wider text-[11px] font-semibold text-[#166534]">
+        <div className="dinky-paper-inset p-3.5 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+          <div className="flex items-center gap-1.5 font-heading uppercase tracking-wider text-[11px] font-semibold text-[var(--color-exito)]">
             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
             Paso 1 · Identidad y rol
           </div>
-          <p className="text-[#55534D] leading-relaxed">
+          <p className="text-[var(--color-texto-oscuro-suave)] leading-relaxed">
             Correo verificado (Google o correo y contraseña) validado contra la base de datos. Cada tatuador entra únicamente a su propia cuenta.
           </p>
         </div>
 
-        <div className="dinky-paper-inset p-3.5 rounded-[4px] border border-[#181818]/15 space-y-1">
+        <div className="dinky-paper-inset p-3.5 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-1">
           <div
             className={`flex items-center gap-1.5 font-heading uppercase tracking-wider text-[11px] font-semibold ${
-              estado?.pinRequeridoEnAcceso ? 'text-[#166534]' : 'text-[#6B5133]'
+              estado?.pinRequeridoEnAcceso ? 'text-[var(--color-exito)]' : 'text-[var(--color-tinta-acento)]'
             }`}
           >
             <Lock className="w-3.5 h-3.5" aria-hidden="true" />
@@ -155,7 +155,7 @@ export const SeguridadEstudioCard: React.FC = () => {
               ? 'Paso 2 · Activo'
               : 'Paso 2 · Opcional'}
           </div>
-          <p className="text-[#55534D] leading-relaxed">
+          <p className="text-[var(--color-texto-oscuro-suave)] leading-relaxed">
             {estado?.origen === 'env'
               ? 'Gestionado por secreto del servidor (STUDIO_SECURITY_PIN).'
               : estado?.pinRequeridoEnAcceso
@@ -166,9 +166,9 @@ export const SeguridadEstudioCard: React.FC = () => {
       </div>
 
       {cargando ? (
-        <div className="h-20 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+        <div className="h-20 bg-[var(--color-papel-claro)] rounded-[4px] animate-pulse" />
       ) : estado?.origen === 'env' ? (
-        <div className="p-3.5 bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] text-xs text-[#166534]">
+        <div className="p-3.5 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] text-xs text-[var(--color-exito)]">
           La clave de segundo paso está definida en los secretos del servidor (<code>STUDIO_SECURITY_PIN</code>). Para cambiarla o quitarla, edítala en Configuración → Secretos.
         </div>
       ) : (
@@ -176,7 +176,7 @@ export const SeguridadEstudioCard: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {estado?.configurado && (
               <div>
-                <label className="block text-[11px] font-medium text-[#55534D] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                   Clave actual *
                 </label>
                 <input
@@ -190,7 +190,7 @@ export const SeguridadEstudioCard: React.FC = () => {
               </div>
             )}
             <div>
-              <label className="block text-[11px] font-medium text-[#55534D] mb-1">
+              <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                 {estado?.configurado ? 'Nueva clave (mín. 6) *' : 'Crear clave del estudio (mín. 6) *'}
               </label>
               <input
@@ -204,7 +204,7 @@ export const SeguridadEstudioCard: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-[#55534D] mb-1">
+              <label className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                 Confirmar clave *
               </label>
               <input
@@ -219,23 +219,23 @@ export const SeguridadEstudioCard: React.FC = () => {
             </div>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-xs text-[#181818] cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-xs text-[var(--color-texto-oscuro)] cursor-pointer">
             <input
               type="checkbox"
               checked={requerirEnAcceso}
               onChange={(e) => setRequerirEnAcceso(e.target.checked)}
-              className="accent-[#9E2A2B]"
+              className="accent-[var(--color-acento-secundario)]"
             />
             Solicitar esta clave al iniciar sesión en la cuenta del estudio (dueño)
           </label>
 
           {error && (
-            <p role="alert" className="p-2.5 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]">
+            <p role="alert" className="p-2.5 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]">
               {error}
             </p>
           )}
           {mensaje && (
-            <p className="p-2.5 bg-[#F0FDF4] border border-[#BBF7D0] rounded-[4px] text-xs text-[#166534]">
+            <p className="p-2.5 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] text-xs text-[var(--color-exito)]">
               {mensaje}
             </p>
           )}
@@ -244,7 +244,7 @@ export const SeguridadEstudioCard: React.FC = () => {
             <DinkyMotionButton
               type="submit"
               disabled={guardando}
-              className="px-4 py-2 bg-[#181818] hover:bg-[#232629] text-[#F5F5F3] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60"
+              className="px-4 py-2 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60"
             >
               <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
               {guardando
@@ -259,7 +259,7 @@ export const SeguridadEstudioCard: React.FC = () => {
                 type="button"
                 disabled={guardando}
                 onClick={() => void handleDesactivar()}
-                className="px-3.5 py-2 border border-[#181818]/20 bg-[#F4F1EA] hover:bg-[#E6DEC8] text-xs font-medium text-[#181818] rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60"
+                className="px-3.5 py-2 border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)] hover:bg-[var(--color-papel)] text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] inline-flex items-center gap-1.5 disabled:opacity-60"
               >
                 <ShieldOff className="w-3.5 h-3.5" aria-hidden="true" />
                 Desactivar 2º paso

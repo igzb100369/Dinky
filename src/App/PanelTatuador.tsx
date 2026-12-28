@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -29,70 +29,98 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { AgendaView } from './components/AgendaView';
-import { ArtistasView } from './components/ArtistasView';
-import { AuthGate, resolverPerfilPanel } from './components/AuthGate';
+import { AgendaView } from '../components/AgendaView';
+import { ArtistasView } from '../components/ArtistasView';
+import { AuthGate, resolverPerfilPanel } from '../components/AuthGate';
 import {
-  BackupView,
   debeMostrarAvisoBackupSemanal,
   silenciarAvisoBackupUnaSemana,
-} from './components/BackupView';
-import { BuscadorGlobalPanel } from './components/BuscadorGlobalPanel';
-import { CedulaAutorCard } from './components/CedulaAutorCard';
-import { ClientesRecurrentesView } from './components/ClientesRecurrentesView';
-import { ClientesView } from './components/ClientesView';
-import { ConsultasServiciosPanelView } from './components/ConsultasServiciosPanelView';
-import { DetalleSesionView } from './components/DetalleSesionView';
-import { BRAND_CONFIG } from './config/marca';
-import { DinkyFooter } from './components/DinkyFooter';
-import { DinkyLogo } from './components/DinkyLogo';
-import { BinderClip, DinkyMotionButton } from './components/DinkyMotifs';
-import { ErrorBoundary } from './components/ErrorBoundary';
-import { LegalPagesView } from './components/LegalPagesView';
-import { ErroresView } from './components/ErroresView';
-import { EstadisticasView } from './components/EstadisticasView';
-import { FinanzasView } from './components/FinanzasView';
-import { FormularioPublicoView } from './components/FormularioPublicoView';
+} from '../utils/backupLocal';
+import { BuscadorGlobalPanel } from '../components/BuscadorGlobalPanel';
+import { ClientesRecurrentesView } from '../components/ClientesRecurrentesView';
+import { ClientesView } from '../components/ClientesView';
+import { BRAND_CONFIG } from '../config/marca';
+import { useTranslation, type TranslationKey } from '../i18n';
+import { DinkyFooter } from '../components/DinkyFooter';
+import { DinkyLogo } from '../components/DinkyLogo';
+import { BinderClip, DinkyMotionButton } from '../components/DinkyMotifs';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { LanguageSelector } from '../components/LanguageSelector';
+import { LazyViewFallback } from '../components/LazyViewFallback';
+import { LegalPagesView } from '../components/LegalPagesView';
+import { FinanzasView } from '../components/FinanzasView';
+
+const BackupView = React.lazy(() =>
+  import('../components/BackupView').then((m) => ({ default: m.BackupView })),
+);
+const CedulaAutorCard = React.lazy(() =>
+  import('../components/CedulaAutorCard').then((m) => ({
+    default: m.CedulaAutorCard,
+  })),
+);
+const ConsultasServiciosPanelView = React.lazy(() =>
+  import('../components/ConsultasServiciosPanelView').then((m) => ({
+    default: m.ConsultasServiciosPanelView,
+  })),
+);
+const DetalleSesionView = React.lazy(() =>
+  import('../components/DetalleSesionView').then((m) => ({
+    default: m.DetalleSesionView,
+  })),
+);
+const ErroresView = React.lazy(() =>
+  import('../components/ErroresView').then((m) => ({ default: m.ErroresView })),
+);
+const EstadisticasView = React.lazy(() =>
+  import('../components/EstadisticasView').then((m) => ({
+    default: m.EstadisticasView,
+  })),
+);
+const FormularioPublicoView = React.lazy(() =>
+  import('../components/FormularioPublicoView').then((m) => ({
+    default: m.FormularioPublicoView,
+  })),
+);
 import {
   formatearResumenHorarioSesion,
   GoogleCalendarConfirmModal,
   type OperacionPendienteGoogleCalendar,
   type ResultadoSyncGoogleCalendar,
   type SolicitudSyncGoogleCalendar,
-} from './components/GoogleCalendarConfirmModal';
-import { HoyView } from './components/HoyView';
-import { IntegracionesView } from './components/IntegracionesView';
+} from '../components/GoogleCalendarConfirmModal';
+import { HoyView } from '../components/HoyView';
+import { IntegracionesView } from '../components/IntegracionesView';
 import {
   debeMostrarIntroPrimeraVez,
   IntroPrimeraVezOverlay,
-} from './components/IntroPrimeraVezOverlay';
-import { InventarioView } from './components/InventarioView';
-import { ManualProcedimientoView } from './components/ManualProcedimientoView';
+} from '../components/IntroPrimeraVezOverlay';
+import { InventarioView } from '../components/InventarioView';
+import { ManualProcedimientoView } from '../components/ManualProcedimientoView';
 import {
   ControlSonidoEstudio,
   type NotificacionPortalItem,
   NotificacionesPortalStack,
-} from './components/NotificacionesPortal';
-import { OnboardingWizardModal } from './components/OnboardingWizardModal';
-import { PerfilEstudioView } from './components/PerfilEstudioView';
+} from '../components/NotificacionesPortal';
+import { OnboardingWizardModal } from '../components/OnboardingWizardModal';
+import { PerfilEstudioView } from '../components/PerfilEstudioView';
 import {
   desbloquearAudioInteraccion,
   reproducirNotificacionSonora,
   type TipoNotificacionSonora,
-} from './utils/audioRitual';
+} from '../utils/audioRitual';
 import {
   esUrlEnModoInvitado,
   leerCodigoInvitacionUrl,
-} from './utils/invitacionUrl';
-import { obtenerMensajeCargaAleatorio } from './utils/personalidadDinky';
+} from '../utils/invitacionUrl';
+import { obtenerMensajeCargaAleatorio } from '../utils/personalidadDinky';
 import {
   MENSAJE_SENDGRID_NO_CONFIGURADO,
   RecordatoriosView,
-} from './components/RecordatoriosView';
-import { SeguimientoView } from './components/SeguimientoView';
-import { SesionesView } from './components/SesionesView';
-import { TutorialPanelModal } from './components/TutorialesModals';
-import { auth } from './firebase';
+} from '../components/RecordatoriosView';
+import { SeguimientoView } from '../components/SeguimientoView';
+import { SesionesView } from '../components/SesionesView';
+import { TutorialPanelModal } from '../components/TutorialesModals';
+import { auth } from '../firebase';
 import {
   actualizarGoogleCalendarEventIdSesion,
   asegurarCodigosCitasFaltantes,
@@ -109,7 +137,7 @@ import {
   subscribeClientes,
   subscribeSesionCodigos,
   subscribeSesiones,
-} from './services/dinkyDb';
+} from '../services/dinkyDb';
 import {
   actualizarEventoGoogleCalendar,
   construirPayloadEventoGoogleCalendar,
@@ -126,7 +154,7 @@ import {
   MENSAJE_GOOGLE_CALENDAR_NO_CONECTADO,
   obtenerEstadoGoogleCalendar,
   suscribirEstadoGoogleCalendar,
-} from './services/googleCalendar';
+} from '../services/googleCalendar';
 import {
   type Artista,
   type ArtistaSesionActual,
@@ -136,79 +164,24 @@ import {
   PERFIL_ESTUDIO_INICIAL,
   PerfilEstudio,
   Sesion,
-} from './types/dinky';
+} from '../types/dinky';
 import {
   type DestinoRecordatorio,
   esMismaFechaHoy,
   fechaLocalHoyYYYYMMDD,
   type FiltroEspecialSesion,
-} from './utils/panelOperativo';
+} from '../utils/panelOperativo';
 
-type NivelApp = 'publico' | 'tatuador' | 'privacidad' | 'terminos';
-type VistaTatuador =
-  | 'hoy'
-  | 'agenda'
-  | 'recordatorios'
-  | 'clientes'
-  | 'recurrentes'
-  | 'sesiones'
-  | 'seguimiento'
-  | 'finanzas'
-  | 'inventario'
-  | 'diagnostico'
-  | 'integraciones'
-  | 'estadisticas'
-  | 'consultas'
-  | 'perfil'
-  | 'artistas'
-  | 'manual'
-  | 'backup'
-  | 'errores';
+import {
+  type VistaTatuador,
+  VISTAS_SOLO_DUENO,
+  MODO_SIMPLIFICADO_STORAGE_KEY,
+  ORDEN_MODO_SIMPLIFICADO,
+  IDS_MODO_SIMPLIFICADO,
+  VIEW_TITLE_KEYS,
+} from './Router';
 
-const VISTAS_SOLO_DUENO = new Set<VistaTatuador>([
-  'perfil',
-  'estadisticas',
-  'consultas',
-  'artistas',
-  'backup',
-  'errores',
-]);
-
-const MODO_SIMPLIFICADO_STORAGE_KEY = 'dinky_modo_simplificado_v1';
-
-const ORDEN_MODO_SIMPLIFICADO: VistaTatuador[] = [
-  'hoy',
-  'clientes',
-  'sesiones',
-  'inventario',
-  'finanzas',
-  'perfil',
-];
-
-const IDS_MODO_SIMPLIFICADO = new Set<VistaTatuador>(ORDEN_MODO_SIMPLIFICADO);
-
-const TITULOS_VISTA: Record<VistaTatuador, string> = {
-  hoy: 'Hoy · Dashboard del día',
-  agenda: 'Agenda',
-  recordatorios: 'Recordatorios',
-  clientes: 'Clientes',
-  recurrentes: 'Clientes recurrentes',
-  sesiones: 'Sesiones',
-  seguimiento: 'Seguimiento',
-  finanzas: 'Finanzas',
-  inventario: 'Inventario',
-  diagnostico: 'Diagnóstico · Cédula de Autor',
-  integraciones: 'Integraciones',
-  estadisticas: 'Estadísticas',
-  consultas: 'Servicios y consultas',
-  perfil: 'Perfil del estudio',
-  artistas: 'Artistas y roles',
-  manual: 'Manual de procedimiento',
-  backup: 'Backup de datos',
-  errores: 'Registro de errores',
-};
-
-function DiagnosticoView({
+export function DiagnosticoView({
   sesiones,
   clientes,
   perfilEstudio,
@@ -223,6 +196,7 @@ function DiagnosticoView({
   onSeleccionarSesion: (id: string) => void;
   onIrASesiones: () => void;
 }) {
+  const { t } = useTranslation();
   const sesionActiva = useMemo(() => {
     if (sesionSeleccionadaId) {
       const found = sesiones.find((s) => s.ID_sesion === sesionSeleccionadaId);
@@ -246,15 +220,15 @@ function DiagnosticoView({
     return (
       <div className="dinky-paper-sheet p-10 text-center">
         <BinderClip />
-        <p className="text-sm text-[#55534D]">
-          Aún no hay sesiones registradas para generar una Cédula de Autor.
+        <p className="text-sm text-[var(--color-texto-oscuro-suave)]">
+          {t('diagnostico.empty')}
         </p>
         <DinkyMotionButton
           type="button"
           onClick={onIrASesiones}
-          className="mt-4 px-4 py-2 bg-[#181818] text-[#F5F5F3] text-sm font-medium rounded-[4px] hover:bg-[#232629] whitespace-nowrap"
+          className="mt-4 px-4 py-2 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] whitespace-nowrap"
         >
-          Ir a Sesiones
+          {t('diagnostico.goToSessions')}
         </DinkyMotionButton>
       </div>
     );
@@ -264,20 +238,20 @@ function DiagnosticoView({
     <div className="space-y-6">
       <div className="no-print dinky-paper-sheet p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <BinderClip />
-        <div className="text-xs font-medium text-[#55534D]">
-          Selecciona la sesión para visualizar su Cédula de Autor
+        <div className="text-xs font-medium text-[var(--color-texto-oscuro-suave)]">
+          {t('diagnostico.selectLabel')}
         </div>
         <select
           value={sesionActiva?.ID_sesion ?? ''}
           onChange={(e) => onSeleccionarSesion(e.target.value)}
-          aria-label="Seleccionar sesión para Cédula de Autor"
+          aria-label={t('diagnostico.selectAria')}
           className="dinky-input-paper px-3 py-2 text-sm"
         >
           {sesiones.map((s) => {
             const cli = clientes.find((c) => c.ID_cliente === s.Cliente_ID);
             return (
               <option key={s.ID_sesion} value={s.ID_sesion}>
-                {s.ID_sesion} — {cli?.Nombre ?? s.Correo_cliente} ({s.Arquetipo || 'No definido'})
+                {s.ID_sesion} — {cli?.Nombre ?? s.Correo_cliente} ({s.Arquetipo || t('diagnostico.undefinedArchetype')})
               </option>
             );
           })}
@@ -285,17 +259,19 @@ function DiagnosticoView({
       </div>
 
       {sesionActiva && (
-        <CedulaAutorCard
-          sesion={sesionActiva}
-          cliente={clienteActiva}
-          perfilEstudio={perfilEstudio}
-        />
+        <Suspense fallback={<LazyViewFallback variant="card" />}>
+          <CedulaAutorCard
+            sesion={sesionActiva}
+            cliente={clienteActiva}
+            perfilEstudio={perfilEstudio}
+          />
+        </Suspense>
       )}
     </div>
   );
 }
 
-function PanelTatuador({
+export function PanelTatuador({
   userEmail,
   artistaInicial,
   onLogout,
@@ -308,6 +284,7 @@ function PanelTatuador({
   onVerFormularioPublico: () => void;
   onPerfilActualizado?: (perfil: PerfilEstudio) => void;
 }) {
+  const { t } = useTranslation();
   const [vista, setVista] = useState<VistaTatuador>('hoy');
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
   const [modoSimplificado, setModoSimplificado] = useState<boolean>(() => {
@@ -1141,90 +1118,90 @@ function PanelTatuador({
   const allNavGroups: NavGroupDef[] = [
     {
       id: 'dia-a-dia',
-      titulo: 'Día a día',
+      titulo: t('nav.group.daily'),
       items: [
         {
           id: 'hoy',
-          label: 'Hoy',
+          label: t('nav.hoy'),
           icon: <CalendarCheck className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
         {
           id: 'agenda',
-          label: 'Agenda',
+          label: t('nav.agenda'),
           icon: <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
         {
           id: 'recordatorios',
-          label: 'Recordatorios',
+          label: t('nav.recordatorios'),
           icon: <Bell className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
       ],
     },
     {
       id: 'clientes-y-sesiones',
-      titulo: 'Clientes y sesiones',
+      titulo: t('nav.group.clientsSessions'),
       items: [
         {
           id: 'clientes',
-          label: 'Clientes',
+          label: t('nav.clientes'),
           icon: <Users className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
         {
           id: 'sesiones',
-          label: 'Sesiones',
+          label: t('nav.sesiones'),
           icon: <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
         {
           id: 'recurrentes',
-          label: 'Clientes recurrentes',
+          label: t('nav.recurrentes'),
           icon: <Repeat className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
         {
           id: 'seguimiento',
-          label: 'Seguimiento',
+          label: t('nav.seguimiento'),
           icon: <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
         {
           id: 'diagnostico',
-          label: 'Cédula de Autor',
+          label: t('nav.diagnostico'),
           icon: <Award className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
       ],
     },
     {
       id: 'dinero-y-operacion',
-      titulo: 'Dinero y operación',
+      titulo: t('nav.group.moneyOps'),
       items: [
         {
           id: 'finanzas',
-          label: 'Finanzas',
+          label: t('nav.finanzas'),
           icon: <Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
         {
           id: 'inventario',
-          label: 'Inventario',
+          label: t('nav.inventario'),
           icon: <Package className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
         {
           id: 'estadisticas',
-          label: 'Estadísticas',
+          label: t('nav.estadisticas'),
           icon: <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />,
           soloDueno: true,
         },
         {
           id: 'artistas',
-          label: 'Artistas',
+          label: t('nav.artistas'),
           icon: <UserCog className="w-4 h-4 shrink-0" aria-hidden="true" />,
           soloDueno: true,
         },
         {
           id: 'integraciones',
-          label: 'Integraciones',
+          label: t('nav.integraciones'),
           icon: <Plug className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
         {
           id: 'consultas',
-          label: 'Servicios y consultas',
+          label: t('nav.consultas'),
           icon: <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />,
           soloDueno: true,
         },
@@ -1232,28 +1209,28 @@ function PanelTatuador({
     },
     {
       id: 'sistema',
-      titulo: 'Sistema',
+      titulo: t('nav.group.system'),
       items: [
         {
           id: 'perfil',
-          label: 'Perfil del estudio',
+          label: t('nav.perfil'),
           icon: <Store className="w-4 h-4 shrink-0" aria-hidden="true" />,
           soloDueno: true,
         },
         {
           id: 'errores',
-          label: 'Errores',
+          label: t('nav.errores'),
           icon: <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />,
           soloDueno: true,
         },
         {
           id: 'manual',
-          label: 'Manual',
+          label: t('nav.manual'),
           icon: <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
         {
           id: 'backup',
-          label: 'Backup',
+          label: t('nav.backup'),
           icon: <HardDriveDownload className="w-4 h-4 shrink-0" aria-hidden="true" />,
           soloDueno: true,
         },
@@ -1294,14 +1271,14 @@ function PanelTatuador({
 
   const grupoActivoMovil = modoSimplificado
     ? vistaActivaEnMas
-      ? 'Más'
-      : 'Esencial'
+      ? t('nav.group.more')
+      : t('nav.group.essential')
     : navGroups.find((g) => g.items.some((i) => i.id === vista))?.titulo ?? '';
 
   if (identidadVerificada !== 'autorizado') {
     return (
-      <div className="min-h-screen dinky-bg-slate flex items-center justify-center p-6">
-        <div className="text-sm text-[#B8BCC2]">
+      <div className="min-h-[100dvh] dinky-bg-slate flex items-center justify-center p-6">
+        <div className="text-sm text-[var(--color-texto-claro-suave)]">
           {obtenerMensajeCargaAleatorio()}
         </div>
       </div>
@@ -1309,25 +1286,25 @@ function PanelTatuador({
   }
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip dinky-bg-slate flex flex-col md:flex-row">
+    <div className="min-h-[100dvh] w-full overflow-x-clip dinky-bg-slate flex flex-col md:flex-row">
       {/* Sidebar fija en escritorio */}
-      <aside className="no-print hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[#232629] border-r border-[#6E7378]/40">
-        <div className="px-6 py-5 border-b border-[#6E7378]/35">
+      <aside className="no-print hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[var(--color-superficie-oscura)] border-r border-[var(--color-borde)]/40">
+        <div className="px-6 py-5 border-b border-[var(--color-borde)]/35">
           <button
             type="button"
             onClick={irADashboard}
             title="Ir al dashboard principal"
-            className="text-left group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A373] rounded flex items-center gap-3"
+            className="text-left group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento)] rounded flex items-center gap-3"
           >
             <DinkyLogo className="h-9 w-9 object-contain rounded-[3px] shrink-0" />
             <div className="min-w-0">
-              <div className="font-display text-2xl font-bold uppercase tracking-[0.16em] text-[#F5F5F3] group-hover:opacity-80 transition-opacity leading-none">
+              <div className="font-display text-2xl font-bold uppercase tracking-[0.16em] text-[var(--color-texto-claro)] group-hover:opacity-80 transition-opacity leading-none">
                 {BRAND_CONFIG.nombreCorto}
               </div>
-              <div className="font-script text-lg text-[#D4A373] leading-none mt-1">
+              <div className="font-script text-lg text-[var(--color-acento)] leading-none mt-1">
                 {BRAND_CONFIG.subtitulo}
               </div>
-              <div className="text-[11px] font-heading uppercase tracking-wider text-[#B8BCC2] mt-1.5">
+              <div className="text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-claro-suave)] mt-1.5">
                 Panel del Tatuador
               </div>
             </div>
@@ -1347,14 +1324,15 @@ function PanelTatuador({
                     <button
                       key={item.id}
                       type="button"
+                      aria-current={activo ? 'page' : undefined}
                       onClick={() => {
                         if (item.id === 'sesiones') setSesionDetalleId(null);
                         navegar(item.id);
                       }}
                       className={`w-full px-3.5 py-2 rounded-[4px] text-sm font-medium flex items-center gap-3 transition-colors whitespace-nowrap ${
                         activo
-                          ? 'bg-[#E6DEC8] text-[#181818] shadow-sm'
-                          : 'text-[#B8BCC2] hover:text-[#F5F5F3] hover:bg-[#141517]/60'
+                          ? 'bg-[var(--color-papel)] text-[var(--color-texto-oscuro)] shadow-sm'
+                          : 'text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)]/60'
                       }`}
                     >
                       {item.icon}
@@ -1365,7 +1343,7 @@ function PanelTatuador({
               </div>
 
               {itemsMenuMas.length > 0 && (
-                <div className="pt-3 border-t border-[#6E7378]/25">
+                <div className="pt-3 border-t border-[var(--color-borde)]/25">
                   <button
                     type="button"
                     aria-expanded={menuMasAbierto}
@@ -1373,8 +1351,8 @@ function PanelTatuador({
                     onClick={() => setMenuMasAbierto((prev) => !prev)}
                     className={`w-full px-3.5 py-2 rounded-[4px] text-sm font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
                       vistaActivaEnMas && !menuMasAbierto
-                        ? 'bg-[#E6DEC8]/15 text-[#D4A373] border border-[#D4A373]/35'
-                        : 'text-[#B8BCC2] hover:text-[#F5F5F3] hover:bg-[#141517]/60'
+                        ? 'bg-[var(--color-papel)]/15 text-[var(--color-acento)] border border-[var(--color-acento)]/35'
+                        : 'text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)]/60'
                     }`}
                   >
                     <span className="inline-flex items-center gap-3">
@@ -1400,14 +1378,15 @@ function PanelTatuador({
                           <button
                             key={item.id}
                             type="button"
+                            aria-current={activo ? 'page' : undefined}
                             onClick={() => {
                               if (item.id === 'sesiones') setSesionDetalleId(null);
                               navegar(item.id);
                             }}
                             className={`w-full px-3 py-1.5 rounded-[4px] text-xs font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
                               activo
-                                ? 'bg-[#E6DEC8] text-[#181818] shadow-sm'
-                                : 'text-[#B8BCC2] hover:text-[#F5F5F3] hover:bg-[#141517]/60'
+                                ? 'bg-[var(--color-papel)] text-[var(--color-texto-oscuro)] shadow-sm'
+                                : 'text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)]/60'
                             }`}
                           >
                             {item.icon}
@@ -1427,12 +1406,12 @@ function PanelTatuador({
                 role="group"
                 aria-labelledby={`nav-group-${grupo.id}`}
                 className={
-                  idx > 0 ? 'pt-3.5 border-t border-[#6E7378]/25' : undefined
+                  idx > 0 ? 'pt-3.5 border-t border-[var(--color-borde)]/25' : undefined
                 }
               >
                 <h2
                   id={`nav-group-${grupo.id}`}
-                  className="px-3.5 mb-1.5 text-[10px] font-heading font-semibold uppercase tracking-[0.14em] text-[#9A9FA6]"
+                  className="px-3.5 mb-1.5 text-[10px] font-heading font-semibold uppercase tracking-[0.14em] text-[var(--color-texto-meta)]"
                 >
                   {grupo.titulo}
                 </h2>
@@ -1443,14 +1422,15 @@ function PanelTatuador({
                       <button
                         key={item.id}
                         type="button"
+                        aria-current={activo ? 'page' : undefined}
                         onClick={() => {
                           if (item.id === 'sesiones') setSesionDetalleId(null);
                           navegar(item.id);
                         }}
                         className={`relative w-full px-3.5 py-2 rounded-[4px] text-sm font-medium flex items-center gap-3 transition-colors whitespace-nowrap ${
                           activo
-                            ? 'text-[#181818]'
-                            : 'text-[#B8BCC2] hover:text-[#F5F5F3] hover:bg-[#141517]/60'
+                            ? 'text-[var(--color-texto-oscuro)]'
+                            : 'text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)]/60'
                         }`}
                       >
                         {activo && (
@@ -1458,7 +1438,7 @@ function PanelTatuador({
                             layoutId="dinky-sidebar-active"
                             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                             aria-hidden="true"
-                            className="absolute inset-0 rounded-[4px] bg-[#E6DEC8] shadow-sm -z-0"
+                            className="absolute inset-0 rounded-[4px] bg-[var(--color-papel)] shadow-sm -z-0"
                           />
                         )}
                         <span className="relative z-10 inline-flex items-center gap-3">
@@ -1474,61 +1454,64 @@ function PanelTatuador({
           )}
         </nav>
 
-        <div className="p-4 border-t border-[#6E7378]/35 space-y-2.5">
+        <div className="p-4 border-t border-[var(--color-borde)]/35 space-y-2.5">
           <button
             type="button"
             role="switch"
             aria-checked={modoSimplificado}
             onClick={toggleModoSimplificado}
-            className="w-full px-3 py-2 rounded-[4px] bg-[#141517]/55 border border-[#6E7378]/30 hover:border-[#D4A373]/50 text-xs font-medium text-[#E6DEC8] flex items-center justify-between gap-2 transition-colors"
+            className="w-full px-3 py-2 rounded-[4px] bg-[var(--color-fondo-oscuro)]/55 border border-[var(--color-borde)]/30 hover:border-[var(--color-acento)]/50 text-xs font-medium text-[var(--color-papel)] flex items-center justify-between gap-2 transition-colors"
           >
-            <span className="truncate">Modo simplificado</span>
+            <span className="truncate">{t('nav.simplifiedMode')}</span>
             <span
               aria-hidden="true"
               className={`relative inline-flex h-4 w-8 shrink-0 items-center rounded-full transition-colors ${
-                modoSimplificado ? 'bg-[#D4A373]' : 'bg-[#454A50]'
+                modoSimplificado ? 'bg-[var(--color-acento)]' : 'bg-[var(--color-superficie-media)]'
               }`}
             >
               <span
-                className={`inline-block h-3 w-3 transform rounded-full bg-[#141517] transition-transform ${
+                className={`inline-block h-3 w-3 transform rounded-full bg-[var(--color-fondo-oscuro)] transition-transform ${
                   modoSimplificado ? 'translate-x-4' : 'translate-x-0.5'
                 }`}
               />
             </span>
           </button>
+          <div className="px-1 py-0.5">
+            <LanguageSelector variant="dark" />
+          </div>
           <ControlSonidoEstudio
             variante="sidebar"
             onTestNotificacion={handleTestNotificacion}
           />
           <div className="space-y-0.5 min-w-0">
-            <div className="text-xs font-medium text-[#F5F5F3] truncate">
+            <div className="text-xs font-medium text-[var(--color-texto-claro)] truncate">
               {perfilActual.nombre} · {perfilActual.rol}
             </div>
-            <div className="text-[11px] text-[#B8BCC2] truncate" title={userEmail}>
+            <div className="text-[11px] text-[var(--color-texto-claro-suave)] truncate" title={userEmail}>
               {userEmail}
             </div>
           </div>
           <DinkyMotionButton
             type="button"
             onClick={() => setTutorialPanelAbierto(true)}
-            className="w-full px-3 py-2 rounded-[4px] text-xs font-medium text-[#D4A373] hover:text-[#F5F5F3] hover:bg-[#141517]/60 transition-colors inline-flex items-center gap-2 whitespace-nowrap border border-[#D4A373]/25"
+            className="w-full px-3 py-2 rounded-[4px] text-xs font-medium text-[var(--color-acento)] hover:text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)]/60 transition-colors inline-flex items-center gap-2 whitespace-nowrap border border-[var(--color-acento)]/25"
           >
             <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            Tutorial
+            {t('nav.tutorial')}
           </DinkyMotionButton>
           <DinkyMotionButton
             type="button"
             onClick={() => void handleLogoutConLimpieza()}
-            className="w-full px-3 py-2 rounded-[4px] text-xs font-medium text-[#B8BCC2] hover:text-[#F5F5F3] hover:bg-[#141517]/60 transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+            className="w-full px-3 py-2 rounded-[4px] text-xs font-medium text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)]/60 transition-colors inline-flex items-center gap-2 whitespace-nowrap"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            Cerrar sesión
+            {t('nav.signOut')}
           </DinkyMotionButton>
         </div>
       </aside>
 
       {/* Barra superior fija en móvil */}
-      <header className="no-print md:hidden sticky top-0 z-30 bg-[#232629]/95 backdrop-blur-sm border-b border-[#6E7378]/40 w-full overflow-x-clip">
+      <header className="no-print md:hidden sticky top-0 z-30 bg-[var(--color-superficie-oscura)]/95 backdrop-blur-sm border-b border-[var(--color-borde)]/40 w-full overflow-x-clip">
         <div className="h-12 px-3 sm:px-4 flex items-center justify-between gap-2 min-w-0">
           <button
             type="button"
@@ -1537,10 +1520,10 @@ function PanelTatuador({
             className="flex items-center gap-1.5 sm:gap-2 min-w-0"
           >
             <DinkyLogo className="h-6 w-6 object-contain rounded-[2px] shrink-0" />
-            <span className="font-display text-base sm:text-lg font-bold uppercase tracking-[0.1em] sm:tracking-[0.14em] text-[#F5F5F3] truncate">
+            <span className="font-display text-base sm:text-lg font-bold uppercase tracking-[0.1em] sm:tracking-[0.14em] text-[var(--color-texto-claro)] truncate">
               {BRAND_CONFIG.nombreCorto}
             </span>
-            <span className="hidden sm:inline font-script text-sm text-[#D4A373] whitespace-nowrap">
+            <span className="hidden sm:inline font-script text-sm text-[var(--color-acento)] whitespace-nowrap">
               {BRAND_CONFIG.subtitulo}
             </span>
           </button>
@@ -1552,7 +1535,7 @@ function PanelTatuador({
               onClick={onVerFormularioPublico}
               title="Abrir portal público"
               aria-label="Abrir portal público"
-              className="px-2 py-1.5 text-[11px] font-medium text-[#B8BCC2] hover:text-[#F5F5F3] rounded-[4px] inline-flex items-center gap-1 whitespace-nowrap"
+              className="px-2 py-1.5 text-[11px] font-medium text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] rounded-[4px] inline-flex items-center gap-1 whitespace-nowrap"
             >
               <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">Portal</span>
@@ -1562,7 +1545,7 @@ function PanelTatuador({
               onClick={() => void handleLogoutConLimpieza()}
               title="Cerrar sesión"
               aria-label="Cerrar sesión"
-              className="px-2 py-1.5 text-[11px] font-medium text-[#B8BCC2] hover:text-[#F5F5F3] rounded-[4px] inline-flex items-center gap-1 whitespace-nowrap"
+              className="px-2 py-1.5 text-[11px] font-medium text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] rounded-[4px] inline-flex items-center gap-1 whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">Cerrar sesión</span>
@@ -1589,22 +1572,22 @@ function PanelTatuador({
             aria-expanded={menuMovilAbierto}
             aria-controls="nav-movil-grupos"
             onClick={() => setMenuMovilAbierto((prev) => !prev)}
-            className="w-full px-3 py-2 rounded-[4px] bg-[#141517]/70 border border-[#6E7378]/35 text-left flex items-center justify-between gap-2 text-[#F5F5F3] transition-colors hover:bg-[#141517]"
+            className="w-full px-3 py-2 rounded-[4px] bg-[var(--color-fondo-oscuro)]/70 border border-[var(--color-borde)]/35 text-left flex items-center justify-between gap-2 text-[var(--color-texto-claro)] transition-colors hover:bg-[var(--color-fondo-oscuro)]"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <Menu className="w-4 h-4 text-[#D4A373] shrink-0" aria-hidden="true" />
+              <Menu className="w-4 h-4 text-[var(--color-acento)] shrink-0" aria-hidden="true" />
               <div className="min-w-0">
                 {grupoActivoMovil && (
-                  <div className="text-[10px] font-heading uppercase tracking-[0.12em] text-[#9A9FA6] leading-none">
+                  <div className="text-[10px] font-heading uppercase tracking-[0.12em] text-[var(--color-texto-meta)] leading-none">
                     {grupoActivoMovil}
                   </div>
                 )}
                 <div className="text-xs font-medium truncate mt-0.5">
-                  {TITULOS_VISTA[vista]}
+                  {t(VIEW_TITLE_KEYS[vista])}
                 </div>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1 text-[11px] text-[#B8BCC2] shrink-0">
+            <span className="inline-flex items-center gap-1 text-[11px] text-[var(--color-texto-claro-suave)] shrink-0">
               {menuMovilAbierto ? (
                 <>
                   Cerrar
@@ -1623,7 +1606,7 @@ function PanelTatuador({
             <nav
               id="nav-movil-grupos"
               aria-label="Navegación móvil del panel"
-              className="mt-2 max-h-[65vh] overflow-y-auto rounded-[4px] bg-[#1C1F22] border border-[#6E7378]/40 p-2.5 space-y-3 shadow-lg"
+              className="mt-2 max-h-[65vh] overflow-y-auto rounded-[4px] bg-[var(--color-fondo-elevado)] border border-[var(--color-borde)]/40 p-2.5 space-y-3 shadow-lg"
             >
               {modoSimplificado ? (
                 <div className="space-y-2.5">
@@ -1634,6 +1617,7 @@ function PanelTatuador({
                         <button
                           key={item.id}
                           type="button"
+                          aria-current={activo ? 'page' : undefined}
                           onClick={() => {
                             if (item.id === 'sesiones') setSesionDetalleId(null);
                             navegar(item.id);
@@ -1641,8 +1625,8 @@ function PanelTatuador({
                           }}
                           className={`w-full px-2.5 py-2 rounded-[4px] text-xs font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
                             activo
-                              ? 'bg-[#E6DEC8] text-[#181818]'
-                              : 'text-[#B8BCC2] hover:text-[#F5F5F3] hover:bg-[#141517]/70'
+                              ? 'bg-[var(--color-papel)] text-[var(--color-texto-oscuro)]'
+                              : 'text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)]/70'
                           }`}
                         >
                           {item.icon}
@@ -1652,7 +1636,7 @@ function PanelTatuador({
                     })}
                   </div>
                   {itemsMenuMas.length > 0 && (
-                    <div className="pt-2 border-t border-[#6E7378]/25">
+                    <div className="pt-2 border-t border-[var(--color-borde)]/25">
                       <button
                         type="button"
                         aria-expanded={menuMasAbierto}
@@ -1660,8 +1644,8 @@ function PanelTatuador({
                         onClick={() => setMenuMasAbierto((prev) => !prev)}
                         className={`w-full px-2.5 py-2 rounded-[4px] text-xs font-medium flex items-center justify-between gap-2 transition-colors ${
                           vistaActivaEnMas && !menuMasAbierto
-                            ? 'bg-[#E6DEC8]/15 text-[#D4A373]'
-                            : 'text-[#B8BCC2] hover:text-[#F5F5F3] hover:bg-[#141517]/70'
+                            ? 'bg-[var(--color-papel)]/15 text-[var(--color-acento)]'
+                            : 'text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)]/70'
                         }`}
                       >
                         <span className="inline-flex items-center gap-2.5">
@@ -1686,6 +1670,7 @@ function PanelTatuador({
                               <button
                                 key={item.id}
                                 type="button"
+                                aria-current={activo ? 'page' : undefined}
                                 onClick={() => {
                                   if (item.id === 'sesiones') setSesionDetalleId(null);
                                   navegar(item.id);
@@ -1693,8 +1678,8 @@ function PanelTatuador({
                                 }}
                                 className={`w-full px-2.5 py-1.5 rounded-[4px] text-xs font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
                                   activo
-                                    ? 'bg-[#E6DEC8] text-[#181818]'
-                                    : 'text-[#B8BCC2] hover:text-[#F5F5F3] hover:bg-[#141517]/70'
+                                    ? 'bg-[var(--color-papel)] text-[var(--color-texto-oscuro)]'
+                                    : 'text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)]/70'
                                 }`}
                               >
                                 {item.icon}
@@ -1714,12 +1699,12 @@ function PanelTatuador({
                     role="group"
                     aria-labelledby={`nav-mobile-group-${grupo.id}`}
                     className={
-                      idx > 0 ? 'pt-2.5 border-t border-[#6E7378]/25' : undefined
+                      idx > 0 ? 'pt-2.5 border-t border-[var(--color-borde)]/25' : undefined
                     }
                   >
                     <div
                       id={`nav-mobile-group-${grupo.id}`}
-                      className="px-2.5 mb-1 text-[10px] font-heading font-semibold uppercase tracking-[0.14em] text-[#9A9FA6]"
+                      className="px-2.5 mb-1 text-[10px] font-heading font-semibold uppercase tracking-[0.14em] text-[var(--color-texto-meta)]"
                     >
                       {grupo.titulo}
                     </div>
@@ -1730,6 +1715,7 @@ function PanelTatuador({
                           <button
                             key={item.id}
                             type="button"
+                            aria-current={activo ? 'page' : undefined}
                             onClick={() => {
                               if (item.id === 'sesiones') setSesionDetalleId(null);
                               navegar(item.id);
@@ -1737,8 +1723,8 @@ function PanelTatuador({
                             }}
                             className={`w-full px-2.5 py-2 rounded-[4px] text-xs font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
                               activo
-                                ? 'bg-[#E6DEC8] text-[#181818]'
-                                : 'text-[#B8BCC2] hover:text-[#F5F5F3] hover:bg-[#141517]/70'
+                                ? 'bg-[var(--color-papel)] text-[var(--color-texto-oscuro)]'
+                                : 'text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)]/70'
                             }`}
                           >
                             {item.icon}
@@ -1750,38 +1736,41 @@ function PanelTatuador({
                   </div>
                 ))
               )}
-              <div className="pt-2.5 border-t border-[#6E7378]/25 space-y-1.5">
+              <div className="pt-2.5 border-t border-[var(--color-borde)]/25 space-y-1.5">
                 <button
                   type="button"
                   role="switch"
                   aria-checked={modoSimplificado}
                   onClick={toggleModoSimplificado}
-                  className="w-full px-2.5 py-2 rounded-[4px] bg-[#141517]/65 border border-[#6E7378]/30 text-xs font-medium text-[#E6DEC8] flex items-center justify-between gap-2"
+                  className="w-full px-2.5 py-2 rounded-[4px] bg-[var(--color-fondo-oscuro)]/65 border border-[var(--color-borde)]/30 text-xs font-medium text-[var(--color-papel)] flex items-center justify-between gap-2"
                 >
-                  <span>Modo simplificado</span>
+                  <span>{t('nav.simplifiedMode')}</span>
                   <span
                     aria-hidden="true"
                     className={`relative inline-flex h-4 w-8 shrink-0 items-center rounded-full transition-colors ${
-                      modoSimplificado ? 'bg-[#D4A373]' : 'bg-[#454A50]'
+                      modoSimplificado ? 'bg-[var(--color-acento)]' : 'bg-[var(--color-superficie-media)]'
                     }`}
                   >
                     <span
-                      className={`inline-block h-3 w-3 transform rounded-full bg-[#141517] transition-transform ${
+                      className={`inline-block h-3 w-3 transform rounded-full bg-[var(--color-fondo-oscuro)] transition-transform ${
                         modoSimplificado ? 'translate-x-4' : 'translate-x-0.5'
                       }`}
                     />
                   </span>
                 </button>
+                <div className="px-1 py-1">
+                  <LanguageSelector variant="dark" />
+                </div>
                 <button
                   type="button"
                   onClick={() => {
                     setMenuMovilAbierto(false);
                     setTutorialPanelAbierto(true);
                   }}
-                  className="w-full px-2.5 py-2 rounded-[4px] text-xs font-medium text-[#D4A373] hover:text-[#F5F5F3] hover:bg-[#141517]/70 flex items-center gap-2.5"
+                  className="w-full px-2.5 py-2 rounded-[4px] text-xs font-medium text-[var(--color-acento)] hover:text-[var(--color-texto-claro)] hover:bg-[var(--color-fondo-oscuro)]/70 flex items-center gap-2.5"
                 >
                   <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Tutorial</span>
+                  <span>{t('nav.tutorial')}</span>
                 </button>
               </div>
             </nav>
@@ -1791,21 +1780,21 @@ function PanelTatuador({
 
       {/* Contenido principal */}
       <div className="flex-1 md:pl-64 flex flex-col min-w-0">
-        <header className="no-print hidden md:flex relative z-30 bg-[#232629]/90 border-b border-[#6E7378]/35 px-6 py-3.5 items-center justify-between gap-6">
+        <header className="no-print hidden md:flex relative z-30 bg-[var(--color-superficie-oscura)]/90 border-b border-[var(--color-borde)]/35 px-6 py-3.5 items-center justify-between gap-6">
           <div className="flex items-center gap-2 min-w-0 shrink">
             {vista === 'sesiones' && sesionDetalle ? (
-              <div className="flex items-center gap-2 text-lg font-heading uppercase tracking-wider text-[#F5F5F3] truncate">
+              <div className="flex items-center gap-2 text-lg font-heading uppercase tracking-wider text-[var(--color-texto-claro)] truncate">
                 <button
                   type="button"
                   onClick={() => {
                   setEnfocarRecomendacionesSesion(false);
                   setSesionDetalleId(null);
                 }}
-                  className="text-[#B8BCC2] hover:text-[#F5F5F3] transition-colors whitespace-nowrap"
+                  className="text-[var(--color-texto-claro-suave)] hover:text-[var(--color-texto-claro)] transition-colors whitespace-nowrap"
                 >
                   Sesiones
                 </button>
-                <span aria-hidden="true" className="text-[#6E7378]">
+                <span aria-hidden="true" className="text-[var(--color-borde)]">
                   /
                 </span>
                 <span className="font-mono text-base tabular-nums truncate">
@@ -1813,8 +1802,8 @@ function PanelTatuador({
                 </span>
               </div>
             ) : (
-              <h1 className="font-heading text-lg font-semibold uppercase tracking-wider text-[#F5F5F3] truncate">
-                {TITULOS_VISTA[vista]}
+              <h1 className="font-heading text-lg font-semibold uppercase tracking-wider text-[var(--color-texto-claro)] truncate">
+                {t(VIEW_TITLE_KEYS[vista])}
               </h1>
             )}
           </div>
@@ -1834,7 +1823,7 @@ function PanelTatuador({
             <DinkyMotionButton
               type="button"
               onClick={onVerFormularioPublico}
-              className="px-3.5 py-2 border border-[#6E7378]/60 bg-[#141517] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:border-[#D4A373]/70 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-3.5 py-2 border border-[var(--color-borde)]/60 bg-[var(--color-fondo-oscuro)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] hover:border-[var(--color-acento)]/70 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               Ver formulario público
@@ -1847,7 +1836,7 @@ function PanelTatuador({
             <div
               role="region"
               aria-label="Recordatorio de respaldo semanal"
-              className="no-print mb-4 p-3.5 bg-[#FFFBEB] border border-[#F59E0B] rounded-[4px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-[#92400E]"
+              className="no-print mb-4 p-3.5 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)] rounded-[4px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-[var(--color-advertencia)]"
             >
               <button
                 type="button"
@@ -1858,7 +1847,7 @@ function PanelTatuador({
                 className="text-left inline-flex items-start sm:items-center gap-2 font-medium hover:underline"
               >
                 <HardDriveDownload
-                  className="w-4 h-4 shrink-0 text-[#D97706] mt-0.5 sm:mt-0"
+                  className="w-4 h-4 shrink-0 text-[var(--color-advertencia-media)] mt-0.5 sm:mt-0"
                   aria-hidden="true"
                 />
                 <span>
@@ -1871,7 +1860,7 @@ function PanelTatuador({
                   silenciarAvisoBackupUnaSemana();
                   setMostrarAvisoBackup(false);
                 }}
-                className="self-start sm:self-auto px-2.5 py-1 border border-[#D97706]/50 bg-white/80 hover:bg-[#FEF3C7] text-[#92400E] rounded-[4px] text-[11px] font-medium whitespace-nowrap shrink-0"
+                className="self-start sm:self-auto px-2.5 py-1 border border-[var(--color-advertencia-media)]/50 bg-white/80 hover:bg-[var(--color-advertencia-fondo)] text-[var(--color-advertencia)] rounded-[4px] text-[11px] font-medium whitespace-nowrap shrink-0"
               >
                 Silenciar 1 semana
               </button>
@@ -1884,11 +1873,11 @@ function PanelTatuador({
             vista !== 'recordatorios' && (
               <div
                 role="alert"
-                className="no-print mb-4 p-3 bg-[#FFFBEB] border border-[#F59E0B]/80 rounded-[4px] flex items-center justify-between gap-3 text-xs text-[#92400E]"
+                className="no-print mb-4 p-3 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)]/80 rounded-[4px] flex items-center justify-between gap-3 text-xs text-[var(--color-advertencia)]"
               >
                 <div className="flex items-start sm:items-center gap-2 min-w-0">
                   <AlertTriangle
-                    className="w-4 h-4 shrink-0 text-[#D97706] mt-0.5 sm:mt-0"
+                    className="w-4 h-4 shrink-0 text-[var(--color-advertencia-media)] mt-0.5 sm:mt-0"
                     aria-hidden="true"
                   />
                   <span>{MENSAJE_SENDGRID_NO_CONFIGURADO}</span>
@@ -1897,7 +1886,7 @@ function PanelTatuador({
                   type="button"
                   onClick={() => setAvisoSendgridDescartado(true)}
                   aria-label="Ocultar aviso de SendGrid"
-                  className="p-1 text-[#92400E] hover:bg-[#FEF3C7] rounded shrink-0"
+                  className="p-1 text-[var(--color-advertencia)] hover:bg-[var(--color-advertencia-fondo)] rounded shrink-0"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -1909,11 +1898,11 @@ function PanelTatuador({
             vista !== 'integraciones' && (
               <div
                 role="alert"
-                className="no-print mb-4 p-3 bg-[#FFFBEB] border border-[#F59E0B]/80 rounded-[4px] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#92400E]"
+                className="no-print mb-4 p-3 bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-media)]/80 rounded-[4px] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--color-advertencia)]"
               >
                 <div className="flex items-start sm:items-center gap-2 min-w-0">
                   <AlertTriangle
-                    className="w-4 h-4 shrink-0 text-[#D97706] mt-0.5 sm:mt-0"
+                    className="w-4 h-4 shrink-0 text-[var(--color-advertencia-media)] mt-0.5 sm:mt-0"
                     aria-hidden="true"
                   />
                   <span>{MENSAJE_GOOGLE_CALENDAR_NO_CONECTADO}</span>
@@ -1922,7 +1911,7 @@ function PanelTatuador({
                   <button
                     type="button"
                     onClick={() => navegar('integraciones')}
-                    className="px-2.5 py-1 border border-[#D97706]/50 bg-white/85 hover:bg-[#FEF3C7] text-[#92400E] rounded-[4px] text-[11px] font-medium whitespace-nowrap"
+                    className="px-2.5 py-1 border border-[var(--color-advertencia-media)]/50 bg-white/85 hover:bg-[var(--color-advertencia-fondo)] text-[var(--color-advertencia)] rounded-[4px] text-[11px] font-medium whitespace-nowrap"
                   >
                     Conectar
                   </button>
@@ -1930,7 +1919,7 @@ function PanelTatuador({
                     type="button"
                     onClick={() => setAvisoGcalDescartado(true)}
                     aria-label="Ocultar aviso de Google Calendar"
-                    className="p-1 text-[#92400E] hover:bg-[#FEF3C7] rounded shrink-0"
+                    className="p-1 text-[var(--color-advertencia)] hover:bg-[var(--color-advertencia-fondo)] rounded shrink-0"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -1949,10 +1938,10 @@ function PanelTatuador({
                 role={ultimoResultadoGcal.tipo === 'ok' ? 'status' : 'alert'}
                 className={`no-print mb-4 p-3 border rounded-[4px] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
                   ultimoResultadoGcal.tipo === 'ok'
-                    ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
+                    ? 'bg-[var(--color-exito-fondo)] border-[var(--color-exito-borde)] text-[var(--color-exito)]'
                     : ultimoResultadoGcal.tipo === 'error'
-                      ? 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
-                      : 'bg-[#FFFBEB] border-[#F59E0B]/80 text-[#92400E]'
+                      ? 'bg-[var(--color-error-fondo)] border-[var(--color-error-borde)] text-[var(--color-error)]'
+                      : 'bg-[var(--color-advertencia-fondo)] border-[var(--color-advertencia-media)]/80 text-[var(--color-advertencia)]'
                 }`}
               >
                 <div className="flex items-start sm:items-center gap-2 min-w-0">
@@ -1992,7 +1981,7 @@ function PanelTatuador({
             )}
 
           {dbError && (
-            <div className="no-print mb-6 p-4 bg-[#991B1B]/20 border border-[#F87171]/40 rounded-[4px] text-xs text-[#FECACA]">
+            <div className="no-print mb-6 p-4 bg-[var(--color-error)]/20 border border-[var(--color-error-claro)]/40 rounded-[4px] text-xs text-[var(--color-error-borde)]">
               Error al sincronizar con la base de datos: {dbError}
             </div>
           )}
@@ -2079,36 +2068,38 @@ function PanelTatuador({
 
           {vista === 'sesiones' &&
             (sesionDetalle ? (
-              <DetalleSesionView
-                sesion={sesionDetalle}
-                clientes={clientes}
-                codigoCita={sesionDetalle.Codigo_cita || sesionCodigos[sesionDetalle.ID_sesion]}
-                perfilEstudio={perfilEstudio}
-                artistas={artistas}
-                esDueno={esDueno}
-                sendgridConfigurado={
-                  estadoNotif ? estadoNotif.sendgridConfigurado : undefined
-                }
-                googleCalendarConectado={estadoCalendar.conectado}
-                onSolicitarSyncGoogleCalendar={solicitarSyncGoogleCalendar}
-                onIrAIntegraciones={() => navegar('integraciones')}
-                abrirRecomendacionesInicial={enfocarRecomendacionesSesion}
-                onRecomendacionesAbiertas={() =>
-                  setEnfocarRecomendacionesSesion(false)
-                }
-                seccionEnfoqueInicial={seccionEnfoqueSesion}
-                onSeccionEnfoqueAplicada={() => setSeccionEnfoqueSesion(null)}
-                onAbrirManualSesion={(id) => {
-                  setManualSesionId(id);
-                  setVista('manual');
-                }}
-                onSesionEliminada={(sesionId) => {
-                  setEnfocarRecomendacionesSesion(false);
-                  setSeccionEnfoqueSesion(null);
-                  setSesionDetalleId(null);
-                  setMensajeSesion(`Cita ${sesionId} eliminada.`);
-                }}
-              />
+              <Suspense fallback={<LazyViewFallback variant="panel" />}>
+                <DetalleSesionView
+                  sesion={sesionDetalle}
+                  clientes={clientes}
+                  codigoCita={sesionDetalle.Codigo_cita || sesionCodigos[sesionDetalle.ID_sesion]}
+                  perfilEstudio={perfilEstudio}
+                  artistas={artistas}
+                  esDueno={esDueno}
+                  sendgridConfigurado={
+                    estadoNotif ? estadoNotif.sendgridConfigurado : undefined
+                  }
+                  googleCalendarConectado={estadoCalendar.conectado}
+                  onSolicitarSyncGoogleCalendar={solicitarSyncGoogleCalendar}
+                  onIrAIntegraciones={() => navegar('integraciones')}
+                  abrirRecomendacionesInicial={enfocarRecomendacionesSesion}
+                  onRecomendacionesAbiertas={() =>
+                    setEnfocarRecomendacionesSesion(false)
+                  }
+                  seccionEnfoqueInicial={seccionEnfoqueSesion}
+                  onSeccionEnfoqueAplicada={() => setSeccionEnfoqueSesion(null)}
+                  onAbrirManualSesion={(id) => {
+                    setManualSesionId(id);
+                    setVista('manual');
+                  }}
+                  onSesionEliminada={(sesionId) => {
+                    setEnfocarRecomendacionesSesion(false);
+                    setSeccionEnfoqueSesion(null);
+                    setSesionDetalleId(null);
+                    setMensajeSesion(`Cita ${sesionId} eliminada.`);
+                  }}
+                />
+              </Suspense>
             ) : (
               <SesionesView
                 clientes={clientes}
@@ -2192,14 +2183,20 @@ function PanelTatuador({
           )}
 
           {esDueno && vista === 'estadisticas' && (
-            <EstadisticasView onIrASesiones={() => navegar('sesiones')} />
+            <Suspense fallback={<LazyViewFallback variant="panel" />}>
+              <EstadisticasView onIrASesiones={() => navegar('sesiones')} />
+            </Suspense>
           )}
 
           {esDueno && vista === 'consultas' && (
-            <ConsultasServiciosPanelView
-              tasaBcvActual={parametrosEstudio?.Tasa_bcv ?? 0}
-              onIrAParametros={() => navegar('inventario')}
-            />
+            <Suspense fallback={<LazyViewFallback variant="panel" />}>
+              <ConsultasServiciosPanelView
+                tasaBcvActual={parametrosEstudio?.Tasa_bcv ?? 0}
+                onIrAParametros={() => navegar('inventario')}
+                onIrAClientes={() => navegar('clientes')}
+                onAbrirSesion={(sesionId) => abrirDetalleSesion(sesionId)}
+              />
+            </Suspense>
           )}
 
           {esDueno && vista === 'perfil' && (
@@ -2226,11 +2223,13 @@ function PanelTatuador({
           )}
 
           {esDueno && vista === 'backup' && (
-            <BackupView
-              autoExportar={autoExportarBackup}
-              onAutoExportarConsumido={() => setAutoExportarBackup(false)}
-              onBackupCompletado={() => setMostrarAvisoBackup(false)}
-            />
+            <Suspense fallback={<LazyViewFallback variant="panel" />}>
+              <BackupView
+                autoExportar={autoExportarBackup}
+                onAutoExportarConsumido={() => setAutoExportarBackup(false)}
+                onBackupCompletado={() => setMostrarAvisoBackup(false)}
+              />
+            </Suspense>
           )}
 
           {vista === 'manual' && (
@@ -2247,7 +2246,11 @@ function PanelTatuador({
             />
           )}
 
-          {esDueno && vista === 'errores' && <ErroresView />}
+          {esDueno && vista === 'errores' && (
+            <Suspense fallback={<LazyViewFallback variant="panel" />}>
+              <ErroresView />
+            </Suspense>
+          )}
             </motion.div>
           </AnimatePresence>
         </main>
@@ -2299,162 +2302,3 @@ function PanelTatuador({
   );
 }
 
-export default function App() {
-  const [invitacionCodigo, setInvitacionCodigo] = useState<string>(() =>
-    leerCodigoInvitacionUrl(),
-  );
-  const [modoInvitado, setModoInvitado] = useState<boolean>(() =>
-    esUrlEnModoInvitado(),
-  );
-  const leerNivelDesdeHash = (invitado: boolean): NivelApp => {
-    const hash = window.location.hash;
-    if (hash === '#privacidad') return 'privacidad';
-    if (hash === '#terminos') return 'terminos';
-    if (invitado) return 'publico';
-    return hash === '#tatuador' ? 'tatuador' : 'publico';
-  };
-
-  const [nivel, setNivel] = useState<NivelApp>(() =>
-    leerNivelDesdeHash(esUrlEnModoInvitado()),
-  );
-  const [perfilFooter, setPerfilFooter] = useState<PerfilEstudio>(
-    PERFIL_ESTUDIO_INICIAL,
-  );
-  const nivelAnteriorRef = useRef<'publico' | 'tatuador'>('publico');
-
-  useEffect(() => {
-    let cancelado = false;
-    void obtenerPerfilEstudio()
-      .then((perfil) => {
-        if (!cancelado) setPerfilFooter(perfil);
-      })
-      .catch(() => {
-        // Mantener valores por defecto si aún no hay conexión
-      });
-    return () => {
-      cancelado = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    const sincronizarUrl = () => {
-      const invitado = esUrlEnModoInvitado();
-      const codigo = leerCodigoInvitacionUrl();
-      setModoInvitado(invitado);
-      setInvitacionCodigo(codigo);
-      if (invitado && window.location.hash === '#tatuador') {
-        window.history.replaceState(
-          {},
-          '',
-          `${window.location.pathname}${window.location.search}`,
-        );
-        setNivel('publico');
-        return;
-      }
-      setNivel(leerNivelDesdeHash(invitado));
-    };
-    sincronizarUrl();
-    window.addEventListener('hashchange', sincronizarUrl);
-    window.addEventListener('popstate', sincronizarUrl);
-    return () => {
-      window.removeEventListener('hashchange', sincronizarUrl);
-      window.removeEventListener('popstate', sincronizarUrl);
-    };
-  }, []);
-
-  const irATatuador = () => {
-    if (modoInvitado) return;
-    nivelAnteriorRef.current = 'tatuador';
-    window.location.hash = '#tatuador';
-    setNivel('tatuador');
-  };
-
-  const irAPublico = () => {
-    nivelAnteriorRef.current = 'publico';
-    window.location.hash = '';
-    setNivel('publico');
-  };
-
-  const irALegal = (tipo: 'privacidad' | 'terminos') => {
-    if (nivel === 'publico' || nivel === 'tatuador') {
-      nivelAnteriorRef.current = nivel;
-    }
-    window.location.hash = `#${tipo}`;
-    setNivel(tipo);
-  };
-
-  const volverDeLegal = () => {
-    if (nivelAnteriorRef.current === 'tatuador' && !modoInvitado) {
-      irATatuador();
-    } else {
-      irAPublico();
-    }
-  };
-
-  const [mostrarIntroInicial, setMostrarIntroInicial] = useState<boolean>(
-    () =>
-      !esUrlEnModoInvitado() &&
-      window.location.hash !== '#privacidad' &&
-      window.location.hash !== '#terminos' &&
-      debeMostrarIntroPrimeraVez(),
-  );
-
-  return (
-    <MotionConfig reducedMotion="user">
-      <ErrorBoundary>
-        <AnimatePresence>
-          {mostrarIntroInicial &&
-            !modoInvitado &&
-            nivel !== 'privacidad' &&
-            nivel !== 'terminos' && (
-              <IntroPrimeraVezOverlay
-                key="dinky-intro-primera-vez"
-                onEntrar={() => setMostrarIntroInicial(false)}
-                onIrATatuador={() => {
-                  setMostrarIntroInicial(false);
-                  irATatuador();
-                }}
-              />
-            )}
-        </AnimatePresence>
-
-        <div className="min-h-screen flex flex-col">
-          <div className="flex-1 flex flex-col">
-            {nivel === 'privacidad' || nivel === 'terminos' ? (
-              <LegalPagesView
-                tipo={nivel}
-                onVolver={volverDeLegal}
-                onCambiarTipo={irALegal}
-              />
-            ) : nivel === 'publico' || modoInvitado ? (
-              <FormularioPublicoView
-                onIrAAccesoTatuador={irATatuador}
-                invitacionCodigoInicial={invitacionCodigo}
-                esModoInvitado={modoInvitado}
-              />
-            ) : (
-              <AuthGate onVolverPublico={irAPublico}>
-                {(user, onLogout, artistaActual) => (
-                  <PanelTatuador
-                    userEmail={user.email ?? 'Tatuador'}
-                    artistaInicial={artistaActual}
-                    onLogout={onLogout}
-                    onVerFormularioPublico={irAPublico}
-                    onPerfilActualizado={setPerfilFooter}
-                  />
-                )}
-              </AuthGate>
-            )}
-          </div>
-
-          <DinkyFooter
-            onAbrirPrivacidad={() => irALegal('privacidad')}
-            onAbrirTerminos={() => irALegal('terminos')}
-            conSidebarDesktop={nivel === 'tatuador' && !modoInvitado}
-            perfilEstudio={perfilFooter}
-          />
-        </div>
-      </ErrorBoundary>
-    </MotionConfig>
-  );
-}

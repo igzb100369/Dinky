@@ -202,7 +202,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: reducedMotion ? 0.15 : 0.35 }}
-      className="fixed inset-0 z-50 bg-[#141517]/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[var(--color-fondo-oscuro)]/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
     >
       <motion.div
         initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 18, scale: 0.98 }}
@@ -222,16 +222,16 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             transition={{ duration: reducedMotion ? 0.15 : 0.32, ease: [0.16, 1, 0.3, 1] }}
             className="py-6 sm:py-8 text-center space-y-6"
           >
-            <span className="inline-block text-[11px] font-heading uppercase tracking-[0.22em] text-[#9E2A2B] font-semibold">
+            <span className="inline-block text-[11px] font-heading uppercase tracking-[0.22em] text-[var(--color-acento-secundario)] font-semibold">
               {BRAND_CONFIG.nombreEstudio}
             </span>
             <h2
               id="onboarding-titulo"
-              className="font-heading text-2xl sm:text-3xl font-semibold tracking-wide text-[#181818]"
+              className="font-heading text-2xl sm:text-3xl font-semibold tracking-wide text-[var(--color-texto-oscuro)]"
             >
               {saludoBienvenida}
             </h2>
-            <p className="text-sm sm:text-base text-[#55534D] max-w-md mx-auto leading-relaxed">
+            <p className="text-sm sm:text-base text-[var(--color-texto-oscuro-suave)] max-w-md mx-auto leading-relaxed">
               {BRAND_CONFIG.bienvenida.saludoInicial}
             </p>
             <div className="pt-2">
@@ -241,7 +241,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                   reproducirEfecto('papyrus-write', { forzar: true });
                   setPaso(1);
                 }}
-                className="px-6 py-2.5 bg-[#9E2A2B] hover:bg-[#7F1D1D] text-[#F5F5F3] text-sm font-semibold rounded-[4px] inline-flex items-center gap-2 transition-colors"
+                className="px-6 py-2.5 bg-[var(--color-acento-secundario)] hover:bg-[var(--color-acento-secundario-oscuro)] text-[var(--color-texto-claro)] text-sm font-semibold rounded-[4px] inline-flex items-center gap-2 transition-colors"
               >
                 Comenzar
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -257,18 +257,18 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
           transition={{ duration: reducedMotion ? 0.15 : 0.28, ease: [0.16, 1, 0.3, 1] }}
           className="space-y-6"
         >
-        <div className="space-y-2 border-b border-[#181818]/15 pb-4">
+        <div className="space-y-2 border-b border-[var(--color-texto-oscuro)]/15 pb-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-heading uppercase tracking-[0.16em] text-[#9E2A2B] font-semibold">
+            <span className="text-[11px] font-heading uppercase tracking-[0.16em] text-[var(--color-acento-secundario)] font-semibold">
               Configuración inicial
             </span>
-            <span className="font-mono text-xs text-[#55534D] tabular-nums">
+            <span className="font-mono text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
               Paso {paso} de 3
             </span>
           </div>
           <h2
             id="onboarding-titulo"
-            className="font-heading text-xl font-semibold uppercase tracking-wide text-[#181818]"
+            className="font-heading text-xl font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]"
           >
             {paso === 1
               ? `¿Cómo planeas trabajar con ${BRAND_CONFIG.nombreCorto}?`
@@ -283,7 +283,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               <div
                 key={n}
                 className={`h-1.5 flex-1 rounded-full transition-colors ${
-                  n <= paso ? 'bg-[#9E2A2B]' : 'bg-[#181818]/15'
+                  n <= paso ? 'bg-[var(--color-acento-secundario)]' : 'bg-[var(--color-texto-oscuro)]/15'
                 }`}
               />
             ))}
@@ -293,7 +293,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
         {error && (
           <div
             role="alert"
-            className="p-3 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]"
+            className="p-3 rounded-[4px] bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] text-xs text-[var(--color-error)]"
           >
             {error}
           </div>
@@ -309,20 +309,20 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               }}
               className={`p-5 rounded-[4px] border-2 text-left transition-all space-y-2.5 hover:-translate-y-0.5 ${
                 modo === 'independiente'
-                  ? 'border-[#9E2A2B] bg-[#FDF8F6] shadow-sm'
-                  : 'border-[#181818]/15 bg-white/70 hover:border-[#181818]/35'
+                  ? 'border-[var(--color-acento-secundario)] bg-[var(--color-acento-secundario-fondo)] shadow-sm'
+                  : 'border-[var(--color-texto-oscuro)]/15 bg-white/70 hover:border-[var(--color-texto-oscuro)]/35'
               }`}
             >
               <User
                 className={`w-6 h-6 ${
-                  modo === 'independiente' ? 'text-[#9E2A2B]' : 'text-[#55534D]'
+                  modo === 'independiente' ? 'text-[var(--color-acento-secundario)]' : 'text-[var(--color-texto-oscuro-suave)]'
                 }`}
                 aria-hidden="true"
               />
-              <div className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+              <div className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                 Soy tatuador independiente
               </div>
-              <p className="text-xs text-[#55534D] leading-relaxed">
+              <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
                 Gestiona tus propios clientes, agenda, inventario y sesiones sin mostrar la pestaña de Artistas.
               </p>
             </button>
@@ -335,20 +335,20 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               }}
               className={`p-5 rounded-[4px] border-2 text-left transition-all space-y-2.5 hover:-translate-y-0.5 ${
                 modo === 'estudio'
-                  ? 'border-[#9E2A2B] bg-[#FDF8F6] shadow-sm'
-                  : 'border-[#181818]/15 bg-white/70 hover:border-[#181818]/35'
+                  ? 'border-[var(--color-acento-secundario)] bg-[var(--color-acento-secundario-fondo)] shadow-sm'
+                  : 'border-[var(--color-texto-oscuro)]/15 bg-white/70 hover:border-[var(--color-texto-oscuro)]/35'
               }`}
             >
               <Building2
                 className={`w-6 h-6 ${
-                  modo === 'estudio' ? 'text-[#9E2A2B]' : 'text-[#55534D]'
+                  modo === 'estudio' ? 'text-[var(--color-acento-secundario)]' : 'text-[var(--color-texto-oscuro-suave)]'
                 }`}
                 aria-hidden="true"
               />
-              <div className="font-heading text-sm font-semibold uppercase tracking-wide text-[#181818]">
+              <div className="font-heading text-sm font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                 Soy un estudio con varios artistas
               </div>
-              <p className="text-xs text-[#55534D] leading-relaxed">
+              <p className="text-xs text-[var(--color-texto-oscuro-suave)] leading-relaxed">
                 Activa la pestaña de Artistas para invitar colaboradores, asignar sesiones y controlar roles.
               </p>
             </button>
@@ -357,7 +357,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
 
         {paso === 2 && (
           <div className="space-y-4">
-            <p className="dinky-paper-inset px-4 py-3 rounded-[4px] border border-[#181818]/15 text-xs sm:text-sm text-[#181818] italic">
+            <p className="dinky-paper-inset px-4 py-3 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 text-xs sm:text-sm text-[var(--color-texto-oscuro)] italic">
               {modo === 'independiente'
                 ? `${BRAND_CONFIG.nombreCorto} se adapta a tu ritmo. Un solo tatuador, un solo estudio, una sola visión.`
                 : `${BRAND_CONFIG.nombreCorto} se adapta a tu equipo. Varios artistas, varias agendas, una sola visión.`}
@@ -366,7 +366,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             {modo === 'estudio' && (
               <>
                 <div>
-                  <label className="block text-xs font-medium text-[#55534D] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                     Nombre del estudio *
                   </label>
                   <input
@@ -379,7 +379,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#55534D] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                     ¿Cuántos artistas? *
                   </label>
                   <input
@@ -395,7 +395,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             )}
 
             <div>
-              <label className="block text-xs font-medium text-[#55534D] mb-1">
+              <label className="block text-xs font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                 {modo === 'independiente'
                   ? 'Nombre del tatuador *'
                   : 'Nombre del dueño *'}
@@ -410,7 +410,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#55534D] mb-1">
+              <label className="block text-xs font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                 Teléfono
               </label>
               <TelefonoInput
@@ -422,7 +422,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#55534D] mb-1">
+              <label className="block text-xs font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                 Correo
               </label>
               <input
@@ -435,7 +435,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#55534D] mb-1">
+              <label className="block text-xs font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                 Instagram
               </label>
               <input
@@ -449,7 +449,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#55534D] mb-1">
+              <label className="block text-xs font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                 WhatsApp
               </label>
               <TelefonoInput
@@ -461,7 +461,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-[#55534D] mb-1">
+              <label className="block text-xs font-medium text-[var(--color-texto-oscuro-suave)] mb-1">
                 Dirección
               </label>
               <input
@@ -474,7 +474,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               />
             </div>
 
-            <div className="sm:col-span-2 dinky-paper-inset p-3.5 rounded-[4px] border border-[#181818]/15 space-y-3">
+            <div className="sm:col-span-2 dinky-paper-inset p-3.5 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-3">
               {(() => {
                 const parsed = parsearHorarioTexto(horarios);
                 const actualizar = (dias: number[], hi: string, hf: string) => {
@@ -511,8 +511,8 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                             }}
                             className={`h-7 rounded-[3px] text-[11px] font-semibold border transition-colors ${
                               on
-                                ? 'bg-[#181818] text-[#F4F1EA] border-[#181818]'
-                                : 'bg-white text-[#55534D] border-[#181818]/15'
+                                ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-papel-claro)] border-[var(--color-texto-oscuro)]'
+                                : 'bg-white text-[var(--color-texto-oscuro-suave)] border-[var(--color-texto-oscuro)]/15'
                             }`}
                           >
                             {dia}
@@ -521,7 +521,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                       })}
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <label className="block space-y-1 text-[11px] text-[#55534D]">
+                      <label className="block space-y-1 text-[11px] text-[var(--color-texto-oscuro-suave)]">
                         <span>Desde</span>
                         <input
                           type="time"
@@ -529,10 +529,10 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                           onChange={(e) =>
                             actualizar(parsed.dias, e.target.value, parsed.horaFin)
                           }
-                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#181818]/20 rounded-[4px] text-[#181818]"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[var(--color-texto-oscuro)]/20 rounded-[4px] text-[var(--color-texto-oscuro)]"
                         />
                       </label>
-                      <label className="block space-y-1 text-[11px] text-[#55534D]">
+                      <label className="block space-y-1 text-[11px] text-[var(--color-texto-oscuro-suave)]">
                         <span>Hasta</span>
                         <input
                           type="time"
@@ -540,11 +540,11 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                           onChange={(e) =>
                             actualizar(parsed.dias, parsed.horaInicio, e.target.value)
                           }
-                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#181818]/20 rounded-[4px] text-[#181818]"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[var(--color-texto-oscuro)]/20 rounded-[4px] text-[var(--color-texto-oscuro)]"
                         />
                       </label>
                     </div>
-                    <p className="text-[10px] text-[#55534D]">
+                    <p className="text-[10px] text-[var(--color-texto-oscuro-suave)]">
                       Este reloj único se sincroniza después con tu enlace de invitación y estado laboral desde la vista Hoy.
                     </p>
                   </>
@@ -556,15 +556,15 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
         )}
 
         {paso === 3 && (
-          <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-3 text-xs sm:text-sm">
-            <div className="flex items-center gap-2 text-[#166534] font-medium">
+          <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-3 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 text-[var(--color-exito)] font-medium">
               <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Revisa tu configuración antes de guardar:</span>
             </div>
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
               <div>
-                <dt className="text-[#55534D]">Modo del sistema</dt>
-                <dd className="font-semibold text-[#181818]">
+                <dt className="text-[var(--color-texto-oscuro-suave)]">Modo del sistema</dt>
+                <dd className="font-semibold text-[var(--color-texto-oscuro)]">
                   {modo === 'independiente'
                     ? 'Tatuador independiente (sin pestaña Artistas)'
                     : `Estudio con varios artistas (${cantidadArtistas} artistas)`}
@@ -572,50 +572,50 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               </div>
               {modo === 'estudio' && (
                 <div>
-                  <dt className="text-[#55534D]">Nombre del estudio</dt>
-                  <dd className="font-semibold text-[#181818]">
+                  <dt className="text-[var(--color-texto-oscuro-suave)]">Nombre del estudio</dt>
+                  <dd className="font-semibold text-[var(--color-texto-oscuro)]">
                     {nombreEstudio || '—'}
                   </dd>
                 </div>
               )}
               <div>
-                <dt className="text-[#55534D]">
+                <dt className="text-[var(--color-texto-oscuro-suave)]">
                   {modo === 'independiente' ? 'Tatuador' : 'Dueño'}
                 </dt>
-                <dd className="font-semibold text-[#181818]">
+                <dd className="font-semibold text-[var(--color-texto-oscuro)]">
                   {nombreTatuador || '—'}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#55534D]">Teléfono / WhatsApp</dt>
-                <dd className="text-[#181818] font-mono tabular-nums">
+                <dt className="text-[var(--color-texto-oscuro-suave)]">Teléfono / WhatsApp</dt>
+                <dd className="text-[var(--color-texto-oscuro)] font-mono tabular-nums">
                   {formatearTelefono(telefono || whatsapp, codigoPais) || 'Sin registrar'}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#55534D]">Correo</dt>
-                <dd className="text-[#181818]">{correo || 'Sin registrar'}</dd>
+                <dt className="text-[var(--color-texto-oscuro-suave)]">Correo</dt>
+                <dd className="text-[var(--color-texto-oscuro)]">{correo || 'Sin registrar'}</dd>
               </div>
               <div>
-                <dt className="text-[#55534D]">Instagram</dt>
-                <dd className="text-[#181818]">{instagram || 'Sin registrar'}</dd>
+                <dt className="text-[var(--color-texto-oscuro-suave)]">Instagram</dt>
+                <dd className="text-[var(--color-texto-oscuro)]">{instagram || 'Sin registrar'}</dd>
               </div>
               <div>
-                <dt className="text-[#55534D]">Horarios</dt>
-                <dd className="text-[#181818]">{horarios || 'Sin registrar'}</dd>
+                <dt className="text-[var(--color-texto-oscuro-suave)]">Horarios</dt>
+                <dd className="text-[var(--color-texto-oscuro)]">{horarios || 'Sin registrar'}</dd>
               </div>
               <div className="sm:col-span-2">
-                <dt className="text-[#55534D]">Dirección</dt>
-                <dd className="text-[#181818]">{direccion || 'Sin registrar'}</dd>
+                <dt className="text-[var(--color-texto-oscuro-suave)]">Dirección</dt>
+                <dd className="text-[var(--color-texto-oscuro)]">{direccion || 'Sin registrar'}</dd>
               </div>
             </dl>
-            <p className="pt-2 border-t border-[#181818]/10 text-[11px] text-[#55534D] leading-relaxed">
-              Tu correo verificado queda asociado como cuenta principal del <strong className="text-[#181818]">Estudio (Dueño)</strong>. Cuando quieras, puedes activar una clave extra de 2º paso en <strong className="text-[#181818]">Perfil del estudio → Seguridad</strong> y pre-autorizar correos de tatuadores en <strong className="text-[#181818]">Artistas y roles</strong>.
+            <p className="pt-2 border-t border-[var(--color-texto-oscuro)]/10 text-[11px] text-[var(--color-texto-oscuro-suave)] leading-relaxed">
+              Tu correo verificado queda asociado como cuenta principal del <strong className="text-[var(--color-texto-oscuro)]">Estudio (Dueño)</strong>. Cuando quieras, puedes activar una clave extra de 2º paso en <strong className="text-[var(--color-texto-oscuro)]">Perfil del estudio → Seguridad</strong> y pre-autorizar correos de tatuadores en <strong className="text-[var(--color-texto-oscuro)]">Artistas y roles</strong>.
             </p>
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-3 pt-4 border-t border-[#181818]/15">
+        <div className="flex items-center justify-between gap-3 pt-4 border-t border-[var(--color-texto-oscuro)]/15">
           {paso > 1 ? (
             <DinkyMotionButton
               type="button"
@@ -624,7 +624,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                 setError(null);
                 setPaso((p) => (p === 3 ? 2 : 1));
               }}
-              className="px-4 py-2 border border-[#181818]/25 bg-white text-xs font-medium text-[#181818] rounded-[4px] hover:bg-[#F4F1EA] disabled:opacity-50 inline-flex items-center gap-1.5"
+              className="px-4 py-2 border border-[var(--color-texto-oscuro)]/25 bg-white text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] hover:bg-[var(--color-papel-claro)] disabled:opacity-50 inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               Anterior
@@ -637,7 +637,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             <DinkyMotionButton
               type="button"
               onClick={avanzarPaso}
-              className="px-5 py-2 bg-[#181818] text-[#F5F5F3] text-xs font-medium rounded-[4px] hover:bg-[#232629] inline-flex items-center gap-1.5"
+              className="px-5 py-2 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] inline-flex items-center gap-1.5"
             >
               Siguiente
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -647,7 +647,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               type="button"
               disabled={guardando}
               onClick={() => void handleGuardar()}
-              className="px-5 py-2 bg-[#9E2A2B] text-[#F5F5F3] text-xs font-semibold rounded-[4px] hover:bg-[#7F1D1D] disabled:opacity-60 inline-flex items-center gap-1.5"
+              className="px-5 py-2 bg-[var(--color-acento-secundario)] text-[var(--color-texto-claro)] text-xs font-semibold rounded-[4px] hover:bg-[var(--color-acento-secundario-oscuro)] disabled:opacity-60 inline-flex items-center gap-1.5"
             >
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
               {guardando ? TONO_DINKY.cargando : 'Guardar configuración'}

@@ -189,7 +189,7 @@ export const MontoAcordadoField: React.FC<MontoAcordadoFieldProps> = ({
   tipoMonto,
   notasPago: notasPagoProp,
   onChange,
-  labelClassName = 'block text-xs font-medium text-[#181818] mb-1',
+  labelClassName = 'block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1',
 }) => {
   const { tipo, monto, notasPago } = parsearEstadoPago(
     montoAcordado,
@@ -250,7 +250,7 @@ export const MontoAcordadoField: React.FC<MontoAcordadoFieldProps> = ({
           <div className="dinky-input-paper flex items-center overflow-hidden">
             <span
               aria-hidden="true"
-              className="pl-3 pr-1.5 text-sm font-mono text-[#55534D] select-none"
+              className="pl-3 pr-1.5 text-sm font-mono text-[var(--color-texto-oscuro-suave)] select-none"
             >
               $
             </span>
@@ -263,7 +263,7 @@ export const MontoAcordadoField: React.FC<MontoAcordadoFieldProps> = ({
               value={monto}
               onChange={(e) => emitir(tipo, e.target.value, notasPago)}
               placeholder="0"
-              className="w-full pr-3 pl-1 py-2 bg-transparent text-sm font-mono tabular-nums focus:outline-none text-[#181818]"
+              className="w-full pr-3 pl-1 py-2 bg-transparent text-sm font-mono tabular-nums focus:outline-none text-[var(--color-texto-oscuro)]"
             />
           </div>
         </div>

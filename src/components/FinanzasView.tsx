@@ -146,14 +146,14 @@ export const FinanzasView: React.FC<FinanzasViewProps> = ({
       <section className="dinky-paper-sheet p-5 sm:p-6 space-y-6">
         <BinderClip />
 
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-[#181818]/15 pb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-[var(--color-texto-oscuro)]/15 pb-4">
           <div className="flex items-center gap-2.5">
-            <Wallet className="w-5 h-5 text-[#9E2A2B]" aria-hidden="true" />
+            <Wallet className="w-5 h-5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
             <div>
-              <h2 className="font-heading text-xl font-semibold uppercase tracking-wide text-[#181818]">
+              <h2 className="font-heading text-xl font-semibold uppercase tracking-wide text-[var(--color-texto-oscuro)]">
                 Control financiero
               </h2>
-              <p className="text-xs text-[#55534D]">
+              <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
                 Resumen de ingresos, señas cobradas, saldos pendientes y cierres por sesión (excluye canceladas).
               </p>
             </div>
@@ -168,12 +168,12 @@ export const FinanzasView: React.FC<FinanzasViewProps> = ({
               aria-label="Filtrar por mes"
               className="dinky-input-paper px-3 py-1.5 text-xs font-mono disabled:opacity-50"
             />
-            <label className="inline-flex items-center gap-1.5 text-xs text-[#181818] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-xs text-[var(--color-texto-oscuro)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={verTodosMeses}
                 onChange={(e) => setVerTodosMeses(e.target.checked)}
-                className="accent-[#9E2A2B]"
+                className="accent-[var(--color-acento-secundario)]"
               />
               Todo el historial
             </label>
@@ -182,68 +182,68 @@ export const FinanzasView: React.FC<FinanzasViewProps> = ({
 
         {/* KPIs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               <span>{verTodosMeses ? 'Ingresos cobrados' : 'Ingresos del mes'}</span>
               <DollarSign className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
             </div>
-            <div className="font-mono text-2xl font-bold text-[#181818] tabular-nums">
+            <div className="font-mono text-2xl font-bold text-[var(--color-texto-oscuro)] tabular-nums">
               {formatearMonto(resumen.ingresosUsd, 'USD')}
             </div>
             {resumen.ingresosBs > 0 && (
-              <div className="font-mono text-xs text-[#55534D] tabular-nums">
+              <div className="font-mono text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
                 + {formatearMonto(resumen.ingresosBs, 'Bs a tasa BCV')}
               </div>
             )}
           </div>
 
-          <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               <span>Señas cobradas</span>
-              <Wallet className="w-3.5 h-3.5 text-[#7A4A2E]" aria-hidden="true" />
+              <Wallet className="w-3.5 h-3.5 text-[var(--color-cobre-oscuro)]" aria-hidden="true" />
             </div>
-            <div className="font-mono text-2xl font-bold text-[#181818] tabular-nums">
+            <div className="font-mono text-2xl font-bold text-[var(--color-texto-oscuro)] tabular-nums">
               {formatearMonto(resumen.senasUsd, 'USD')}
             </div>
             {resumen.senasBs > 0 && (
-              <div className="font-mono text-xs text-[#55534D] tabular-nums">
+              <div className="font-mono text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
                 + {formatearMonto(resumen.senasBs, 'Bs a tasa BCV')}
               </div>
             )}
           </div>
 
-          <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               <span>Saldos pendientes</span>
-              <Clock className="w-3.5 h-3.5 text-[#B45309]" aria-hidden="true" />
+              <Clock className="w-3.5 h-3.5 text-[var(--color-advertencia)]" aria-hidden="true" />
             </div>
-            <div className="font-mono text-2xl font-bold text-[#9E2A2B] tabular-nums">
+            <div className="font-mono text-2xl font-bold text-[var(--color-acento-secundario)] tabular-nums">
               {formatearMonto(resumen.saldosUsd, 'USD')}
             </div>
             {resumen.saldosBs > 0 && (
-              <div className="font-mono text-xs text-[#55534D] tabular-nums">
+              <div className="font-mono text-xs text-[var(--color-texto-oscuro-suave)] tabular-nums">
                 + {formatearMonto(resumen.saldosBs, 'Bs a tasa BCV')}
               </div>
             )}
           </div>
 
-          <div className="dinky-paper-inset p-4 rounded-[4px] border border-[#181818]/15 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-heading uppercase tracking-wider text-[#55534D]">
+          <div className="dinky-paper-inset p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
               <span>Cierres saldados</span>
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
             </div>
-            <div className="font-mono text-2xl font-bold text-[#181818] tabular-nums">
+            <div className="font-mono text-2xl font-bold text-[var(--color-texto-oscuro)] tabular-nums">
               {resumen.cierresCompletos}
-              <span className="text-sm font-normal text-[#55534D]"> / {filas.length}</span>
+              <span className="text-sm font-normal text-[var(--color-texto-oscuro-suave)]"> / {filas.length}</span>
             </div>
-            <div className="text-[11px] text-[#55534D]">
+            <div className="text-[11px] text-[var(--color-texto-oscuro-suave)]">
               Sesiones con saldo en 0
             </div>
           </div>
         </div>
 
         {resumen.conMontoNoNumerico > 0 && (
-          <p className="text-[11px] text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-[4px] px-3 py-2">
+          <p className="text-[11px] text-[var(--color-advertencia)] bg-[var(--color-advertencia-fondo)] border border-[var(--color-advertencia-borde)] rounded-[4px] px-3 py-2">
             Nota: {resumen.conMontoNoNumerico} sesión(es) tienen montos en texto o rango (por ejemplo, «$40-$80») y no se suman en los totales automáticos.
           </p>
         )}
@@ -252,7 +252,7 @@ export const FinanzasView: React.FC<FinanzasViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-sm">
             <Search
-              className="w-3.5 h-3.5 text-[#55534D] absolute left-3 top-1/2 -translate-y-1/2"
+              className="w-3.5 h-3.5 text-[var(--color-texto-oscuro-suave)] absolute left-3 top-1/2 -translate-y-1/2"
               aria-hidden="true"
             />
             <input
@@ -263,12 +263,12 @@ export const FinanzasView: React.FC<FinanzasViewProps> = ({
               className="dinky-input-paper w-full pl-8 pr-3 py-1.5 text-xs"
             />
           </div>
-          <label className="inline-flex items-center gap-1.5 text-xs text-[#181818] cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 text-xs text-[var(--color-texto-oscuro)] cursor-pointer">
             <input
               type="checkbox"
               checked={soloConSaldo}
               onChange={(e) => setSoloConSaldo(e.target.checked)}
-              className="accent-[#9E2A2B]"
+              className="accent-[var(--color-acento-secundario)]"
             />
             Solo con saldo pendiente
           </label>
@@ -276,37 +276,37 @@ export const FinanzasView: React.FC<FinanzasViewProps> = ({
 
         {/* Tabla de cierres */}
         {cargando ? (
-          <div className="h-48 bg-[#F4F1EA] rounded-[4px] animate-pulse" />
+          <div className="h-48 bg-[var(--color-papel-claro)] rounded-[4px] animate-pulse" />
         ) : filas.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[#55534D] dinky-paper-inset rounded-[4px]">
+          <div className="p-8 text-center text-sm text-[var(--color-texto-oscuro-suave)] dinky-paper-inset rounded-[4px]">
             No hay movimientos financieros para los filtros seleccionados.
           </div>
         ) : (
-          <div className="overflow-x-auto border border-[#181818]/15 rounded-[4px]">
+          <div className="overflow-x-auto border border-[var(--color-texto-oscuro)]/15 rounded-[4px]">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className="bg-[#EFECE3] text-[#181818] font-heading uppercase tracking-wider text-[10px]">
+              <thead className="bg-[var(--color-papel-crema)] text-[var(--color-texto-oscuro)] font-heading uppercase tracking-wider text-[10px]">
                 <tr>
-                  <th className="px-3 py-2.5 border-b border-[#181818]/15">Sesión</th>
-                  <th className="px-3 py-2.5 border-b border-[#181818]/15">Cliente</th>
-                  <th className="px-3 py-2.5 border-b border-[#181818]/15">Fecha</th>
-                  <th className="px-3 py-2.5 border-b border-[#181818]/15">Estado</th>
-                  <th className="px-3 py-2.5 border-b border-[#181818]/15">Acordado</th>
-                  <th className="px-3 py-2.5 border-b border-[#181818]/15">Seña</th>
-                  <th className="px-3 py-2.5 border-b border-[#181818]/15">Saldo</th>
-                  <th className="px-3 py-2.5 border-b border-[#181818]/15">Moneda / Método</th>
-                  <th className="px-3 py-2.5 border-b border-[#181818]/15 text-right">Ficha</th>
+                  <th className="px-3 py-2.5 border-b border-[var(--color-texto-oscuro)]/15">Sesión</th>
+                  <th className="px-3 py-2.5 border-b border-[var(--color-texto-oscuro)]/15">Cliente</th>
+                  <th className="px-3 py-2.5 border-b border-[var(--color-texto-oscuro)]/15">Fecha</th>
+                  <th className="px-3 py-2.5 border-b border-[var(--color-texto-oscuro)]/15">Estado</th>
+                  <th className="px-3 py-2.5 border-b border-[var(--color-texto-oscuro)]/15">Acordado</th>
+                  <th className="px-3 py-2.5 border-b border-[var(--color-texto-oscuro)]/15">Seña</th>
+                  <th className="px-3 py-2.5 border-b border-[var(--color-texto-oscuro)]/15">Saldo</th>
+                  <th className="px-3 py-2.5 border-b border-[var(--color-texto-oscuro)]/15">Moneda / Método</th>
+                  <th className="px-3 py-2.5 border-b border-[var(--color-texto-oscuro)]/15 text-right">Ficha</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#181818]/10 bg-white/75">
+              <tbody className="divide-y divide-[var(--color-texto-oscuro)]/10 bg-white/75">
                 {filas.map((f) => (
-                  <tr key={f.sesion.ID_sesion} className="hover:bg-[#F4F1EA]/70">
-                    <td className="px-3 py-2.5 font-mono tabular-nums font-semibold text-[#181818] whitespace-nowrap">
+                  <tr key={f.sesion.ID_sesion} className="hover:bg-[var(--color-papel-claro)]/70">
+                    <td className="px-3 py-2.5 font-mono tabular-nums font-semibold text-[var(--color-texto-oscuro)] whitespace-nowrap">
                       {f.sesion.ID_sesion}
                     </td>
-                    <td className="px-3 py-2.5 text-[#181818] max-w-[180px] truncate">
+                    <td className="px-3 py-2.5 text-[var(--color-texto-oscuro)] max-w-[180px] truncate">
                       {f.cliente?.Nombre ?? f.sesion.Correo_cliente}
                     </td>
-                    <td className="px-3 py-2.5 font-mono tabular-nums text-[#55534D] whitespace-nowrap">
+                    <td className="px-3 py-2.5 font-mono tabular-nums text-[var(--color-texto-oscuro-suave)] whitespace-nowrap">
                       {f.sesion.Fecha_sesión || 'Sin fecha'}
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
@@ -318,7 +318,7 @@ export const FinanzasView: React.FC<FinanzasViewProps> = ({
                     <td className="px-3 py-2.5 font-mono tabular-nums whitespace-nowrap">
                       {f.sesion.Sena_monto || '—'}
                       {f.sesion.Sena_fecha && (
-                        <div className="text-[10px] text-[#55534D]">
+                        <div className="text-[10px] text-[var(--color-texto-oscuro-suave)]">
                           {f.sesion.Sena_fecha}
                         </div>
                       )}
@@ -326,7 +326,7 @@ export const FinanzasView: React.FC<FinanzasViewProps> = ({
                     <td className="px-3 py-2.5 font-mono tabular-nums whitespace-nowrap font-semibold">
                       <span
                         className={
-                          f.saldoNum > 0 ? 'text-[#9E2A2B]' : 'text-[#166534]'
+                          f.saldoNum > 0 ? 'text-[var(--color-acento-secundario)]' : 'text-[var(--color-exito)]'
                         }
                       >
                         {f.sesion.Saldo_pendiente ||
@@ -335,7 +335,7 @@ export const FinanzasView: React.FC<FinanzasViewProps> = ({
                             : '—')}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-[#55534D]">
+                    <td className="px-3 py-2.5 text-[var(--color-texto-oscuro-suave)]">
                       <div>{f.sesion.Moneda || 'USD'}</div>
                       {(f.sesion.Metodo_pago || f.sesion.Sena_metodo) && (
                         <div className="text-[10px]">
@@ -348,7 +348,7 @@ export const FinanzasView: React.FC<FinanzasViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onVerDetalleSesion(f.sesion.ID_sesion)}
-                        className="inline-flex items-center gap-1 text-[#9E2A2B] font-medium hover:underline"
+                        className="inline-flex items-center gap-1 text-[var(--color-acento-secundario)] font-medium hover:underline"
                       >
                         Ver
                         <ExternalLink className="w-3 h-3" />

@@ -242,9 +242,9 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
   if (!modoSeleccion) {
     return (
       <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#181818]/15 pb-3">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#55534D]">
-            <span className="font-heading uppercase tracking-wider font-semibold text-[#181818]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--color-texto-oscuro)]/15 pb-3">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--color-texto-oscuro-suave)]">
+            <span className="font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
               Selección de cartas
             </span>
             <span aria-hidden="true">·</span>
@@ -256,7 +256,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
           <button
             type="button"
             onClick={() => irABloque(obtenerPrimerBloquePendiente(bloques) ?? 1)}
-            className="self-start sm:self-auto px-3 py-1.5 border border-[#181818]/25 bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] hover:bg-white transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
+            className="self-start sm:self-auto px-3 py-1.5 border border-[var(--color-texto-oscuro)]/25 bg-[var(--color-papel-claro)] text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] hover:bg-white transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento-secundario)]"
           >
             <Shuffle className="w-3.5 h-3.5" aria-hidden="true" />
             {faltanCartas ? 'Continuar selección' : 'Repetir selección'}
@@ -271,10 +271,10 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
             return (
               <div
                 key={def.campo}
-                className="flex flex-col h-full p-2 sm:p-3 border border-[#181818]/15 bg-[#F4F1EA] rounded-[6px] gap-1.5 sm:gap-2.5"
+                className="flex flex-col h-full p-2 sm:p-3 border border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)] rounded-[6px] gap-1.5 sm:gap-2.5"
               >
-                <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] text-[#55534D]">
-                  <span className="font-heading uppercase tracking-wider font-semibold text-[#181818]">
+                <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] text-[var(--color-texto-oscuro-suave)]">
+                  <span className="font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)]">
                     {def.etiqueta}
                   </span>
                   {origen && (
@@ -288,7 +288,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
                   type="button"
                   onClick={() => irABloque(def.numero)}
                   aria-label={`${valor ? `Cambiar carta de ${def.etiqueta}: ${valor}` : `Elegir carta para ${def.etiqueta}`}`}
-                  className="group text-left w-full rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B] transition-transform duration-200 hover:-translate-y-0.5"
+                  className="group text-left w-full rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento-secundario)] transition-transform duration-200 hover:-translate-y-0.5"
                 >
                   {valor ? (
                     <CartaRitualVisual
@@ -297,7 +297,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
                       className="w-full max-w-[84px] sm:max-w-[168px] mx-auto aspect-[385/600]"
                     />
                   ) : (
-                    <div className="relative w-full max-w-[84px] sm:max-w-[168px] mx-auto aspect-[385/600] overflow-hidden rounded-[6px] border border-dashed border-[#9E2A2B]/60 shadow-[0_6px_16px_rgba(24,24,24,0.14)]">
+                    <div className="relative w-full max-w-[84px] sm:max-w-[168px] mx-auto aspect-[385/600] overflow-hidden rounded-[6px] border border-dashed border-[var(--color-acento-secundario)]/60 shadow-[0_6px_16px_rgba(24,24,24,0.14)]">
                       <img
                         src={REVERSO_CARTA_URL}
                         alt="Carta pendiente por elegir"
@@ -308,21 +308,21 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
                 </button>
 
                 <div className="flex-1 space-y-0.5 sm:space-y-1">
-                  <div className="font-display text-[11px] sm:text-sm font-bold uppercase tracking-wide text-[#181818] leading-tight sm:leading-snug">
+                  <div className="font-display text-[11px] sm:text-sm font-bold uppercase tracking-wide text-[var(--color-texto-oscuro)] leading-tight sm:leading-snug">
                     {valor || 'Sin definir'}
                   </div>
-                  <p className="text-[10px] sm:text-[11px] text-[#55534D] leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
+                  <p className="text-[10px] sm:text-[11px] text-[var(--color-texto-oscuro-suave)] leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
                     {valor
                       ? personalidad || BLOQUE_INTRODUCCIONES[def.numero]
                       : BLOQUE_INTRODUCCIONES[def.numero]}
                   </p>
                 </div>
 
-                <div className="pt-2 border-t border-[#181818]/10">
+                <div className="pt-2 border-t border-[var(--color-texto-oscuro)]/10">
                   <button
                     type="button"
                     onClick={() => irABloque(def.numero)}
-                    className="w-full px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#181818]/20 bg-white text-[#181818] hover:border-[#9E2A2B] hover:text-[#9E2A2B] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
+                    className="w-full px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[var(--color-texto-oscuro)]/20 bg-white text-[var(--color-texto-oscuro)] hover:border-[var(--color-acento-secundario)] hover:text-[var(--color-acento-secundario)] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento-secundario)]"
                   >
                     {valor ? 'Cambiar carta' : 'Elegir carta'}
                   </button>
@@ -332,7 +332,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
           })}
         </div>
 
-        <p className="text-xs text-[#55534D]">
+        <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
           {faltanCartas
             ? 'Todavía hay bloques por entregar. Pulsa en una carta cubierta para completar la selección antes de guardar.'
             : 'Pulsa cualquier carta para cambiarla y luego guarda en "Guardar y recalcular".'}
@@ -344,10 +344,10 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
   return (
     <div className="space-y-3.5 sm:space-y-5 p-3 sm:p-6 dinky-paper-inset rounded-[6px]">
       {/* Encabezado y navegación directa entre bloques */}
-      <div className="space-y-3 border-b border-[#181818]/15 pb-4">
+      <div className="space-y-3 border-b border-[var(--color-texto-oscuro)]/15 pb-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#55534D]">
-            <span className="font-heading uppercase tracking-wider font-semibold text-[#181818] tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--color-texto-oscuro-suave)]">
+            <span className="font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)] tabular-nums">
               Bloque {pasoBloque} de 4
             </span>
             {origenActual && (
@@ -367,7 +367,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
           <div
             role="tablist"
             aria-label="Bloques del ritual de cartas"
-            className="inline-flex items-center gap-1 p-1 bg-[#181818]/5 rounded-[4px] self-start sm:self-auto"
+            className="inline-flex items-center gap-1 p-1 bg-[var(--color-texto-oscuro)]/5 rounded-[4px] self-start sm:self-auto"
           >
             {DEFINICIONES_BLOQUES.map((def) => {
               const activo = def.numero === pasoBloque;
@@ -379,18 +379,18 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
                   role="tab"
                   aria-selected={activo}
                   onClick={() => irABloque(def.numero)}
-                  className={`px-2.5 py-1 text-xs font-heading uppercase tracking-wider font-semibold rounded-[3px] transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B] ${
+                  className={`px-2.5 py-1 text-xs font-heading uppercase tracking-wider font-semibold rounded-[3px] transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento-secundario)] ${
                     activo
-                      ? 'bg-[#181818] text-[#F5F5F3]'
+                      ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)]'
                       : completa
-                        ? 'bg-white text-[#181818] hover:bg-white/80'
-                        : 'text-[#55534D] hover:text-[#181818]'
+                        ? 'bg-white text-[var(--color-texto-oscuro)] hover:bg-white/80'
+                        : 'text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]'
                   }`}
                 >
                   <span>{def.romano}</span>
                   {completa && (
                     <Check
-                      className={`w-3 h-3 ${activo ? 'text-[#D4A373]' : 'text-[#166534]'}`}
+                      className={`w-3 h-3 ${activo ? 'text-[var(--color-acento)]' : 'text-[var(--color-exito)]'}`}
                       aria-hidden="true"
                     />
                   )}
@@ -401,7 +401,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-          <h3 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wide text-[#181818] leading-snug">
+          <h3 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wide text-[var(--color-texto-oscuro)] leading-snug">
             {BLOQUE_INTRODUCCIONES[pasoBloque] ||
               'Elige la carta que más resuena contigo'}
           </h3>
@@ -410,7 +410,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
             <button
               type="button"
               onClick={manejarBarajar}
-              className="text-xs font-medium text-[#55534D] hover:text-[#181818] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
+              className="text-xs font-medium text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento-secundario)]"
             >
               <Shuffle className="w-3.5 h-3.5" aria-hidden="true" />
               Barajar
@@ -419,7 +419,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeBloque(definicionActual.campo, '')}
-                className="text-xs font-medium text-[#55534D] hover:text-[#991B1B] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
+                className="text-xs font-medium text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-error)] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento-secundario)]"
               >
                 Quitar selección
               </button>
@@ -427,7 +427,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
             <button
               type="button"
               onClick={() => setModoSeleccion(false)}
-              className="text-xs font-medium text-[#181818] underline underline-offset-2 hover:text-[#9E2A2B] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
+              className="text-xs font-medium text-[var(--color-texto-oscuro)] underline underline-offset-2 hover:text-[var(--color-acento-secundario)] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento-secundario)]"
             >
               Ver resumen
             </button>
@@ -435,11 +435,11 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
         </div>
 
         <div
-          className="w-full h-1.5 bg-[#181818]/15 rounded-full overflow-hidden"
+          className="w-full h-1.5 bg-[var(--color-texto-oscuro)]/15 rounded-full overflow-hidden"
           aria-hidden="true"
         >
           <div
-            className="h-full bg-[#9E2A2B] transition-all duration-200"
+            className="h-full bg-[var(--color-acento-secundario)] transition-all duration-200"
             style={{ width: `${(pasoBloque / 4) * 100}%` }}
           />
         </div>
@@ -497,7 +497,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
                         ease: [0.22, 1, 0.36, 1],
                       }
                 }
-                className="text-left flex rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
+                className="text-left flex rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento-secundario)]"
               >
                 <CartaRitualOpcion
                   opcion={op}
@@ -519,14 +519,14 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
       {avisoPaso && (
         <div
           role="alert"
-          className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-[4px] text-xs text-[#991B1B]"
+          className="p-3 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)]"
         >
           {avisoPaso}
         </div>
       )}
 
       {/* Navegación inferior entre bloques */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#181818]/15">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[var(--color-texto-oscuro)]/15">
         <DinkyMotionButton
           type="button"
           onClick={() => {
@@ -536,13 +536,13 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
               setModoSeleccion(false);
             }
           }}
-          className="px-4 py-2 border border-[#181818]/25 bg-[#F4F1EA] text-xs font-medium text-[#181818] rounded-[4px] hover:bg-white transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
+          className="px-4 py-2 border border-[var(--color-texto-oscuro)]/25 bg-[var(--color-papel-claro)] text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] hover:bg-white transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento-secundario)]"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
           {pasoBloque > 1 ? 'Atrás' : 'Resumen'}
         </DinkyMotionButton>
 
-        <span className="text-xs text-[#55534D] hidden sm:inline">
+        <span className="text-xs text-[var(--color-texto-oscuro-suave)] hidden sm:inline">
           {valorActual
             ? `Carta actual: ${valorActual}`
             : 'Elige una carta del mazo para este bloque'}
@@ -551,7 +551,7 @@ export const RitualCartasSelector: React.FC<RitualCartasSelectorProps> = ({
         <DinkyMotionButton
           type="button"
           onClick={manejarSiguiente}
-          className="px-5 py-2 bg-[#181818] text-[#F5F5F3] text-xs sm:text-sm font-medium rounded-[4px] hover:bg-[#232629] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
+          className="px-5 py-2 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-xs sm:text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento-secundario)]"
         >
           {pasoBloque < 4 ? 'Siguiente' : 'Ver las 4 cartas'}
           <ArrowRight className="w-4 h-4" aria-hidden="true" />

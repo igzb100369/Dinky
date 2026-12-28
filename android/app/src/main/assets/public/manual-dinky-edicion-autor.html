@@ -1,0 +1,1178 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual de Operación del Método DINKY — Edición de Autor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --carbon: #141517;
+      --carbon-card: #1D1B18;
+      --pergamino: #F4F1EA;
+      --pergamino-soft: #FAF7F1;
+      --pergamino-deep: #E8E0CE;
+      --tinta: #1A1612;
+      --tinta-suave: #524B42;
+      --bronce: #C87D55;
+      --oro: #B8864B;
+      --carmesi: #8E2324;
+      --borde: rgba(26, 22, 18, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--carbon);
+      color: var(--tinta);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Barra superior solo pantalla */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(20, 21, 23, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(200, 125, 85, 0.45);
+      padding: 10px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #F4F1EA;
+    }
+    .toolbar-brand {
+      font-family: 'Cinzel', Georgia, serif;
+      letter-spacing: 0.16em;
+      font-size: 12px;
+      text-transform: uppercase;
+      color: #E2B48A;
+    }
+    .toolbar-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .toolbar a {
+      color: #D9D3C7;
+      text-decoration: none;
+      font-size: 11px;
+      padding: 5px 8px;
+      border-radius: 3px;
+      border: 1px solid transparent;
+    }
+    .toolbar a:hover { border-color: rgba(200, 125, 85, 0.5); color: #fff; }
+    .btn-print {
+      background: var(--carmesi);
+      color: #F5F5F3;
+      border: 1px solid rgba(226, 180, 138, 0.35);
+      padding: 7px 14px;
+      border-radius: 3px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-print:hover { background: #731B1C; }
+
+    /* Contenedor de libro */
+    .book {
+      max-width: 900px;
+      margin: 28px auto 64px;
+      background: var(--pergamino);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(200, 125, 85, 0.5);
+    }
+
+    /* Portada oscura de lujo */
+    .cover {
+      background: radial-gradient(circle at 50% 38%, #2B241D 0%, #141517 72%);
+      color: #F4F1EA;
+      padding: 54px 44px 48px;
+      text-align: center;
+      border-bottom: 4px solid var(--bronce);
+      position: relative;
+    }
+    .cover-frame {
+      border: 1px solid rgba(200, 125, 85, 0.55);
+      padding: 40px 28px;
+      position: relative;
+    }
+    .cover-frame::before {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border: 1px solid rgba(212, 163, 115, 0.25);
+      pointer-events: none;
+    }
+    .eyebrow {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 11px;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: #D4A373;
+      margin-bottom: 12px;
+    }
+    .cover h1 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: clamp(28px, 4.8vw, 44px);
+      line-height: 1.15;
+      letter-spacing: 0.06em;
+      margin: 0 0 12px;
+      color: #FAF7F1;
+      text-transform: uppercase;
+    }
+    .cover-sub {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic;
+      font-size: 20px;
+      color: #E2C8A5;
+      margin: 0 auto 28px;
+      max-width: 580px;
+    }
+    .cover-card {
+      width: 240px;
+      max-width: 72%;
+      border-radius: 6px;
+      border: 2px solid rgba(200, 125, 85, 0.8);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
+      display: block;
+      margin: 0 auto 26px;
+    }
+    .cover-meta {
+      font-size: 12px;
+      color: #CFC7BA;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* Secciones interiores */
+    .page-section {
+      padding: 36px 46px;
+      border-bottom: 1px solid var(--borde);
+    }
+    .page-break {
+      page-break-before: always;
+      break-before: page;
+    }
+
+    .chapter-head {
+      border-bottom: 2px solid var(--tinta);
+      padding-bottom: 10px;
+      margin: 0 0 18px;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+    .chapter-num {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--carmesi);
+      font-weight: 700;
+      display: block;
+      margin-bottom: 4px;
+    }
+    h2 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      margin: 0;
+      color: var(--tinta);
+    }
+    h3 {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--carmesi);
+      margin: 22px 0 8px;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+    p { margin: 0 0 10px; }
+    ul, ol { margin: 0 0 14px; padding-left: 20px; }
+    li { margin-bottom: 5px; }
+
+    blockquote.pull {
+      margin: 16px 0;
+      padding: 14px 20px;
+      background: var(--pergamino-soft);
+      border-left: 3px solid var(--carmesi);
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 18px;
+      font-style: italic;
+      color: var(--tinta);
+      break-inside: avoid;
+    }
+    .callout {
+      margin: 16px 0;
+      padding: 14px 18px;
+      background: var(--pergamino-deep);
+      border: 1px solid rgba(184, 134, 75, 0.65);
+      border-radius: 3px;
+      font-size: 13px;
+      break-inside: avoid;
+    }
+    .callout strong.label {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--carmesi);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    /* Índice */
+    .toc {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 26px;
+      list-style: none;
+      padding: 0;
+      margin: 12px 0 0;
+    }
+    .toc a {
+      display: flex;
+      justify-content: space-between;
+      text-decoration: none;
+      color: var(--tinta);
+      border-bottom: 1px dotted rgba(26, 22, 18, 0.25);
+      padding: 5px 0;
+      font-size: 13px;
+    }
+    .toc a:hover { color: var(--carmesi); }
+    .toc span.num {
+      font-family: 'Cinzel', Georgia, serif;
+      color: var(--carmesi);
+      font-weight: 700;
+      font-size: 11px;
+      margin-right: 8px;
+    }
+
+    /* Tablas editoriales limpias */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 18px;
+      font-size: 12.2px;
+      line-height: 1.45;
+      table-layout: auto;
+      break-inside: auto;
+    }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    th {
+      background: #1D1B18;
+      color: #F4F1EA;
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 10.2px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-align: left;
+      padding: 8px 9px;
+      border: 1px solid #352F29;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+    td {
+      padding: 8px 9px;
+      border: 1px solid rgba(26, 22, 18, 0.16);
+      vertical-align: top;
+      background: rgba(255, 255, 255, 0.48);
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+    tbody tr:nth-child(even) td { background: rgba(232, 224, 206, 0.42); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      background: rgba(26, 22, 18, 0.07);
+      padding: 1px 5px;
+      border-radius: 2px;
+    }
+
+    /* Galería de las 21 cartas reales */
+    .deck-group-title {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 13px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--carmesi);
+      border-bottom: 1px solid rgba(142, 35, 36, 0.35);
+      padding-bottom: 5px;
+      margin: 26px 0 14px;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+    .deck-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .card-entry {
+      display: grid;
+      grid-template-columns: 108px 1fr;
+      gap: 12px;
+      background: var(--pergamino-soft);
+      border: 1px solid rgba(26, 22, 18, 0.16);
+      padding: 10px;
+      border-radius: 3px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .card-entry img {
+      width: 108px;
+      height: auto;
+      aspect-ratio: 385 / 600;
+      object-fit: cover;
+      border: 1px solid rgba(200, 125, 85, 0.7);
+      border-radius: 3px;
+      display: block;
+    }
+    .card-entry-body h4 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 13px;
+      margin: 0 0 2px;
+      color: var(--tinta);
+    }
+    .card-code {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--carmesi);
+      display: block;
+      margin-bottom: 5px;
+    }
+    .card-entry-body p {
+      font-size: 11.5px;
+      line-height: 1.42;
+      margin: 0 0 5px;
+      color: var(--tinta);
+    }
+    .card-meta {
+      font-size: 10.8px;
+      color: var(--tinta-suave);
+      line-height: 1.38;
+    }
+    .card-meta strong { color: var(--tinta); }
+
+    /* Grid de 2 o 3 columnas */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 12px 0; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+    .box {
+      background: var(--pergamino-soft);
+      border: 1px solid var(--borde);
+      padding: 13px 15px;
+      border-radius: 3px;
+      break-inside: avoid;
+    }
+    .box h4 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--carmesi);
+      margin: 0 0 6px;
+    }
+    .box p, .box li { font-size: 12.2px; }
+
+    /* Flujo secuencial */
+    .flow {
+      background: #1D1B18;
+      color: #F4F1EA;
+      padding: 16px 20px;
+      border-left: 4px solid var(--bronce);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.75;
+      margin: 14px 0;
+      border-radius: 2px;
+      break-inside: avoid;
+    }
+    .flow span { color: #E2B48A; }
+
+    /* Arquetipos fichas */
+    .arch-card {
+      background: var(--pergamino-soft);
+      border: 1px solid rgba(26, 22, 18, 0.16);
+      border-left: 4px solid var(--carmesi);
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      break-inside: avoid;
+    }
+    .arch-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .arch-card-head h4 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 15px;
+      margin: 0;
+      color: var(--tinta);
+    }
+    .arch-stage {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--carmesi);
+      font-weight: 600;
+    }
+    .arch-quote {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic;
+      font-size: 15.5px;
+      color: var(--tinta);
+      margin: 6px 0;
+    }
+
+    /* Footer de licencia */
+    .colophon {
+      background: #141517;
+      color: #DDD6CA;
+      padding: 34px 44px;
+      text-align: center;
+      font-size: 12px;
+    }
+    .colophon h3 {
+      font-family: 'Cinzel', Georgia, serif;
+      color: #E2B48A;
+      font-size: 14px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin: 0 0 10px;
+    }
+    .colophon p { max-width: 620px; margin: 0 auto 8px; }
+
+    @media (max-width: 720px) {
+      .page-section { padding: 24px 18px; }
+      .cover { padding: 28px 16px; }
+      .toc, .deck-grid, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .card-entry { grid-template-columns: 92px 1fr; }
+      .card-entry img { width: 92px; height: 140px; }
+    }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+      body { background: #fff; }
+      .toolbar { display: none !important; }
+      .book {
+        margin: 0;
+        max-width: none;
+        border: none;
+        box-shadow: none;
+      }
+      .page-section { padding: 14px 8px; }
+      .cover {
+        min-height: 262mm;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      th, .flow, .colophon, .arch-card, .callout, .card-entry {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="toolbar">
+    <span class="toolbar-brand">DINKY · Edición de Autor · 21 Cartas</span>
+    <div class="toolbar-links">
+      <a href="#indice">Índice</a>
+      <a href="#cap-3">Las 21 Cartas</a>
+      <a href="#cap-4">Cruce</a>
+      <a href="#cap-6">Arquetipos</a>
+      <a href="#cap-10">Cédula</a>
+      <a href="#cap-12">Validación</a>
+      <button type="button" class="btn-print" onclick="window.print()">Imprimir / Guardar PDF</button>
+    </div>
+  </nav>
+
+  <main class="book">
+    <!-- PORTADA -->
+    <header class="cover">
+      <div class="cover-frame">
+        <div class="eyebrow">Edición de Autor · Guía Oficial Unificada</div>
+        <h1>Manual de Operación del Método DINKY</h1>
+        <p class="cover-sub">Un tatuaje de autor empieza antes de la aguja. Guía integral de consulta, mazo de 21 cartas y traducción técnica.</p>
+        <img src="/cartas/0-el-tratado.jpg" alt="Carta 0: El Tratado" class="cover-card" />
+        <div class="cover-meta">14 Capítulos Operativos · Mazo Oficial 0–XX · Fuente Única de Verdad</div>
+      </div>
+    </header>
+
+    <!-- ÍNDICE Y NOTA DE UNIFICACIÓN -->
+    <section class="page-section" id="indice">
+      <div class="chapter-head">
+        <span class="chapter-num">Guía de lectura</span>
+        <h2>Índice y Unificación Oficial</h2>
+      </div>
+
+      <div class="callout">
+        <strong class="label">Nota de unificación (Carta, Manual y Aplicación)</strong>
+        Esta edición de autor corrige las diferencias entre borradores anteriores, la app y el mazo ilustrado:
+        (1) integra las <strong>21 cartas ilustradas reales (0 a XX)</strong> sin marcas de agua ni erratas;
+        (2) incluye íntegramente el <strong>Bloque IV (XIII–XVI)</strong> y separa el <strong>Bloque V (XVII–XX)</strong>;
+        (3) asigna oficialmente <strong>XII El Tiempo</strong> al espacio <code>III.B La Contracción</code> (escala 5–10 cm) del mazo de 21 cartas e incluye el <strong>reverso oficial</strong> (<code>/cartas/reverso.jpg</code>) para la presentación boca abajo de Carta 0 y el volteo secuencial;
+        (4) fija una sola versión de <strong>6 categorías de verbalización</strong>, <strong>3 secciones mínimas de agendado</strong> y los <strong>6 arquetipos</strong> alineados con la aplicación.
+      </div>
+
+      <ul class="toc">
+        <li><a href="#cap-1"><span><span class="num">01</span>Qué es DINKY</span></a></li>
+        <li><a href="#cap-8"><span><span class="num">08</span>El protocolo de consulta</span></a></li>
+        <li><a href="#cap-2"><span><span class="num">02</span>Cómo funciona el ritual</span></a></li>
+        <li><a href="#cap-9"><span><span class="num">09</span>Los 3 escenarios de consulta</span></a></li>
+        <li><a href="#cap-3"><span><span class="num">03</span>El mazo oficial (21 cartas)</span></a></li>
+        <li><a href="#cap-10"><span><span class="num">10</span>La Cédula de Autor</span></a></li>
+        <li><a href="#cap-4"><span><span class="num">04</span>Las reglas de cruce</span></a></li>
+        <li><a href="#cap-11"><span><span class="num">11</span>La ética del método</span></a></li>
+        <li><a href="#cap-5"><span><span class="num">05</span>La validación de consistencia</span></a></li>
+        <li><a href="#cap-12"><span><span class="num">12</span>La validación del método</span></a></li>
+        <li><a href="#cap-6"><span><span class="num">06</span>Los 6 arquetipos</span></a></li>
+        <li><a href="#cap-13"><span><span class="num">13</span>Cómo configurar DINKY</span></a></li>
+        <li><a href="#cap-7"><span><span class="num">07</span>Las tradiciones culturales</span></a></li>
+        <li><a href="#cap-14"><span><span class="num">14</span>Cómo adaptar el método</span></a></li>
+      </ul>
+    </section>
+
+    <!-- CAPÍTULO 1 -->
+    <section class="page-section page-break" id="cap-1">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 1</span>
+        <h2>Qué es DINKY</h2>
+      </div>
+      <p>En el Método DINKY, un <strong>arquetipo</strong> no es un rasgo fijo de personalidad ni una categoría clínica: es una <strong>dirección estética y de proceso</strong> que resume cómo una persona mira, se vincula, construye escala y sostiene una decisión en el momento exacto en que quiere tatuarse.</p>
+      <p>El ritual mide cuatro dimensiones observables a través de elecciones visuales (Bloques I a IV), complementadas con una <strong>verbalización de figura</strong>, los <strong>Bloques V</strong> de profundización (XVII–XX) y una <strong>validación de consistencia</strong> (0–6).</p>
+
+      <blockquote class="pull">“Tu tatuaje empieza antes de la tinta. Si aún no tienes clara tu pieza, cuatro cartas te devuelven tu arquetipo. No es un test. Es un espejo.”</blockquote>
+
+      <div class="grid-2">
+        <div class="box">
+          <h4>Para qué sirve</h4>
+          <ul>
+            <li>Acompañar al cliente que <strong>no sabe qué tatuarse</strong> o trae ideas dispersas.</li>
+            <li>Convertir una intuición en parámetros técnicos claros: <em>estilo, escala, zona, sesiones y presupuesto</em>.</li>
+            <li>Reducir cambios de boceto y ansiedad de elección antes de encender la máquina.</li>
+            <li>Entregar una Cédula de Autor clara y sobria para recordar y compartir el proceso.</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h4>Qué NO es DINKY</h4>
+          <ul>
+            <li><strong>No es un test de personalidad:</strong> no encasilla ni diagnostica.</li>
+            <li><strong>No es una predicción ni oráculo:</strong> no dicta el futuro ni impone decisiones.</li>
+            <li><strong>No es una etiqueta permanente:</strong> dos momentos vitales distintos pueden arrojar arquetipos distintos.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 2 -->
+    <section class="page-section" id="cap-2">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 2</span>
+        <h2>Cómo funciona el ritual</h2>
+      </div>
+      <div class="flow">
+        <span>Carta 0</span> (Apertura: El Tratado) → <span>Bloques I–IV</span> (cuadrícula 2×2, orden aleatorio)<br />
+        → <span>Verbalización</span> (figura + apoyo + categoría) → <span>Bloque V</span> (XVII–XX: Detalle, Origen, Transformación, Nombre)<br />
+        → <span>Revelación</span> (arquetipo, frase, estilo, significado y recomendación) → <span>Agendado mínimo</span> (3 secciones)
+      </div>
+
+      <h3>2.1 Carta 0 — El Tratado del Trazo</h3>
+      <p>Apertura ritual sin opciones ni peso en el cálculo. Texto oficial de la app: <em>“Trazo, s. m. Impresión indeleble que la voluntad fija sobre la materia. Advertencia para los valientes: Lo que se escribe aquí ya no se desanda.”</em> Botón: <strong>Comenzar el ritual</strong>.</p>
+
+      <h3>2.2 Bloques I–IV (cuadrícula 2×2 aleatoria)</h3>
+      <table>
+        <thead>
+          <tr><th>Bloque</th><th>Pregunta introductoria</th><th>Función</th><th>Peso en cálculo</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Bloque I (I–IV)</strong></td><td>¿Desde dónde miras el mundo?</td><td>Origen de la mirada / composición</td><td>Modificador secundario</td></tr>
+          <tr><td><strong>Bloque II (V–VIII)</strong></td><td>¿Cómo te relacionas con lo que te rodea?</td><td>Vínculo, frontera, tránsito o sostén</td><td><strong>Eje principal</strong></td></tr>
+          <tr><td><strong>Bloque III (IX–XII)</strong></td><td>¿Cómo construyes lo que construyes?</td><td>Escala, ritmo y estructura visual</td><td>Modificador + tamaño</td></tr>
+          <tr><td><strong>Bloque IV (XIII–XVI)</strong></td><td>¿Qué te mueve y qué te sostiene?</td><td>Tono emocional y cierre simbólico</td><td>Obligatorio (sin alterar cruce)</td></tr>
+        </tbody>
+      </table>
+
+      <h3>2.3 Verbalización y Bloques V</h3>
+      <p><strong>Pregunta base:</strong> <em>“Piensa en algo que puedas dibujar o describir en una frase. Puede ser un animal (un colibrí, un lobo), un objeto (una brújula, una llave), una planta (un roble, una raíz) o un símbolo (un círculo, una espiral).”</em></p>
+      <p><strong>Primer apoyo (6 conectores):</strong> <em>Un animal que… · Un objeto que… · Una planta que… · Un símbolo de… · Un paisaje en un día… · Una sensación que…</em></p>
+      <p><strong>6 categorías de respaldo:</strong> <code>Animal</code> → Centinela · <code>Planta</code> → Alquimista · <code>Objeto</code> → Estructuralista · <code>Símbolo</code> → Ancla · <code>Paisaje</code> → Nómada · <code>Abstracto</code> → Observador.</p>
+      <p><strong>Bloque V (profundización, cartas XVII–XX):</strong> <code>Detalle_V</code> (Centro / Borde / Luz-Brillo / Sombra), <code>Origen_V</code> (Destello / Imagen conocida / Sensación corporal), <code>Transformación_V</code> (Más nítido / Más difuso / Más oscuro / Más luminoso / No aplica), <code>Nombre_V</code> (texto libre usado en desempates).</p>
+
+      <h3>2.4 Revelación y Agendado mínimo</h3>
+      <p>La Revelación muestra: <strong>Arquetipo</strong>, <strong>Frase de autor</strong>, <strong>Estilo sugerido</strong>, <strong>“¿Qué significa esto para tu tatuaje?”</strong> y <strong>“Lo que te recomendamos”</strong> (4 párrafos breves sin presión de cierre).</p>
+      <div class="grid-2">
+        <div class="box">
+          <h4>Online (3 secciones obligatorias)</h4>
+          <ol>
+            <li><strong>Datos de contacto:</strong> nombre, correo, teléfono, mayoría de edad y edad.</li>
+            <li><strong>Pre-cita:</strong> fecha tentativa, zona e idea en una frase.</li>
+            <li><strong>Presupuesto:</strong> rango estimado.</li>
+          </ol>
+          <p>La sesión nace en estado <code>Pendiente</code> marcada como <em>Pendiente de completar en consulta</em>.</p>
+        </div>
+        <div class="box">
+          <h4>Día de la cita (en persona)</h4>
+          <ul>
+            <li>Bioseguridad ampliada (alergias, anticoagulantes, piel, embarazo, diabetes, epilepsia, medicamentos).</li>
+            <li>Consentimiento legal y firma digital.</li>
+            <li>Datos del tutor (si es menor o hay incongruencia de edad).</li>
+            <li>Cédula (número y fotos frontal/trasera) y detalles finales.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 3 — GALERÍA DE LAS 21 CARTAS -->
+    <section class="page-section page-break" id="cap-3">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 3</span>
+        <h2>El mazo oficial — Las 21 cartas ilustradas (0–XX)</h2>
+      </div>
+      <p><strong>Reglas de presentación:</strong> 4 cartas por bloque en <strong>cuadrícula 2×2</strong>, con <strong>orden aleatorio</strong> en cada sesión digital para evitar sesgo posicional. En consulta física, se retira el bloque anterior antes de colocar el siguiente. Las ilustraciones a continuación son las láminas limpias sin marcas de agua y con tipografía editorial corregida.</p>
+
+      <div class="deck-group-title">Apertura · Carta 0 y Reverso Oficial</div>
+      <div class="deck-grid">
+        <div class="card-entry">
+          <img src="/cartas/0-el-tratado.jpg" alt="0 El Tratado" />
+          <div class="card-entry-body">
+            <span class="card-code">Carta 0 · Apertura (sin peso en cálculo)</span>
+            <h4>0 · El Tratado</h4>
+            <p><em>“Impresión indeleble que la voluntad imprime para otorgar un nuevo destino. Las marcas escritas aquí no se desandan.”</em></p>
+            <p class="card-meta"><strong>Función:</strong> Se voltea al ingresar al portal del ritual para abrir el recorrido en silencio y encuadre antes del Bloque I.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/reverso.jpg" alt="Reverso oficial DINKY" />
+          <div class="card-entry-body">
+            <span class="card-code">Reverso Oficial · Todo el mazo</span>
+            <h4>Reverso DINKY</h4>
+            <p><em>Sello común para todas las cartas del ritual antes de su revelación.</em></p>
+            <p class="card-meta"><strong>Archivo:</strong> <code>/cartas/reverso.jpg</code>. En Bloques I–IV las cuatro cartas parten boca abajo y se voltean una por una para presentarse.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="deck-group-title">Bloque I · ¿Desde dónde miras el mundo? (I–IV)</div>
+      <div class="deck-grid">
+        <div class="card-entry">
+          <img src="/cartas/I.A-linea-recta.jpg" alt="I La Línea Recta" />
+          <div class="card-entry-body">
+            <span class="card-code">I · Código sistema: I.A</span>
+            <h4>La Línea Recta</h4>
+            <p><em>“Un trazo perfecto, indivisible. Sometiendo el plano a la simetría absoluta.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Marco, eje y claridad.<br /><strong>Actitud:</strong> Busca la línea que ordena el caos.<br /><strong>Tradición:</strong> Tā moko / Fine Line.<br /><strong>Claves:</strong> orden, precisión, eje, dirección.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/I.B-mancha.jpg" alt="II La Mancha" />
+          <div class="card-entry-body">
+            <span class="card-code">II · Código sistema: I.B</span>
+            <h4>La Mancha</h4>
+            <p><em>“Expansión libre y fluida de tinta. Sin restricciones y sin forma.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Fluidez, proceso abierto.<br /><strong>Actitud:</strong> Se deja llevar; la forma llega después.<br /><strong>Tradición:</strong> Neotradicional / Acuarela.<br /><strong>Claves:</strong> fluidez, expansión, capas, intuición.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/I.C-nucleo-organico.jpg" alt="III El Núcleo Orgánico" />
+          <div class="card-entry-body">
+            <span class="card-code">III · Código sistema: I.C</span>
+            <h4>El Núcleo Orgánico</h4>
+            <p><em>“El flujo vital, entrelazado y vivo. La vida se abre camino.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Impulso interno, vitalidad.<br /><strong>Actitud:</strong> Crece desde dentro, sigue su pulso.<br /><strong>Tradición:</strong> Irezumi / Neotradicional.<br /><strong>Claves:</strong> pulso, raíz, vida, crecimiento.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/I.D-vacio.jpg" alt="IV El Vacío" />
+          <div class="card-entry-body">
+            <span class="card-code">IV · Código sistema: I.D</span>
+            <h4>El Vacío</h4>
+            <p><em>“El silencio puro y potente. La ausencia como potencia.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Espacio negativo, contención.<br /><strong>Actitud:</strong> Poder en lo esencial intacto.<br /><strong>Tradición:</strong> Fine Line / Old School.<br /><strong>Claves:</strong> silencio, aire, pausa, esencia.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="deck-group-title">Bloque II · ¿Cómo te relacionas con lo que te rodea? — Eje principal (V–VIII)</div>
+      <div class="deck-grid">
+        <div class="card-entry">
+          <img src="/cartas/II.A-umbral.jpg" alt="V El Umbral" />
+          <div class="card-entry-body">
+            <span class="card-code">V · Código sistema: II.A → Nómada</span>
+            <h4>El Umbral</h4>
+            <p><em>“Un pasaje entre estados. Donde la luz y la sombra se tocan, revelando lo desconocido.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Tránsito, cruce y apertura.<br /><strong>Actitud:</strong> Vive en el paso entre etapas.<br /><strong>Tradición:</strong> Irezumi japonés.<br /><strong>Claves:</strong> transición, viaje, paso, cambio.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/II.B-escudo.jpg" alt="VI El Escudo" />
+          <div class="card-entry-body">
+            <span class="card-code">VI · Código sistema: II.B → Centinela</span>
+            <h4>El Escudo</h4>
+            <p><em>“Una barrera de la conciencia. Sólido y definitivo, define la frontera del ser.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Frontera firme, cuidado.<br /><strong>Actitud:</strong> Protege lo que importa sin miedo.<br /><strong>Tradición:</strong> Blackwork / Tribal.<br /><strong>Claves:</strong> límite, protección, firmeza, contraste.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/II.C-espejo.jpg" alt="VII El Espejo" />
+          <div class="card-entry-body">
+            <span class="card-code">VII · Código sistema: II.C → Observador</span>
+            <h4>El Espejo</h4>
+            <p><em>“El reflejo del ser. Donde la verdad se distorsiona y se reinterpreta.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Autoobservación y dualidad.<br /><strong>Actitud:</strong> Se mira con lucidez para entenderse.<br /><strong>Tradición:</strong> Fine Line / Sticker.<br /><strong>Claves:</strong> reflejo, lucidez, mirada, dualidad.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/II.D-eje.jpg" alt="VIII El Eje" />
+          <div class="card-entry-body">
+            <span class="card-code">VIII · Código sistema: II.D → Ancla / Estructuralista</span>
+            <h4>El Eje</h4>
+            <p><em>“Un centro inquebrantable. El punto de pivote alrededor del cual todo gira.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Sostén, estabilidad central.<br /><strong>Actitud:</strong> Columna firme en medio del giro.<br /><strong>Tradición:</strong> Old School / Tā moko.<br /><strong>Claves:</strong> sostén, centro, orden, permanencia.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="deck-group-title page-break">Bloque III · ¿Cómo construyes lo que construyes? (IX–XII)</div>
+      <div class="deck-grid">
+        <div class="card-entry">
+          <img src="/cartas/III.A-escala-grande.jpg" alt="IX La Escala" />
+          <div class="card-entry-body">
+            <span class="card-code">IX · Código sistema: III.A (15–20 cm)</span>
+            <h4>La Escala</h4>
+            <p><em>“Un tamaño es peso y espacio. La proporción define la potencia.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Impacto, proporción y presencia.<br /><strong>Actitud:</strong> Entiende el tamaño como fuerza.<br /><strong>Tradición:</strong> Blackwork / Irezumi.<br /><strong>Claves:</strong> escala, presencia, impacto, proporción.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/III.C-camino.jpg" alt="X El Camino" />
+          <div class="card-entry-body">
+            <span class="card-code">X · Código sistema: III.C (10–15 cm)</span>
+            <h4>El Camino</h4>
+            <p><em>“Un sendero de luz hacia lo desconocido. La dirección es el viaje.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Continuidad narrativa.<br /><strong>Actitud:</strong> Construye paso a paso sobre la piel.<br /><strong>Tradición:</strong> Irezumi japonés.<br /><strong>Claves:</strong> recorrido, fluidez, secuencia, proceso.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/III.D-fragmentado.jpg" alt="XI Fragmentado" />
+          <div class="card-entry-body">
+            <span class="card-code">XI · Código sistema: III.D (Variable)</span>
+            <h4>Fragmentado</h4>
+            <p><em>“Una unidad rota que busca rearmarse. La tensión de las partes perdidas.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Constelación, piezas modulares.<br /><strong>Actitud:</strong> Encuentra verdad en las grietas.<br /><strong>Tradición:</strong> Fine Line / Orgánico modular.<br /><strong>Claves:</strong> grieta, serie, collage, verdad.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/III.B-escala-pequeno.jpg" alt="XII El Tiempo (III.B La Contracción)" />
+          <div class="card-entry-body">
+            <span class="card-code">XII · Código sistema: III.B (5–10 cm)</span>
+            <h4>El Tiempo (La Contracción)</h4>
+            <p><em>“Lo efímero frente a lo eterno. Solo lo que se graba permanece.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Durabilidad y permanencia concentrada en pequeño formato.<br /><strong>Asignación oficial:</strong> Carta asignada al espacio <code>III.B La Contracción</code> (5–10 cm) del motor de arquetipos.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="deck-group-title">Bloque IV · ¿Qué te mueve y qué te sostiene? (XIII–XVI)</div>
+      <div class="deck-grid">
+        <div class="card-entry">
+          <img src="/cartas/IV.A-peso.jpg" alt="XIII El Peso" />
+          <div class="card-entry-body">
+            <span class="card-code">XIII · Código sistema: IV.A</span>
+            <h4>El Peso</h4>
+            <p><em>“La carga de la elección. La intensidad que define el camino.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Gravedad, raíz y compromiso.<br /><strong>Actitud:</strong> No toma decisiones a la ligera.<br /><strong>Tradición:</strong> Old School / Blackwork.<br /><strong>Claves:</strong> gravedad, raíz, peso, elección.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/IV.B-ritmo.jpg" alt="XIV El Ritmo" />
+          <div class="card-entry-body">
+            <span class="card-code">XIV · Código sistema: IV.B</span>
+            <h4>El Ritmo</h4>
+            <p><em>“El pulso natural de la forma. La armonía entre el flujo y la estructura.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Cadencia viva, movimiento.<br /><strong>Actitud:</strong> Armonía en movimiento constante.<br /><strong>Tradición:</strong> Irezumi / Acuarela.<br /><strong>Claves:</strong> cadencia, pulso, flujo, armonía.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/IV.C-ausencia.jpg" alt="XV La Ausencia" />
+          <div class="card-entry-body">
+            <span class="card-code">XV · Código sistema: IV.C</span>
+            <h4>La Ausencia</h4>
+            <p><em>“El espacio de lo que falta. Una incompleción que clama por ser llenada.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Silencio que habla, memoria.<br /><strong>Actitud:</strong> Reconoce la falta como parte de sí.<br /><strong>Tradición:</strong> Fine Line contemplativo.<br /><strong>Claves:</strong> memoria, pausa, silencio, falta.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/IV.D-espacio.jpg" alt="XVI El Espacio" />
+          <div class="card-entry-body">
+            <span class="card-code">XVI · Código sistema: IV.D</span>
+            <h4>El Espacio</h4>
+            <p><em>“Un lugar preparado para el futuro. La libertad de expansión sin límites.”</em></p>
+            <p class="card-meta"><strong>Representa:</strong> Respiro y horizonte abierto.<br /><strong>Actitud:</strong> Deja margen para lo que viene.<br /><strong>Tradición:</strong> Fine Line / Irezumi.<br /><strong>Claves:</strong> horizonte, aire, futuro, apertura.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="deck-group-title">Bloque V · Profundización de la figura (XVII–XX)</div>
+      <div class="deck-grid">
+        <div class="card-entry">
+          <img src="/cartas/V.A-el-detalle.jpg" alt="XVII El Detalle" />
+          <div class="card-entry-body">
+            <span class="card-code">XVII · Campo: Detalle_V</span>
+            <h4>El Detalle</h4>
+            <p><em>“El enfoque en lo minúsculo.”</em></p>
+            <p class="card-meta"><strong>Opciones:</strong> Centro · Borde · Luz/Brillo · Sombra.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/V.B-el-origen.jpg" alt="XVIII El Origen" />
+          <div class="card-entry-body">
+            <span class="card-code">XVIII · Campo: Origen_V</span>
+            <h4>El Origen</h4>
+            <p><em>“La emergencia súbita.”</em></p>
+            <p class="card-meta"><strong>Opciones:</strong> Destello · Imagen conocida · Sensación corporal.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/V.C-la-transformacion.jpg" alt="XIX La Transformación" />
+          <div class="card-entry-body">
+            <span class="card-code">XIX · Campo: Transformación_V</span>
+            <h4>La Transformación</h4>
+            <p><em>“El cambio de la forma.”</em></p>
+            <p class="card-meta"><strong>Opciones:</strong> Más nítido · Más difuso · Más oscuro · Más luminoso · No aplica.</p>
+          </div>
+        </div>
+        <div class="card-entry">
+          <img src="/cartas/V.D-el-nombre.jpg" alt="XX El Nombre" />
+          <div class="card-entry-body">
+            <span class="card-code">XX · Campo: Nombre_V</span>
+            <h4>El Nombre</h4>
+            <p><em>“La inscripción por venir.”</em></p>
+            <p class="card-meta"><strong>Uso:</strong> Palabra o frase breve que bautiza la figura y asiste en el desempate.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 4 -->
+    <section class="page-section page-break" id="cap-4">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 4</span>
+        <h2>Las reglas de cruce</h2>
+      </div>
+      <p>El motor es determinista: <strong>Bloque II fija el eje</strong> (<code>II.A → Nómada</code>, <code>II.B → Centinela</code>, <code>II.C → Observador</code>, <code>II.D → Ancla/Estructuralista</code>). Bloques I y III ajustan la lectura; Bloque IV aporta tono sin alterar el cruce.</p>
+      <table>
+        <thead>
+          <tr><th>Eje (Bloque II)</th><th>Condición en I y III</th><th>Resultado base</th><th>Desempate (Nombre_V / Consistencia)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>II.A Umbral</strong></td><td><code>I.C</code> o <code>III.C</code></td><td><strong>Nómada</strong> (reforzada)</td><td>—</td></tr>
+          <tr><td><strong>II.A Umbral</strong></td><td><code>I.A</code> o <code>III.B</code> (sin I.C/III.C)</td><td><strong>Nómada</strong></td><td>Si consistencia <strong>Muy alta</strong> → Observador (o palabra clave).</td></tr>
+          <tr><td><strong>II.B Escudo</strong></td><td><code>III.A</code></td><td><strong>Centinela</strong> (reforzada)</td><td>—</td></tr>
+          <tr><td><strong>II.B Escudo</strong></td><td><code>I.D</code> o <code>III.B</code> (sin III.A)</td><td><strong>Ancla</strong></td><td>—</td></tr>
+          <tr><td><strong>II.C Espejo</strong></td><td><code>III.D</code> y (<code>I.B</code> o <code>I.C</code>)</td><td><strong>Observador</strong></td><td>Baja → Observador. Si <code>Nombre_V</code> dice <em>transformación/cambio</em> o consistencia <strong>Muy alta</strong> → <strong>Alquimista</strong>.</td></tr>
+          <tr><td><strong>II.C Espejo</strong></td><td><code>III ≠ D</code> y (<code>I.B</code> o <code>I.C</code>)</td><td><strong>Alquimista</strong></td><td>—</td></tr>
+          <tr><td><strong>II.D Eje</strong></td><td><code>I.A</code> o <code>III.B</code></td><td><strong>Estructuralista</strong></td><td>—</td></tr>
+          <tr><td><strong>II.D Eje</strong></td><td><code>I.C</code> o <code>III.C</code> (sin I.A/III.B)</td><td><strong>Ancla</strong></td><td>Si consistencia <strong>Muy alta</strong> → Alquimista (evalúa Alquimista vs Nómada).</td></tr>
+          <tr><td><strong>II.D Eje</strong></td><td>Otras combinaciones</td><td><strong>Ancla</strong></td><td>Si consistencia <strong>Muy alta</strong> → Estructuralista.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="grid-2">
+        <div class="box">
+          <h4>Ejemplo 1 — Valeria (I.C + II.A + III.C)</h4>
+          <p>Eje <code>II.A Umbral</code> → base <strong>Nómada</strong>. Tanto <code>I.C</code> como <code>III.C</code> refuerzan dirección y recorrido. <strong>Resultado: Nómada</strong> (10–15 cm, Fluido / Espacios abiertos, ref. Irezumi).</p>
+        </div>
+        <div class="box">
+          <h4>Ejemplo 2 — Mateo (I.B + II.C + III.D)</h4>
+          <p>Eje <code>II.C Espejo</code> → base <strong>Observador</strong>. En el cruce estándar devuelve <strong>Observador</strong>. <em>Matiz en consulta:</em> si alcanza consistencia <strong>Muy alta (5–6)</strong> o nombra <em>“transformación/cambio”</em> en <code>Nombre_V</code>, vira a <strong>Alquimista</strong>.</p>
+        </div>
+      </div>
+      <p><strong>Palabras clave de desempate en <code>Nombre_V</code>:</strong> Estructuralista (<code>orden, estructura</code>) · Ancla (<code>centro, eje</code>) · Alquimista (<code>transformacion, cambio</code>) · Nómada (<code>viaje, camino</code>).</p>
+    </section>
+
+    <!-- CAPÍTULO 5 -->
+    <section class="page-section" id="cap-5">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 5</span>
+        <h2>La validación de consistencia (0–6)</h2>
+      </div>
+      <p>No altera el arquetipo: protege al cliente de tatuarse una decisión forzada o impulsiva. El puntaje es de <strong>uso interno del tatuador</strong> y no se imprime en la Cédula entregable.</p>
+      <table>
+        <thead>
+          <tr><th>Pregunta</th><th>2 puntos</th><th>1 punto</th><th>0 puntos</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>El Peso</strong> (por qué eligió)</td><td>Explicó con razón propia</td><td>No supo explicar</td><td>Todas le parecieron iguales</td></tr>
+          <tr><td><strong>El Ritmo</strong> (fluidez)</td><td>Natural, sin forzar</td><td>Un poco forzado</td><td>Muy forzado</td></tr>
+          <tr><td><strong>El Vacío</strong> (cobertura)</td><td>Cubren bien lo que busca</td><td>Falta algo menor</td><td>Falta algo importante</td></tr>
+        </tbody>
+      </table>
+      <div class="grid-2">
+        <div class="box">
+          <h4>Niveles</h4>
+          <ul>
+            <li><strong>0–1 · Baja:</strong> posible bloqueo o presión externa.</li>
+            <li><strong>2 · Media:</strong> intención parcial; conviene afinar escala y figura.</li>
+            <li><strong>3–4 · Alta:</strong> buena coherencia para bocetar.</li>
+            <li><strong>5–6 · Muy alta:</strong> máxima claridad; habilita desempates del motor.</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h4>Regla de consulta</h4>
+          <p>Si el nivel es <strong>Baja (0–1)</strong> —o si la pieza supera <strong>30 cm</strong> o exige Realismo/Blackwork de alto detalle— <strong>recomienda una sesión diagnóstica</strong> antes de agendar aguja.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 6 -->
+    <section class="page-section page-break" id="cap-6">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 6</span>
+        <h2>Los 6 arquetipos</h2>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Arquetipo</th><th>Etapa del proceso</th><th>Estilo recomendado</th><th>Tamaño base</th><th>Sesiones</th><th>Presupuesto ref.*</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Estructuralista</strong></td><td>Resolución</td><td>Línea fina / Geométrico</td><td>10–15 cm</td><td>1–2</td><td>$40–$80</td></tr>
+          <tr><td><strong>Alquimista</strong></td><td>Incubación</td><td>Orgánico / Fluido</td><td>10–15 cm</td><td>1–2</td><td>$40–$70</td></tr>
+          <tr><td><strong>Centinela</strong></td><td>Impulso / Acción</td><td>Alto contraste / Saturación</td><td>15–20 cm</td><td>2–3</td><td>$60–$100</td></tr>
+          <tr><td><strong>Nómada</strong></td><td>Transición</td><td>Fluido / Espacios abiertos</td><td>15–20 cm</td><td>2–3</td><td>$50–$90</td></tr>
+          <tr><td><strong>Ancla</strong></td><td>Anclaje / Mantenimiento</td><td>Símbolo / Línea fina</td><td>5–10 cm</td><td>1</td><td>$20–$50</td></tr>
+          <tr><td><strong>Observador</strong></td><td>Apertura / Reconocimiento</td><td>Catálogo / Flash</td><td>5–10 cm</td><td>1</td><td>$20–$40</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:11.5px; color:var(--tinta-suave);">*Valores de referencia base de la aplicación (USD). Cada estudio debe ajustarlos a su moneda local, coste de hora y catálogo real de materiales (Capítulo 13).</p>
+
+      <div class="arch-card"><div class="arch-card-head"><h4>Estructuralista</h4><span class="arch-stage">Resolución · Tā moko maorí</span></div><p class="arch-quote">“Donde abunda el caos, la mente busca instintivamente la geometría como un refugio.” — Arnheim</p><p><strong>Respuesta social:</strong> Ordena el entorno; decide con marco claro y simetría consciente.</p></div>
+      <div class="arch-card"><div class="arch-card-head"><h4>Alquimista</h4><span class="arch-stage">Incubación · Neotradicional / Acuarela</span></div><p class="arch-quote">“Lo que no traes a la consciencia, aparece en tu vida como destino.” — Jung</p><p><strong>Respuesta social:</strong> Vive en el proceso; valora las capas, la fluidez y la transformación.</p></div>
+      <div class="arch-card"><div class="arch-card-head"><h4>Centinela</h4><span class="arch-stage">Impulso / Acción · Blackwork / Tribal</span></div><p class="arch-quote">“Entre el estímulo y la respuesta hay un espacio. En ese espacio está nuestro poder de elegir.” — Frankl</p><p><strong>Respuesta social:</strong> Sostiene la frontera; prefiere peso, silueta rotunda y contraste firme.</p></div>
+      <div class="arch-card"><div class="arch-card-head"><h4>Nómada</h4><span class="arch-stage">Transición · Irezumi japonés</span></div><p class="arch-quote">“El viaje no es un medio para llegar a un destino; el viaje es el destino.” — Bettelheim</p><p><strong>Respuesta social:</strong> Busca dirección y narrativa continua que acompañe el movimiento del cuerpo.</p></div>
+      <div class="arch-card"><div class="arch-card-head"><h4>Ancla</h4><span class="arch-stage">Anclaje / Mantenimiento · Old School americano</span></div><p class="arch-quote">“La seguridad no está en la ausencia de cambio, sino en la presencia de un punto fijo.” — Bowlby</p><p><strong>Respuesta social:</strong> Concentra memoria y permanencia en un símbolo honesto y contundente.</p></div>
+      <div class="arch-card"><div class="arch-card-head"><h4>Observador</h4><span class="arch-stage">Apertura / Reconocimiento · Fine Line / Sticker</span></div><p class="arch-quote">“La vida solo puede ser comprendida hacia atrás, pero debe ser vivida hacia adelante.” — Kierkegaard</p><p><strong>Respuesta social:</strong> Registra con lucidez; prefiere detalle íntimo que revela matices con el tiempo.</p></div>
+    </section>
+
+    <!-- CAPÍTULO 7 -->
+    <section class="page-section" id="cap-7">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 7</span>
+        <h2>Las tradiciones culturales</h2>
+      </div>
+      <blockquote class="pull">“Estas tradiciones se citan como referencia cultural, no como apropiación. Cada tradición tiene su propio contexto y significado.”</blockquote>
+      <table>
+        <thead>
+          <tr><th>Tradición</th><th>Arquetipo afín</th><th>Regla compositiva interna</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Old School americano</strong></td><td>Ancla</td><td>Símbolo directo, línea sólida y lectura clara pensada para durar toda la vida.</td></tr>
+          <tr><td><strong>Irezumi japonés</strong></td><td>Nómada</td><td>Narrativa continua con aire que respeta la dirección anatómica del cuerpo.</td></tr>
+          <tr><td><strong>Tā moko maorí</strong></td><td>Estructuralista / Centinela</td><td>Ejes limpios, jerarquía y proporción consciente (nunca copiar diseños de linaje sagrado).</td></tr>
+          <tr><td><strong>Blackwork / Tribal</strong></td><td>Centinela</td><td>Peso decidido del negro y contraste rotundo para definir frontera y presencia.</td></tr>
+          <tr><td><strong>Fine Line / Sticker</strong></td><td>Observador</td><td>Precisión mínima, lectura cercana y diálogo entre piezas pequeñas o en serie.</td></tr>
+          <tr><td><strong>Neotradicional / Acuarela</strong></td><td>Alquimista</td><td>Capas vivas, transiciones orgánicas y fluidez que acompañan el cambio.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- CAPÍTULO 8 -->
+    <section class="page-section page-break" id="cap-8">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 8</span>
+        <h2>El protocolo de consulta</h2>
+      </div>
+      <div class="grid-3">
+        <div class="box">
+          <h4>1. Antes</h4>
+          <ul>
+            <li>Revisar <strong>alertas críticas</strong> (alergias, anticoagulantes, embarazo, diabetes, epilepsia, piel).</li>
+            <li>Consultar historial del cliente y sesiones previas.</li>
+            <li>Leer notas internas y pendientes de agendado mínimo.</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h4>2. Durante</h4>
+          <ul>
+            <li>Presentar <strong>Carta 0</strong> en silencio.</li>
+            <li>Guiar Bloques <strong>I–IV</strong> sin influir.</li>
+            <li>Facilitar <strong>Verbalización</strong> y <strong>Bloque V (XVII–XX)</strong>.</li>
+            <li>Aplicar consistencia <strong>0–6</strong> de forma conversacional.</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h4>3. Después</h4>
+          <ul>
+            <li>Emitir y compartir <strong>Cédula de Autor</strong>.</li>
+            <li>Confirmar presupuesto, abono y estado de cita.</li>
+            <li>Registrar cédula, bioseguridad y firma digital.</li>
+            <li>Descontar materiales desde la receta de estilo.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 9 -->
+    <section class="page-section" id="cap-9">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 9</span>
+        <h2>Los 3 escenarios de consulta</h2>
+      </div>
+      <div class="grid-3">
+        <div class="box">
+          <h4>A · Bloqueo (“no sé”)</h4>
+          <p>Normaliza el silencio. Ofrece los 6 conectores narrativos; si persiste, usa las 6 categorías. Una idea sugerida al azar queda marcada <em>a validar en consulta</em>. Con consistencia Baja (0–1), sugiere sesión diagnóstica.</p>
+        </div>
+        <div class="box">
+          <h4>B · Choque figura / escala</h4>
+          <p>Valida la idea y muestra honestamente cómo envejece el detalle comprimido. Ofrece dos rutas: <strong>(A)</strong> ampliar tamaño/zona para sostener detalle, o <strong>(B)</strong> sintetizar la figura en su núcleo esencial.</p>
+        </div>
+        <div class="box">
+          <h4>C · Cambio de opinión</h4>
+          <p>Agradécelo: el ritual evitó un arrepentimiento. Registra qué rechazó y reinicia solo desde el bloque necesario o ajusta hacia la preferencia real del cliente.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 10 -->
+    <section class="page-section" id="cap-10">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 10</span>
+        <h2>La Cédula de Autor</h2>
+      </div>
+      <p>Entregable visual sobrio (carbón, pergamino, acentos bronce <code>#C87D55</code> y sello carmesí <code>#9E2A2B</code>) que resume la sesión.</p>
+      <div class="grid-2">
+        <div class="box">
+          <h4>Campos obligatorios vs opcionales</h4>
+          <ul>
+            <li><strong>Obligatorios:</strong> Nombre/alias, ID de sesión, fecha, arquetipo, carta eje (Bloque II en vertical), frase de autor, aviso cultural y sello del estudio.</li>
+            <li><strong>Opcionales:</strong> Figura verbalizada, Bloques V, estilo/tamaño/zona sugeridos y rango de sesiones.</li>
+            <li><strong>Excluidos siempre:</strong> puntaje 0–6, alertas médicas, notas internas, cédula de identidad, teléfono, correo y firma legal.</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h4>Exportación y privacidad</h4>
+          <ul>
+            <li><strong>PNG:</strong> exportado con fuentes cargadas (<code>document.fonts.ready</code>) y carta Bloque II en proporción vertical completa sin recorte.</li>
+            <li><strong>PDF / Impresión:</strong> formato vertical limpio sin controles de interfaz.</li>
+            <li><strong>Privacidad:</strong> los datos sensibles viven únicamente en el expediente protegido, jamás en la pieza compartible.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 11 -->
+    <section class="page-section page-break" id="cap-11">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 11</span>
+        <h2>La ética del método</h2>
+      </div>
+      <ul>
+        <li><strong>No es etiqueta:</strong> es una fotografía del momento actual, nunca una identidad fija.</li>
+        <li><strong>No es predicción:</strong> orienta la conversación; no dicta el futuro ni impone un tatuaje.</li>
+        <li><strong>Acompañamiento real:</strong> el tatuador aporta criterio técnico y cuidado; el cliente decide siempre.</li>
+        <li><strong>Sin manipulación comercial:</strong> prohibida la escasez artificial, la presión de tiempo y usar información emocional para inflar el presupuesto.</li>
+        <li><strong>Seguridad primero:</strong> ante dudas médicas, minoría de edad sin tutor verificado o consistencia baja en piezas grandes, posponer es lo ético.</li>
+      </ul>
+    </section>
+
+    <!-- CAPÍTULO 12 -->
+    <section class="page-section" id="cap-12">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 12</span>
+        <h2>La validación del método</h2>
+      </div>
+      <div class="grid-2">
+        <div class="box">
+          <h4>Métricas y piloto (5–10 clientes reales)</h4>
+          <ul>
+            <li><strong>Conversión:</strong> % que completa el ritual y reserva cita.</li>
+            <li><strong>Ticket promedio</strong> y <strong>tasa de reagendado / no-show</strong>.</li>
+            <li><strong>Satisfacción del tatuador (1–5)</strong> y rondas de cambios de boceto.</li>
+            <li><strong>Éxito:</strong> menor ida y vuelta en bocetos y mejor cierre. <strong>Ajuste:</strong> si &gt;50% obtiene consistencia Baja o abandona antes de la revelación.</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h4>Validación psicométrica propuesta</h4>
+          <ol>
+            <li>Delimitar el constructo (orientación estética de proceso).</li>
+            <li>Revisión de ítems por jueces expertos (tatuadores + psicometrista).</li>
+            <li>Fiabilidad (test-retest y acuerdo entre tatuadores).</li>
+            <li>Análisis factorial sobre muestra diversa (<strong>N ≥ 100</strong>, ideal 150–300+).</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 13 -->
+    <section class="page-section" id="cap-13">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 13</span>
+        <h2>Cómo configurar DINKY</h2>
+      </div>
+      <ul>
+        <li><strong>Onboarding:</strong> modo <em>single-artist</em> (activa <strong>Modo simplificado</strong>) o <em>estudio</em> con múltiples artistas y agenda compartida.</li>
+        <li><strong>Mazo:</strong> las 21 láminas limpias más el reverso oficial (<code>/cartas/reverso.jpg</code>) ya viven en <code>public/cartas/</code> (Carta 0, Bloques I–IV con <code>XII El Tiempo</code> asignada a <code>III.B La Contracción</code>, y Bloque V XVII–XX).</li>
+        <li><strong>Catálogo de precios:</strong> edita en <em>Inventario → Items</em> los precios unitarios, stock mínimo y proveedores en las 9 categorías técnicas.</li>
+        <li><strong>5 recetas base:</strong> <em>Línea fina, Blackwork, Color, Realismo y Cover-up</em>.</li>
+        <li><strong>Cédula y sello:</strong> personaliza logo (<code>public/logo.png</code>) y nombre del estudio en <em>Perfil del estudio</em>.</li>
+        <li><strong>Seguimiento:</strong> utiliza el Manual interactivo del panel (sincronizado entre dispositivos) en tus primeras 5–10 consultas piloto.</li>
+      </ul>
+    </section>
+
+    <!-- CAPÍTULO 14 -->
+    <section class="page-section" id="cap-14">
+      <div class="chapter-head">
+        <span class="chapter-num">Capítulo 14</span>
+        <h2>Cómo adaptar el método</h2>
+      </div>
+      <div class="grid-3">
+        <div class="box">
+          <h4>Otros estilos de tatuaje</h4>
+          <p>Conserva los bloques; actualiza recetas, envejecimiento y referencias (fine line, blackwork, realismo con diagnóstica &gt;30 cm, color/neotradicional).</p>
+        </div>
+        <div class="box">
+          <h4>Otras áreas creativas</h4>
+          <p>Aplicable a <strong>barbería de diseño, manicura artística e ilustración de autor</strong> sustituyendo parámetros de piel por los del oficio.</p>
+        </div>
+        <div class="box">
+          <h4>Licencia y certificación</h4>
+          <p>Separa <em>licencia de uso interno</em>, <em>re-brandeo visual</em> y <em>formación a terceros</em>. Certificación sugerida: lectura completa + 3–5 consultas supervisadas + revisión ética.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CIERRE / AUTORÍA Y LICENCIA -->
+    <footer class="colophon">
+      <h3>Autoría, Integridad y Licencia</h3>
+      <p><strong>Método DINKY — Edición de Autor Unificada.</strong> Todo uso comercial, reimpresión del mazo de 21 cartas o impartición del método a terceros requiere autorización expresa del creador.</p>
+      <p>Las referencias culturales citadas respetan su contexto histórico original: <em>“Estas tradiciones se citan como referencia cultural, no como apropiación. Cada tradición tiene su propio contexto y significado.”</em></p>
+      <p style="color:#9E968A; margin-top:12px;">Diseñado para lectura digital e impresión A4 · Sin marcas de agua · Fuente única de verdad</p>
+    </footer>
+  </main>
+</body>
+</html>

@@ -9,6 +9,7 @@ import {
   type Sesion,
 } from '../types/dinky';
 import { parsearMontoNumerico } from './finanzasHelpers';
+import { formatMoneda, formatNumero } from './formatoRegional';
 import {
   analizarPresupuestoCliente,
   type EstadoDesviacionPresupuesto,
@@ -391,16 +392,17 @@ export function calcularPricingSesiones(
 
 export function formatearMontoPricing(valor: number, moneda?: string): string {
   const redondeado = redondear2(valor);
-  const negativo = redondeado < 0;
-  const abs = Math.abs(redondeado);
-  const fmt = abs.toLocaleString('es-VE', {
-    minimumFractionDigits: abs % 1 === 0 ? 0 : 2,
+  const minFrac = Math.abs(redondeado) % 1 === 0 ? 0 : 2;
+  const codigo =
+    moneda === 'Bs a tasa BCV'
+      ? 'VES'
+      : moneda === 'EUR'
+        ? 'EUR'
+        : 'USD';
+  return formatMoneda(redondeado, codigo, undefined, {
+    minimumFractionDigits: minFrac,
     maximumFractionDigits: 2,
   });
-  const signo = negativo ? '−' : '';
-  if (moneda === 'Bs a tasa BCV') return `${signo}Bs ${fmt}`;
-  if (moneda === 'EUR') return `${signo}€${fmt}`;
-  return `${signo}$${fmt}`;
 }
 
 export function formatearDiferenciaPricing(
@@ -414,7 +416,7 @@ export function formatearDiferenciaPricing(
 
 export function formatearHorasPricing(horas: number): string {
   const redondeado = redondear4(horas);
-  const fmt = redondeado.toLocaleString('es-VE', {
+  const fmt = formatNumero(redondeado, undefined, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });

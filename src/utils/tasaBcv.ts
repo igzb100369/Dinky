@@ -1,3 +1,5 @@
+import { formatMoneda, formatNumero } from './formatoRegional';
+
 /**
  * Utilidades puras para cálculo y formato de montos en bolívares (Bs)
  * usando la tasa BCV numérica unificada desde Parámetros del estudio.
@@ -5,15 +7,15 @@
 
 export function formatearBs(montoBs: number): string {
   if (!Number.isFinite(montoBs) || montoBs < 0) return '';
-  return `Bs ${montoBs.toLocaleString('es-VE', {
+  return formatMoneda(montoBs, 'VES', undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })}`;
+  });
 }
 
 export function formatearTasaBcv(tasaBcv: number): string {
   if (!Number.isFinite(tasaBcv) || tasaBcv <= 0) return '';
-  return `Bs ${tasaBcv.toLocaleString('es-VE', {
+  return `Bs. ${formatNumero(tasaBcv, undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
   })} / USD`;

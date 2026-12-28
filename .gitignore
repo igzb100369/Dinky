@@ -10,3 +10,15 @@ dinky-backup.db*
 dinky-backup*.log
 *-service-account*.json
 *firebase-adminsdk*.json
+
+# Android / Capacitor signing & build artifacts
+android/keystore.properties
+android/local.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+android/app/build/
+android/build/
+android/.gradle/
+

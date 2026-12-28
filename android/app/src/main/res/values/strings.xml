@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DINKY</string>
+    <string name="title_activity_main">DINKY</string>
+    <string name="package_name">com.dinky.app</string>
+    <string name="custom_url_scheme">com.dinky.app</string>
+</resources>

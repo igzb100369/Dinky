@@ -373,17 +373,17 @@ export const CartaRitualVisual: React.FC<{
       <div
         className={`relative overflow-hidden rounded-[6px] border transition-colors ${contenedorClase} ${
           seleccionado
-            ? 'border-[#C87D55] bg-[#16171A]'
-            : 'border-[#6E7378]/50 bg-[#141517]'
+            ? 'border-[var(--color-cobre)] bg-[var(--color-fondo-oscuro)]'
+            : 'border-[var(--color-borde)]/50 bg-[var(--color-fondo-oscuro)]'
         }`}
       >
         <div className="w-full h-full flex items-center justify-center p-2">
           {cfg.svg}
         </div>
-        <span className="absolute top-2 left-2.5 px-1.5 py-0.5 rounded-[2px] bg-[#141517]/85 border border-[#6E7378]/55 font-mono text-[10px] tracking-widest text-[#D4A373] uppercase">
+        <span className="absolute top-2 left-2.5 px-1.5 py-0.5 rounded-[2px] bg-[var(--color-fondo-oscuro)]/85 border border-[var(--color-borde)]/55 font-mono text-[10px] tracking-widest text-[var(--color-acento)] uppercase">
           {cfg.codigo}
         </span>
-        <span className="absolute bottom-2 right-2.5 px-1.5 py-0.5 rounded-[2px] bg-[#141517]/75 text-[10px] font-medium tracking-wider uppercase text-[#B8BCC2]/95">
+        <span className="absolute bottom-2 right-2.5 px-1.5 py-0.5 rounded-[2px] bg-[var(--color-fondo-oscuro)]/75 text-[10px] font-medium tracking-wider uppercase text-[var(--color-texto-claro-suave)]/95">
           {cfg.subtitulo}
         </span>
       </div>
@@ -403,7 +403,7 @@ export const CartaRitualVisual: React.FC<{
         {/* Reverso oficial DINKY (escalado exactamente a la relación 385:600 sin alterar ni recortar el arte) */}
         <div
           className={`carta0-face absolute inset-0 overflow-hidden rounded-[6px] border transition-colors shadow-[0_6px_16px_rgba(24,24,24,0.2)] ${
-            seleccionado ? 'border-[#9E2A2B]' : 'border-[#8C6D46]/50'
+            seleccionado ? 'border-[var(--color-acento-secundario)]' : 'border-[var(--color-tinta-acento-claro)]/50'
           }`}
         >
           <img
@@ -416,12 +416,12 @@ export const CartaRitualVisual: React.FC<{
         {/* Anverso ilustrado sin marcos negros */}
         <div
           className={`carta0-face carta0-face-front absolute inset-0 overflow-hidden rounded-[6px] border transition-colors shadow-[0_6px_16px_rgba(24,24,24,0.22)] ${
-            seleccionado ? 'border-[#9E2A2B]' : 'border-[#8C6D46]/45'
+            seleccionado ? 'border-[var(--color-acento-secundario)]' : 'border-[var(--color-tinta-acento-claro)]/45'
           }`}
         >
           <img
             src={cfg.imagenUrl}
-            alt={cfg.opcion}
+            alt={`Carta ${cfg.opcion}: ${cfg.subtitulo}`}
             onError={() => setImgError(true)}
             className="w-full h-full object-cover block"
           />
@@ -439,6 +439,7 @@ export const CartaRitualOpcion: React.FC<{
   pieContenido?: React.ReactNode;
   revelada?: boolean;
   delayVolteoMs?: number;
+  compactoMovil?: boolean;
   children?: React.ReactNode;
 }> = ({
   opcion,
@@ -448,63 +449,97 @@ export const CartaRitualOpcion: React.FC<{
   pieContenido,
   revelada = true,
   delayVolteoMs = 0,
+  compactoMovil = false,
   children,
 }) => {
   return (
     <div
-      className={`w-full h-full flex flex-col justify-between text-left border rounded-[6px] p-2 sm:p-3.5 gap-1.5 sm:gap-3 transition-shadow select-none ${
+      className={`w-full h-full flex flex-col justify-between text-left border rounded-[8px] ${
+        compactoMovil ? 'p-2 sm:p-3.5 gap-1.5 sm:gap-3' : 'p-2.5 sm:p-3.5 gap-2 sm:gap-3'
+      } transition-shadow select-none min-w-0 ${
         seleccionado
-          ? 'border-[#9E2A2B] bg-white text-[#181818] shadow-[0_14px_28px_rgba(158,42,43,0.22),0_0_20px_rgba(212,163,115,0.36)]'
-          : 'border-[#181818]/20 bg-[#F4F1EA] text-[#55534D] hover:border-[#C87D55] hover:text-[#181818] hover:shadow-[0_10px_24px_rgba(200,125,85,0.28)]'
+          ? 'border-[var(--color-acento-secundario)] bg-white text-[var(--color-texto-oscuro)] shadow-[0_14px_28px_rgba(158,42,43,0.24),0_0_20px_rgba(212,163,115,0.36)]'
+          : 'border-[var(--color-tinta-acento-claro)]/35 bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro-suave)] shadow-[0_4px_10px_rgba(24,24,24,0.14)] hover:border-[var(--color-cobre)] hover:text-[var(--color-texto-oscuro)] hover:shadow-[0_10px_24px_rgba(200,125,85,0.28)]'
       }`}
     >
-      <div className="space-y-1.5 sm:space-y-3">
+      <div className={`${compactoMovil ? 'space-y-1.5 sm:space-y-3' : 'space-y-2 sm:space-y-3'} min-w-0`}>
         {indicadorSuperior && (
-          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-heading uppercase tracking-wider text-[#55534D]">
-            <span className="truncate">{indicadorSuperior}</span>
+          <div
+            className={`flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 ${
+              compactoMovil ? 'text-[9px] sm:text-[10px]' : 'text-[10px]'
+            } font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)] leading-tight`}
+          >
+            <span>{indicadorSuperior}</span>
             {seleccionado && (
-              <span className="text-[#9E2A2B] font-semibold shrink-0">Elegida</span>
+              <span className="text-[var(--color-acento-secundario)] font-semibold shrink-0">
+                Elegida
+              </span>
             )}
           </div>
         )}
-        <CartaRitualVisual
-          opcion={opcion}
-          seleccionado={seleccionado}
-          revelada={revelada}
-          delayVolteoMs={delayVolteoMs}
-          className="w-full max-w-[88px] sm:max-w-none mx-auto aspect-[385/600]"
-        />
+
+        <div className="flex justify-center">
+          <CartaRitualVisual
+            opcion={opcion}
+            seleccionado={seleccionado}
+            revelada={revelada}
+            delayVolteoMs={delayVolteoMs}
+            className={
+              compactoMovil
+                ? 'h-[clamp(96px,17dvh,132px)] sm:h-auto w-auto sm:w-full max-w-full shrink-0 mx-auto aspect-[385/600]'
+                : 'w-full max-w-[132px] sm:max-w-none mx-auto aspect-[385/600]'
+            }
+          />
+        </div>
+
         <div
           style={{
             opacity: revelada ? 1 : 0.14,
             transition: `opacity 0.85s ease ${delayVolteoMs + 520}ms`,
           }}
-          className="space-y-0.5 sm:space-y-1"
+          className={compactoMovil ? 'space-y-0.5 sm:space-y-1' : 'space-y-1'}
         >
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="font-display font-bold uppercase tracking-wide text-[11px] sm:text-sm text-[#181818] leading-tight sm:leading-snug">
+          <div className="flex items-start justify-between gap-1.5">
+            <span
+              className={`font-display font-bold uppercase tracking-wide ${
+                compactoMovil ? 'text-[11px] sm:text-sm leading-tight sm:leading-snug' : 'text-xs sm:text-sm leading-snug'
+              } text-[var(--color-texto-oscuro)]`}
+            >
               {opcion}
             </span>
             {!indicadorSuperior && seleccionado && (
-              <span className="text-[9px] sm:text-[10px] font-heading uppercase tracking-wider text-[#9E2A2B] font-semibold shrink-0">
+              <span
+                className={`${
+                  compactoMovil ? 'text-[9px] sm:text-[10px]' : 'text-[10px]'
+                } font-heading uppercase tracking-wider text-[var(--color-acento-secundario)] font-semibold shrink-0`}
+              >
                 Elegida
               </span>
             )}
           </div>
           {descripcion && (
-            <p className="text-[10px] sm:text-xs text-[#55534D] leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
+            <p
+              className={`${
+                compactoMovil
+                  ? 'text-[10px] sm:text-xs leading-[1.3] sm:leading-relaxed'
+                  : 'text-[11px] sm:text-xs leading-snug sm:leading-relaxed'
+              } text-[var(--color-texto-oscuro-suave)] break-words`}
+            >
               {descripcion}
             </p>
           )}
         </div>
       </div>
+
       {(pieContenido || children) && (
         <div
           style={{
             opacity: revelada ? 1 : 0.14,
             transition: `opacity 0.85s ease ${delayVolteoMs + 600}ms`,
           }}
-          className="pt-1 sm:pt-2 border-t border-[#181818]/10 text-[10px] sm:text-[11px] text-[#55534D]"
+          className={`${
+            compactoMovil ? 'pt-1 sm:pt-2 text-[9.5px] sm:text-[11px]' : 'pt-1.5 sm:pt-2 text-[10px] sm:text-[11px]'
+          } border-t border-[var(--color-texto-oscuro)]/10 text-[var(--color-texto-oscuro-suave)] leading-tight`}
         >
           {pieContenido}
           {children}
@@ -589,9 +624,9 @@ export const ArquetipoIlustracion: React.FC<{
   if (!cfg || errorCarga) {
     return (
       <div
-        className={`relative aspect-[3/4] w-full rounded-[4px] border border-[#D4A373]/40 bg-[#F3EFE6] text-[#181818] flex flex-col items-center justify-center p-6 text-center gap-3 ${className}`}
+        className={`relative aspect-[3/4] w-full rounded-[4px] border border-[var(--color-acento)]/40 bg-[var(--color-papel-crema)] text-[var(--color-texto-oscuro)] flex flex-col items-center justify-center p-6 text-center gap-3 ${className}`}
       >
-        <svg viewBox="0 0 80 80" className="w-16 h-16 stroke-[#181818]/80" fill="none" aria-hidden="true">
+        <svg viewBox="0 0 80 80" className="w-16 h-16 stroke-[var(--color-texto-oscuro)]/80" fill="none" aria-hidden="true">
           <circle cx="40" cy="40" r="28" strokeWidth="1.2" />
           <polygon points="40,14 64,40 40,66 16,40" strokeWidth="1.2" />
           <circle cx="40" cy="40" r="4" fill="#9E2A2B" stroke="none" />
@@ -601,7 +636,7 @@ export const ArquetipoIlustracion: React.FC<{
             {arquetipo}
           </div>
           {cfg && (
-            <div className="text-xs text-[#55534D]">{cfg.estiloVisual}</div>
+            <div className="text-xs text-[var(--color-texto-oscuro-suave)]">{cfg.estiloVisual}</div>
           )}
         </div>
       </div>
@@ -610,7 +645,7 @@ export const ArquetipoIlustracion: React.FC<{
 
   return (
     <figure className={`space-y-2.5 ${className}`}>
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[4px] border border-[#D4A373]/45 bg-[#F3EFE6] shadow-[0_14px_30px_rgba(0,0,0,0.45)]">
+      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[4px] border border-[var(--color-acento)]/45 bg-[var(--color-papel-crema)] shadow-[0_14px_30px_rgba(0,0,0,0.45)]">
         <img
           src={cfg.imagenUrl}
           alt={cfg.alt}
@@ -619,8 +654,8 @@ export const ArquetipoIlustracion: React.FC<{
           className="w-full h-full object-cover block"
         />
       </div>
-      <figcaption className="text-[11px] text-[#B8BCC2] leading-snug text-center">
-        <span className="text-[#D4A373] font-medium">{cfg.estiloVisual}</span>
+      <figcaption className="text-[11px] text-[var(--color-texto-claro-suave)] leading-snug text-center">
+        <span className="text-[var(--color-acento)] font-medium">{cfg.estiloVisual}</span>
         <span aria-hidden="true"> · </span>
         <span>{cfg.descripcionCorta}</span>
       </figcaption>

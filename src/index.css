@@ -1,18 +1,95 @@
 @import "tailwindcss";
 
 :root {
-  --dinky-bg-dark: #141517;
-  --dinky-surface: #232629;
-  --dinky-paper: #E6DEC8;
-  --dinky-paper-bright: #F4F1EA;
-  --dinky-ink: #181818;
-  --dinky-ink-muted: #55534D;
-  --dinky-text-light: #F5F5F3;
-  --dinky-text-muted: #B8BCC2;
-  --dinky-metal-border: #6E7378;
-  --dinky-crimson: #9E2A2B;
-  --dinky-copper: #C87D55;
-  --dinky-gold: #D4A373;
+  /* Tokens canónicos de marca blanca (se actualizan en vivo desde BRAND_CONFIG.paleta) */
+  --color-fondo-oscuro: #141517;
+  --color-superficie-oscura: #232629;
+  --color-papel: #E6DEC8;
+  --color-papel-claro: #F4F1EA;
+  --color-texto-oscuro: #181818;
+  --color-texto-oscuro-suave: #55534D;
+  --color-texto-claro: #F5F5F3;
+  --color-texto-claro-suave: #B8BCC2;
+  --color-borde: #6E7378;
+  --color-acento: #D4A373;
+  --color-acento-secundario: #9E2A2B;
+  --color-acento-secundario-oscuro: #7F1D1D;
+  --color-cobre: #C87D55;
+  --color-tinta-acento: #6B4E2A;
+  --color-foco-oscuro: #D4A373;
+  --color-foco-claro: #9E2A2B;
+
+  /* Tokens semánticos de estado */
+  --color-error: #991B1B;
+  --color-exito: #166534;
+  --color-advertencia: #92400E;
+  --color-info: #1D4E89;
+
+  /* Matices derivados dinámicamente (reaccionan en vivo al cambiar BRAND_CONFIG.paleta) */
+  --color-fondo-elevado: color-mix(in srgb, var(--color-fondo-oscuro) 68%, var(--color-superficie-oscura));
+  --color-superficie-borde: color-mix(in srgb, var(--color-superficie-oscura) 88%, var(--color-borde));
+  --color-superficie-media: color-mix(in srgb, var(--color-superficie-oscura) 58%, var(--color-borde));
+  --color-borde-oscuro: color-mix(in srgb, var(--color-superficie-oscura) 70%, var(--color-borde));
+
+  --color-papel-suave: color-mix(in srgb, var(--color-papel-claro) 55%, #FFFFFF);
+  --color-papel-crema: color-mix(in srgb, var(--color-papel-claro) 72%, var(--color-papel));
+  --color-papel-borde: color-mix(in srgb, var(--color-papel) 90%, var(--color-texto-oscuro));
+  --color-papel-tostado: color-mix(in srgb, var(--color-papel) 80%, var(--color-texto-oscuro-suave));
+  --color-neutro-claro: color-mix(in srgb, var(--color-texto-claro) 92%, var(--color-borde));
+
+  --color-texto-terciario: color-mix(in srgb, var(--color-texto-oscuro-suave) 76%, var(--color-papel));
+  --color-texto-apagado: color-mix(in srgb, var(--color-texto-oscuro-suave) 58%, var(--color-papel));
+  --color-texto-meta: color-mix(in srgb, var(--color-texto-claro-suave) 68%, var(--color-borde));
+  --color-borde-claro: color-mix(in srgb, var(--color-texto-claro) 82%, var(--color-borde));
+
+  --color-acento-claro: color-mix(in srgb, var(--color-acento) 76%, #FFFFFF);
+  --color-acento-suave: color-mix(in srgb, var(--color-acento) 36%, #FFFFFF);
+  --color-acento-fondo: color-mix(in srgb, var(--color-acento) 14%, var(--color-papel-claro));
+
+  --color-acento-secundario-claro: color-mix(in srgb, var(--color-acento-secundario) 72%, #FFFFFF);
+  --color-acento-secundario-fondo: color-mix(in srgb, var(--color-acento-secundario) 8%, var(--color-papel-claro));
+
+  --color-cobre-oscuro: color-mix(in srgb, var(--color-cobre) 60%, var(--color-texto-oscuro));
+  --color-tinta-acento-claro: color-mix(in srgb, var(--color-tinta-acento) 74%, var(--color-papel-claro));
+  --color-tinta-acento-oscuro: color-mix(in srgb, var(--color-tinta-acento) 76%, var(--color-texto-oscuro));
+
+  --color-error-intenso: color-mix(in srgb, var(--color-error) 84%, #DC2626);
+  --color-error-claro: color-mix(in srgb, var(--color-error) 25%, #F87171);
+  --color-error-borde: color-mix(in srgb, var(--color-error) 24%, #FFFFFF);
+  --color-error-fondo: color-mix(in srgb, var(--color-error) 7%, #FFFFFF);
+
+  --color-exito-oscuro: color-mix(in srgb, var(--color-exito) 76%, var(--color-fondo-oscuro));
+  --color-exito-medio: color-mix(in srgb, var(--color-exito) 76%, #FFFFFF);
+  --color-exito-claro: color-mix(in srgb, var(--color-exito) 22%, #4ADE80);
+  --color-exito-borde: color-mix(in srgb, var(--color-exito) 26%, #FFFFFF);
+  --color-exito-fondo: color-mix(in srgb, var(--color-exito) 7%, #FFFFFF);
+
+  --color-advertencia-oscuro: color-mix(in srgb, var(--color-advertencia) 80%, var(--color-fondo-oscuro));
+  --color-advertencia-media: color-mix(in srgb, var(--color-advertencia) 35%, #F59E0B);
+  --color-advertencia-claro: color-mix(in srgb, var(--color-advertencia) 18%, #FCD34D);
+  --color-advertencia-borde: color-mix(in srgb, var(--color-advertencia) 28%, #FFFFFF);
+  --color-advertencia-fondo: color-mix(in srgb, var(--color-advertencia) 8%, #FFFFFF);
+
+  --color-info-oscuro: color-mix(in srgb, var(--color-info) 75%, var(--color-fondo-oscuro));
+  --color-info-borde: color-mix(in srgb, var(--color-info) 30%, #FFFFFF);
+  --color-info-fondo: color-mix(in srgb, var(--color-info) 8%, #FFFFFF);
+
+  /* Alias heredados para compatibilidad */
+  --dinky-bg-dark: var(--color-fondo-oscuro);
+  --dinky-surface: var(--color-superficie-oscura);
+  --dinky-paper: var(--color-papel);
+  --dinky-paper-bright: var(--color-papel-claro);
+  --dinky-ink: var(--color-texto-oscuro);
+  --dinky-ink-muted: var(--color-texto-oscuro-suave);
+  --dinky-text-light: var(--color-texto-claro);
+  --dinky-text-muted: var(--color-texto-claro-suave);
+  --dinky-metal-border: var(--color-borde);
+  --dinky-crimson: var(--color-acento-secundario);
+  --dinky-copper: var(--color-cobre);
+  --dinky-gold: var(--color-acento);
+  --dinky-ink-accent: var(--color-tinta-acento);
+  --dinky-focus-dark: var(--color-foco-oscuro);
+  --dinky-focus-light: var(--color-foco-claro);
   --dinky-radius-card: 4px;
   --dinky-radius-badge: 10px;
   --dinky-shadow-paper: 0 14px 28px rgba(0, 0, 0, 0.55);
@@ -58,6 +135,46 @@
   .font-script {
     font-family: var(--font-script);
   }
+
+  /* WCAG 2.2: estados de foco visibles y objetivos táctiles mínimos (24×24 px) */
+  a:focus-visible,
+  button:focus-visible,
+  select:focus-visible,
+  summary:focus-visible,
+  input[type="checkbox"]:focus-visible,
+  input[type="radio"]:focus-visible,
+  [role="button"]:focus-visible,
+  [role="switch"]:focus-visible,
+  [tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 2px solid var(--dinky-focus-dark);
+    outline-offset: 2px;
+  }
+
+  .dinky-paper-sheet a:focus-visible,
+  .dinky-paper-sheet button:focus-visible,
+  .dinky-paper-sheet select:focus-visible,
+  .dinky-paper-sheet summary:focus-visible,
+  .dinky-paper-sheet input[type="checkbox"]:focus-visible,
+  .dinky-paper-sheet input[type="radio"]:focus-visible,
+  .dinky-paper-sheet [role="button"]:focus-visible,
+  .dinky-paper-sheet [role="switch"]:focus-visible,
+  .dinky-paper-inset a:focus-visible,
+  .dinky-paper-inset button:focus-visible,
+  .dinky-paper-inset select:focus-visible,
+  .dinky-deck-card a:focus-visible,
+  .dinky-deck-card button:focus-visible,
+  .dinky-deck-card select:focus-visible {
+    outline: 2px solid var(--dinky-focus-light);
+    outline-offset: 2px;
+  }
+
+  button,
+  select,
+  [role="button"],
+  [role="switch"] {
+    min-height: 24px;
+    min-width: 24px;
+  }
 }
 
 .tabular-nums {
@@ -68,7 +185,7 @@
 .dinky-bg-slate {
   background-color: var(--dinky-bg-dark);
   background-image:
-    radial-gradient(circle at 50% 0%, rgba(212, 163, 115, 0.06) 0%, rgba(20, 21, 23, 0) 58%),
+    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--color-acento) 6%, transparent) 0%, color-mix(in srgb, var(--color-fondo-oscuro) 0%, transparent) 58%),
     url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
 }
 
@@ -98,9 +215,9 @@
   position: relative;
   max-width: 100%;
   overflow-wrap: break-word;
-  background: linear-gradient(160deg, var(--dinky-paper-bright) 0%, var(--dinky-paper) 65%, #DDD3B9 100%);
-  color: var(--dinky-ink);
-  border: 2px solid #2A2C30;
+  background: linear-gradient(160deg, var(--color-papel-claro) 0%, var(--color-papel) 65%, var(--color-papel-borde) 100%);
+  color: var(--color-texto-oscuro);
+  border: 2px solid var(--color-superficie-borde);
   border-radius: var(--dinky-radius-card);
   box-shadow: var(--dinky-shadow-paper);
 }
@@ -120,7 +237,7 @@
   align-items: center;
   gap: 0.375rem;
   border-radius: var(--dinky-radius-badge);
-  background: linear-gradient(180deg, #2D3136 0%, #1C1E22 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-superficie-oscura) 86%, var(--color-borde)) 0%, var(--color-fondo-elevado) 100%);
   border: 1px solid var(--dinky-metal-border);
   color: var(--dinky-text-light);
   box-shadow:
@@ -132,11 +249,11 @@
   text-transform: uppercase;
 }
 
-/* Inputs sobre papel y sobre oscuro con glow cálido al enfocar (ANIM.5) */
+/* Inputs sobre papel y sobre oscuro con foco visible WCAG >= 3:1 */
 .dinky-input-paper {
-  background-color: rgba(255, 255, 255, 0.88);
+  background-color: rgba(255, 255, 255, 0.92);
   color: var(--dinky-ink);
-  border: 1px solid rgba(24, 24, 24, 0.22);
+  border: 1px solid rgba(24, 24, 24, 0.36);
   border-radius: var(--dinky-radius-card);
   transition:
     border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -145,17 +262,24 @@
 }
 
 .dinky-input-paper:focus,
+.dinky-input-paper:focus-visible,
 .dinky-input-paper:focus-within {
-  outline: none;
+  outline: 2px solid var(--dinky-focus-light);
+  outline-offset: 1px;
   background-color: #FFFFFF;
-  border-color: var(--dinky-copper);
-  box-shadow: 0 0 0 3px rgba(212, 163, 115, 0.28);
+  border-color: var(--dinky-focus-light);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-acento-secundario) 18%, transparent);
+}
+
+.dinky-input-paper[aria-invalid="true"] {
+  border-color: var(--color-error);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-error) 16%, transparent);
 }
 
 .dinky-input-dark {
-  background-color: #191B1E;
-  color: var(--dinky-text-light);
-  border: 1px solid rgba(110, 115, 120, 0.55);
+  background-color: var(--color-fondo-elevado);
+  color: var(--color-texto-claro);
+  border: 1px solid color-mix(in srgb, var(--color-texto-meta) 65%, transparent);
   border-radius: var(--dinky-radius-card);
   transition:
     border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -163,10 +287,12 @@
 }
 
 .dinky-input-dark:focus,
+.dinky-input-dark:focus-visible,
 .dinky-input-dark:focus-within {
-  outline: none;
-  border-color: var(--dinky-gold);
-  box-shadow: 0 0 0 3px rgba(212, 163, 115, 0.24);
+  outline: 2px solid var(--color-foco-oscuro);
+  outline-offset: 1px;
+  border-color: var(--color-acento);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-acento) 28%, transparent);
 }
 
 /* Transiciones auxiliares (Bloque V modal / legacy compatibility) */
@@ -289,7 +415,7 @@
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0) 0%,
-    rgba(212, 163, 115, 0.28) 50%,
+    color-mix(in srgb, var(--color-acento) 28%, transparent) 50%,
     rgba(255, 255, 255, 0) 100%
   );
   pointer-events: none;

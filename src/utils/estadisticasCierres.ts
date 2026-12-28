@@ -8,6 +8,7 @@ import {
   extraerMesYYYYMM,
   parsearMontoNumerico,
 } from './finanzasHelpers';
+import { formatNumero } from './formatoRegional';
 import {
   construirVentanaMeses,
   formatearYmdLocal,
@@ -446,7 +447,7 @@ export function formatearPorcentajeMargen(pct: number | null): string {
   const redondeado = redondear1(pct);
   const negativo = redondeado < 0;
   const abs = Math.abs(redondeado);
-  const fmt = abs.toLocaleString('es-VE', {
+  const fmt = formatNumero(abs, undefined, {
     minimumFractionDigits: abs % 1 === 0 ? 0 : 1,
     maximumFractionDigits: 1,
   });

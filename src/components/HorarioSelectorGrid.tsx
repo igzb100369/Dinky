@@ -246,13 +246,13 @@ export const HorarioSelectorGrid: React.FC<HorarioSelectorGridProps> = ({
     : 'Selecciona días y rango de horas';
 
   return (
-    <div className="dinky-paper-inset p-3.5 sm:p-4 rounded-[4px] border border-[#181818]/15 space-y-3.5">
+    <div className="dinky-paper-inset p-3.5 sm:p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#181818]">
-          <Clock className="w-3.5 h-3.5 text-[#9E2A2B]" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-texto-oscuro)]">
+          <Clock className="w-3.5 h-3.5 text-[var(--color-acento-secundario)]" aria-hidden="true" />
           {label}
         </span>
-        <span className="font-mono text-[11px] font-semibold text-[#9E2A2B] bg-white border border-[#9E2A2B]/25 rounded-[3px] px-2 py-0.5">
+        <span className="font-mono text-[11px] font-semibold text-[var(--color-acento-secundario)] bg-white border border-[var(--color-acento-secundario)]/25 rounded-[3px] px-2 py-0.5">
           {resumenActual}
         </span>
       </div>
@@ -260,7 +260,7 @@ export const HorarioSelectorGrid: React.FC<HorarioSelectorGridProps> = ({
       {/* Días hábiles seleccionables */}
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-[#55534D]">
+          <span className="text-[11px] font-medium text-[var(--color-texto-oscuro-suave)]">
             Días activos
           </span>
           <div className="flex flex-wrap gap-1">
@@ -273,8 +273,8 @@ export const HorarioSelectorGrid: React.FC<HorarioSelectorGridProps> = ({
                   onClick={() => emitir({ ...seleccion, dias: [...preset.dias] })}
                   className={`px-2 py-0.5 text-[10px] font-medium rounded-[3px] border transition-colors ${
                     activo
-                      ? 'bg-[#181818] text-[#F5F5F3] border-[#181818]'
-                      : 'bg-white text-[#55534D] border-[#181818]/15 hover:border-[#181818]/40'
+                      ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] border-[var(--color-texto-oscuro)]'
+                      : 'bg-white text-[var(--color-texto-oscuro-suave)] border-[var(--color-texto-oscuro)]/15 hover:border-[var(--color-texto-oscuro)]/40'
                   }`}
                 >
                   {preset.etiqueta}
@@ -296,8 +296,8 @@ export const HorarioSelectorGrid: React.FC<HorarioSelectorGridProps> = ({
                 onClick={() => toggleDia(idx)}
                 className={`py-2 px-1 rounded-[4px] border text-[11px] font-semibold transition-all text-center ${
                   activo
-                    ? 'bg-[#9E2A2B] text-[#F5F5F3] border-[#9E2A2B] shadow-xs'
-                    : 'bg-white text-[#55534D] border-[#181818]/15 hover:border-[#181818]/40 hover:text-[#181818]'
+                    ? 'bg-[var(--color-acento-secundario)] text-[var(--color-texto-claro)] border-[var(--color-acento-secundario)] shadow-xs'
+                    : 'bg-white text-[var(--color-texto-oscuro-suave)] border-[var(--color-texto-oscuro)]/15 hover:border-[var(--color-texto-oscuro)]/40 hover:text-[var(--color-texto-oscuro)]'
                 }`}
               >
                 {corto}
@@ -308,9 +308,9 @@ export const HorarioSelectorGrid: React.FC<HorarioSelectorGridProps> = ({
       </div>
 
       {/* Cuadrícula seleccionable de hora de inicio y cierre */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 pt-1 border-t border-[#181818]/10">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 pt-1 border-t border-[var(--color-texto-oscuro)]/10">
         <div className="space-y-1.5">
-          <span className="block text-[11px] font-medium text-[#55534D]">
+          <span className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)]">
             Hora de apertura
           </span>
           <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-4 gap-1.5">
@@ -324,8 +324,8 @@ export const HorarioSelectorGrid: React.FC<HorarioSelectorGridProps> = ({
                   onClick={() => seleccionarHoraInicio(hora)}
                   className={`py-1.5 px-1 rounded-[3px] border font-mono text-[10px] tabular-nums transition-colors ${
                     activo
-                      ? 'bg-[#181818] text-[#F5F5F3] border-[#181818] font-semibold'
-                      : 'bg-white text-[#55534D] border-[#181818]/15 hover:border-[#181818]/40 hover:text-[#181818]'
+                      ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] border-[var(--color-texto-oscuro)] font-semibold'
+                      : 'bg-white text-[var(--color-texto-oscuro-suave)] border-[var(--color-texto-oscuro)]/15 hover:border-[var(--color-texto-oscuro)]/40 hover:text-[var(--color-texto-oscuro)]'
                   }`}
                 >
                   {formatearHora12h(hora).replace(':00 ', '')}
@@ -336,7 +336,7 @@ export const HorarioSelectorGrid: React.FC<HorarioSelectorGridProps> = ({
         </div>
 
         <div className="space-y-1.5">
-          <span className="block text-[11px] font-medium text-[#55534D]">
+          <span className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)]">
             Hora de cierre
           </span>
           <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-4 gap-1.5">
@@ -352,10 +352,10 @@ export const HorarioSelectorGrid: React.FC<HorarioSelectorGridProps> = ({
                   onClick={() => seleccionarHoraFin(hora)}
                   className={`py-1.5 px-1 rounded-[3px] border font-mono text-[10px] tabular-nums transition-colors ${
                     activo
-                      ? 'bg-[#9E2A2B] text-[#F5F5F3] border-[#9E2A2B] font-semibold'
+                      ? 'bg-[var(--color-acento-secundario)] text-[var(--color-texto-claro)] border-[var(--color-acento-secundario)] font-semibold'
                       : deshabilitado
-                        ? 'bg-[#EFECE3]/60 text-[#55534D]/40 border-[#181818]/10 cursor-not-allowed'
-                        : 'bg-white text-[#55534D] border-[#181818]/15 hover:border-[#181818]/40 hover:text-[#181818]'
+                        ? 'bg-[var(--color-papel-crema)]/60 text-[var(--color-texto-oscuro-suave)]/40 border-[var(--color-texto-oscuro)]/10 cursor-not-allowed'
+                        : 'bg-white text-[var(--color-texto-oscuro-suave)] border-[var(--color-texto-oscuro)]/15 hover:border-[var(--color-texto-oscuro)]/40 hover:text-[var(--color-texto-oscuro)]'
                   }`}
                 >
                   {formatearHora12h(hora).replace(':00 ', '')}
