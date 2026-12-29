@@ -200,6 +200,7 @@ import {
   describirProgresoBorrador,
 } from './helpers';
 import type { FormularioPublicoCtx } from './useFormularioPublico';
+import { ServiciosRevelacionCard } from './ServiciosRevelacionCard';
 
 export const FormularioRevelacionSection: React.FC<{ ctx: FormularioPublicoCtx }> = ({ ctx }) => {
   const {
@@ -262,6 +263,9 @@ export const FormularioRevelacionSection: React.FC<{ ctx: FormularioPublicoCtx }
     setCartaMazoActiva,
     setCodigoSoloCopiado,
     setFormatoCedulaImagen,
+    setIdeaFrase,
+    setModo,
+    setObservacionesCliente,
     setResumenCopiado,
     setVistaPreviaPapiro,
     setWhatsappRitualEnviado,
@@ -280,7 +284,7 @@ export const FormularioRevelacionSection: React.FC<{ ctx: FormularioPublicoCtx }
           <motion.section
             key="revelacion"
             {...screenMotionProps}
-            className="bg-[var(--color-superficie-oscura)]/95 text-[var(--color-texto-claro)] border border-[var(--color-borde)] rounded-[4px] shadow-[0_14px_28px_rgba(0,0,0,0.55)] p-4 sm:p-10 md:p-12 space-y-5 sm:space-y-8"
+            className="bg-[var(--color-superficie-oscura)]/95 text-[var(--color-texto-claro)] border border-[var(--color-borde)] rounded-[4px] shadow-[0_14px_28px_rgba(0,0,0,0.55)] p-3.5 sm:p-10 md:p-12 space-y-4 sm:space-y-8"
           >
             <div className="grid grid-cols-1 md:grid-cols-[minmax(0,290px)_1fr] gap-5 sm:gap-8 items-start border-b border-white/15 pb-5 sm:pb-8">
               <motion.div
@@ -595,6 +599,28 @@ export const FormularioRevelacionSection: React.FC<{ ctx: FormularioPublicoCtx }
                   </div>
                 );
               })()}
+
+              <ServiciosRevelacionCard
+                arquetipo={resultadoDescubrimiento.Arquetipo}
+                nombreCliente={nombre || resumenRecurrente?.nombre || ''}
+                correoCliente={correo || resumenRecurrente?.correo || ''}
+                telefonoCliente={telefono || resumenRecurrente?.clienteCompleto?.Teléfono || ''}
+                onAgendarServicio={({ titulo, categoria, precio }) => {
+                  const detallePrecio = precio ? ` (${precio})` : '';
+                  const lineaServicio = `Servicio de interés: ${titulo} · ${categoria}${detallePrecio} · Arquetipo: ${resultadoDescubrimiento.Arquetipo}`;
+                  setIdeaFrase((prev) =>
+                    prev.includes(titulo) ? prev : [prev.trim(), lineaServicio].filter(Boolean).join('\n'),
+                  );
+                  setObservacionesCliente((prev) =>
+                    prev.includes(titulo) ? prev : [prev.trim(), lineaServicio].filter(Boolean).join('\n'),
+                  );
+                  handleAgendarConArquetipo();
+                }}
+                onVerTodosServicios={() => {
+                  setModo('consulta_servicios');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
 
               {(() => {
                 const origenesActuales = construirOrigenesRitualActual();

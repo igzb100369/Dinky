@@ -96,6 +96,7 @@ import {
   PiezaSesion,
   type ProveedorInventario,
   type RecetaInventario,
+  type ResultadoDisenoSesion,
   ResultadoMigracionSesion,
   type RolArtista,
   ROLES_ARTISTA,
@@ -142,6 +143,10 @@ import {
   esCodigoInvitacionValido,
   normalizarCodigoInvitacion,
 } from '../../utils/invitacionUrl';
+import {
+  calcularDuracionRealMin,
+  calcularMermaMaterial,
+} from '../../utils/flujoCliente';
 
 import {
   CLIENTES_COL,
@@ -207,6 +212,7 @@ import {
   guardarTimestampsVentana,
   sanitizarFiltroDemografico,
   sanitizarEstadoLaboral,
+  sanitizarMaterialUsado,
   timestampAIso,
   HORA_HHMM_REGEX,
 } from './_core';
@@ -1000,6 +1006,7 @@ export async function actualizarSesion(
         : {}),
       ...(() => {
         const op = sanitizarCamposOperativosSesion(limpia);
+        const raw = op as Record<string, unknown>;
         if (!esStudioOwnerActual()) {
           delete op.Artista_ID;
         } else if (sesionActualRaw && sesionActualRaw.Artista_ID === null && op.Artista_ID === undefined) {
@@ -1011,6 +1018,70 @@ export async function actualizarSesion(
           op.Google_calendar_event_id = '';
         } else {
           delete op.Google_calendar_event_id;
+        }
+        // Sanear cualquier campo opcional legado guardado como null en Firestore
+        if (sesionActualRaw) {
+          const camposStringOpcionales = [
+            'Hora_sesión',
+            'Sena_monto',
+            'Sena_fecha',
+            'Sena_metodo',
+            'Saldo_pendiente',
+            'Moneda',
+            'Tasa_bcv',
+            'Fecha_abono',
+            'Metodo_pago',
+            'Boceto_estado',
+            'Boceto_fecha_aprobacion',
+            'Boceto_notas',
+            'Fecha_retoque',
+            'Curacion_notas',
+            'Recordatorio_48h_estado',
+            'Recordatorio_48h_para',
+            'Recordatorio_48h_enviado_at',
+            'Invitacion_codigo',
+            'Firma_cliente',
+            'Firma_tutor',
+            'Firma_tatuador',
+            'Notas_internas',
+            'Hora_inicio_real',
+            'Hora_cierre_real',
+            'Resultado_diseno',
+            'Nota_cliente_cierre',
+          ];
+          for (const campo of camposStringOpcionales) {
+            if (sesionActualRaw[campo] === null && raw[campo] === undefined) {
+              raw[campo] = '';
+            }
+          }
+          if (sesionActualRaw.Material_usado === null && raw.Material_usado === undefined) {
+            raw.Material_usado = [];
+          }
+          if (sesionActualRaw.Material_planeado === null && raw.Material_planeado === undefined) {
+            raw.Material_planeado = [];
+          }
+          if (sesionActualRaw.Merma_resumen === null && raw.Merma_resumen === undefined) {
+            raw.Merma_resumen = [];
+          }
+          if (sesionActualRaw.Pendiente_consulta === null && raw.Pendiente_consulta === undefined) {
+            raw.Pendiente_consulta = false;
+          }
+        }
+        // Recalcular merma automáticamente si se envió material planeado o usado
+        if (op.Material_planeado !== undefined || op.Material_usado !== undefined) {
+          const planeadoBase =
+            op.Material_planeado !== undefined
+              ? op.Material_planeado
+              : Array.isArray(sesionActualRaw?.Material_planeado)
+                ? (sesionActualRaw.Material_planeado as MaterialUsadoItem[])
+                : [];
+          const usadoBase =
+            op.Material_usado !== undefined
+              ? op.Material_usado
+              : Array.isArray(sesionActualRaw?.Material_usado)
+                ? (sesionActualRaw.Material_usado as MaterialUsadoItem[])
+                : [];
+          op.Merma_resumen = calcularMermaMaterial(planeadoBase, usadoBase).items;
         }
         return op;
       })(),
@@ -3930,6 +4001,164 @@ export async function eliminarTurnoTrabajo(turnoId: string): Promise<void> {
     await deleteDoc(doc(db, TURNOS_TRABAJO_COL, limpio));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function iniciarSesionReal(sesion: Sesion): Promise<{
+  Estado: 'En proceso';
+  Hora_inicio_real: string;
+  Historial_estados: HistorialEstadoItem[];
+}> {
+  assertPanelStaffAuth();
+  const sesionId = sesion.ID_sesion.trim();
+  if (!sesionId || !BLUEPRINT_LIMITS.ID_PATTERN.test(sesionId)) {
+    throw new Error('Identificador de sesión inválido.');
+  }
+  const usuarioEmail =
+    auth.currentUser?.emailVerified && auth.currentUser?.email
+      ? recortar(auth.currentUser.email, BLUEPRINT_LIMITS.historialEstado.usuario)
+      : '';
+  const horaInicioReal = sesion.Hora_inicio_real?.trim() || new Date().toISOString();
+  const path = `${SESIONES_COL}/${sesionId}`;
+  try {
+    const sesionRef = doc(db, SESIONES_COL, sesionId);
+    const snap = await getDoc(sesionRef).catch(() => null);
+    const actualRaw = snap?.exists() ? (snap.data() as Record<string, unknown>) : null;
+    const estadoPrevio =
+      actualRaw && typeof actualRaw.Estado === 'string'
+        ? actualRaw.Estado.trim()
+        : (sesion.Estado ?? '').trim();
+    const historialBase =
+      actualRaw && Array.isArray(actualRaw.Historial_estados)
+        ? (actualRaw.Historial_estados as HistorialEstadoItem[])
+        : sanitizarHistorialEstados(sesion.Historial_estados);
+    const debeRegistrar = estadoPrevio !== 'En proceso' && Boolean(usuarioEmail);
+    const historialFinal = debeRegistrar
+      ? [
+          ...historialBase,
+          crearEntradaHistorialEstado('En proceso', usuarioEmail),
+        ].slice(-BLUEPRINT_LIMITS.historialEstado.maxItems)
+      : sanitizarHistorialEstados(historialBase);
+
+    await updateDoc(sesionRef, {
+      Estado: 'En proceso',
+      Hora_inicio_real: horaInicioReal,
+      ...(debeRegistrar ? { Historial_estados: historialFinal } : {}),
+    });
+
+    return {
+      Estado: 'En proceso',
+      Hora_inicio_real: horaInicioReal,
+      Historial_estados: historialFinal,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function cerrarSesionReal(params: {
+  sesion: Sesion;
+  materialUsado: MaterialUsadoItem[];
+  materialPlaneado?: MaterialUsadoItem[];
+  resultadoDiseno: ResultadoDisenoSesion;
+  necesitaRetoque: boolean;
+  notaClienteCierre: string;
+  horaInicioReal?: string;
+}): Promise<{
+  Estado: 'Finalizada';
+  Hora_inicio_real: string;
+  Hora_cierre_real: string;
+  Duracion_real_min: number | null;
+  Material_usado: MaterialUsadoItem[];
+  Material_planeado: MaterialUsadoItem[];
+  Merma_resumen: ReturnType<typeof calcularMermaMaterial>['items'];
+  Resultado_diseno: ResultadoDisenoSesion;
+  Necesita_retoque: boolean;
+  Nota_cliente_cierre: string;
+  Historial_estados: HistorialEstadoItem[];
+}> {
+  assertPanelStaffAuth();
+  const sesionId = params.sesion.ID_sesion.trim();
+  if (!sesionId || !BLUEPRINT_LIMITS.ID_PATTERN.test(sesionId)) {
+    throw new Error('Identificador de sesión inválido.');
+  }
+  const usuarioEmail =
+    auth.currentUser?.emailVerified && auth.currentUser?.email
+      ? recortar(auth.currentUser.email, BLUEPRINT_LIMITS.historialEstado.usuario)
+      : '';
+  const horaInicioReal =
+    (params.horaInicioReal ?? params.sesion.Hora_inicio_real ?? '').trim() ||
+    new Date().toISOString();
+  const horaCierreReal = new Date().toISOString();
+  const duracionRealMin = calcularDuracionRealMin(horaInicioReal, horaCierreReal);
+  const materialUsadoLimpio = sanitizarMaterialUsado(params.materialUsado);
+  const materialPlaneadoLimpio = sanitizarMaterialUsado(
+    params.materialPlaneado ?? params.sesion.Material_planeado ?? [],
+  );
+  const mermaResumen = calcularMermaMaterial(
+    materialPlaneadoLimpio,
+    materialUsadoLimpio,
+  ).items;
+  const resultadoDiseno: ResultadoDisenoSesion =
+    params.resultadoDiseno === 'Aprobado' ||
+    params.resultadoDiseno === 'Pendiente de retoque'
+      ? params.resultadoDiseno
+      : '';
+  const notaLimpia = recortar(
+    params.notaClienteCierre,
+    BLUEPRINT_LIMITS.sesion.Nota_cliente_cierre,
+  );
+
+  const path = `${SESIONES_COL}/${sesionId}`;
+  try {
+    const sesionRef = doc(db, SESIONES_COL, sesionId);
+    const snap = await getDoc(sesionRef).catch(() => null);
+    const actualRaw = snap?.exists() ? (snap.data() as Record<string, unknown>) : null;
+    const estadoPrevio =
+      actualRaw && typeof actualRaw.Estado === 'string'
+        ? actualRaw.Estado.trim()
+        : (params.sesion.Estado ?? '').trim();
+    const historialBase =
+      actualRaw && Array.isArray(actualRaw.Historial_estados)
+        ? (actualRaw.Historial_estados as HistorialEstadoItem[])
+        : sanitizarHistorialEstados(params.sesion.Historial_estados);
+    const debeRegistrar = estadoPrevio !== 'Finalizada' && Boolean(usuarioEmail);
+    const historialFinal = debeRegistrar
+      ? [
+          ...historialBase,
+          crearEntradaHistorialEstado('Finalizada', usuarioEmail),
+        ].slice(-BLUEPRINT_LIMITS.historialEstado.maxItems)
+      : sanitizarHistorialEstados(historialBase);
+
+    await updateDoc(sesionRef, {
+      Estado: 'Finalizada',
+      Hora_inicio_real: horaInicioReal,
+      Hora_cierre_real: horaCierreReal,
+      Duracion_real_min: duracionRealMin,
+      Material_usado: materialUsadoLimpio,
+      Material_planeado: materialPlaneadoLimpio,
+      Merma_resumen: mermaResumen,
+      Resultado_diseno: resultadoDiseno,
+      Necesita_retoque: Boolean(params.necesitaRetoque),
+      Nota_cliente_cierre: notaLimpia,
+      ...(debeRegistrar ? { Historial_estados: historialFinal } : {}),
+    });
+
+    return {
+      Estado: 'Finalizada',
+      Hora_inicio_real: horaInicioReal,
+      Hora_cierre_real: horaCierreReal,
+      Duracion_real_min: duracionRealMin,
+      Material_usado: materialUsadoLimpio,
+      Material_planeado: materialPlaneadoLimpio,
+      Merma_resumen: mermaResumen,
+      Resultado_diseno: resultadoDiseno,
+      Necesita_retoque: Boolean(params.necesitaRetoque),
+      Nota_cliente_cierre: notaLimpia,
+      Historial_estados: historialFinal,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

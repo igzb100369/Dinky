@@ -76,10 +76,13 @@ export const ConsultaServiciosView: React.FC<ConsultaServiciosViewProps> = ({
   const [enlaceCopiadoId, setEnlaceCopiadoId] = useState<string | null>(null);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
-  }, [promoSlugInicial]);
+    const raf = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [promoSlugInicial, cargando]);
 
   useEffect(() => {
     if (!formularioAbierto) return;

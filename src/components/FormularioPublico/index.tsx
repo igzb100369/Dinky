@@ -251,6 +251,7 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = (prop
           variant="dark"
           onIrInicio={solicitarVolverInicioRitual}
           onIrAAccesoTatuador={onIrAAccesoTatuador}
+          onIrAFaq={props.onIrAFaq}
           ocultarAccesoTatuador={enModoInvitado}
         />
       </div>
@@ -262,7 +263,14 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = (prop
             : 'justify-start pt-2.5 sm:pt-6 pb-8'
         }`}
       >
-        <AnimatePresence mode="wait">
+        <AnimatePresence
+          mode="wait"
+          onExitComplete={() => {
+            window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+            document.documentElement.scrollTop = 0;
+            document.body.scrollTop = 0;
+          }}
+        >
           {confirmacion ? (
             <FormularioAgendadoSection vista="confirmacion" ctx={ctx} />
           ) : modo === 'mi_cita' ? (

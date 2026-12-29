@@ -163,12 +163,31 @@ export interface Sesion {
   Firma_tatuador?: string;
   // INVIT.1 — Código de invitación pública usado al agendar/descubrir
   Invitacion_codigo?: string;
+  // FLUJO.1 — Ejecución en vivo, cierre guiado y merma de materiales
+  Material_planeado?: MaterialUsadoItem[];
+  Merma_resumen?: MermaItem[];
+  Hora_inicio_real?: string;
+  Hora_cierre_real?: string;
+  Duracion_real_min?: number | null;
+  Resultado_diseno?: ResultadoDisenoSesion;
+  Necesita_retoque?: boolean | null;
+  Nota_cliente_cierre?: string;
 }
+
+export type ResultadoDisenoSesion = '' | 'Aprobado' | 'Pendiente de retoque';
 
 export interface MaterialUsadoItem {
   item_id: string;
   cantidad: number;
   unidad: UnidadInventario | string;
+}
+
+export interface MermaItem {
+  item_id: string;
+  unidad: UnidadInventario | string;
+  planeado: number;
+  usado: number;
+  merma: number;
 }
 
 export type TipoBloqueoAgenda =
@@ -1147,6 +1166,12 @@ export const BLUEPRINT_LIMITS = {
     Firma_tutor: 150000,
     Firma_tatuador: 150000,
     Invitacion_codigo: 48,
+    Hora_inicio_real: 64,
+    Hora_cierre_real: 64,
+    maxDuracionRealMin: 1440,
+    Resultado_diseno: 40,
+    Nota_cliente_cierre: 1000,
+    maxMermaItems: 40,
   },
   bloqueo: {
     ID_bloqueo: 128,

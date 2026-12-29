@@ -17,6 +17,7 @@ import {
   EyeOff,
   FileText,
   FolderKanban,
+  HelpCircle,
   ImagePlus,
   Inbox,
   Link2,
@@ -84,6 +85,12 @@ const CategoriasServicioPanel = React.lazy(() =>
   })),
 );
 
+const FaqPanel = React.lazy(() =>
+  import('./FaqPanel').then((m) => ({
+    default: m.FaqPanel,
+  })),
+);
+
 interface ConsultasServiciosPanelViewProps {
   tasaBcvActual?: number;
   onIrAParametros?: () => void;
@@ -116,7 +123,7 @@ interface ConsultaServicioRegistro {
   correoEnviado: boolean;
 }
 
-type PestanaServiciosPanel = 'catalogo' | 'categorias' | 'marca' | 'consultas';
+type PestanaServiciosPanel = 'catalogo' | 'categorias' | 'marca' | 'faq' | 'consultas';
 type SubPestanaEditor = 'general' | 'cliente' | 'interna';
 type FiltroCategoria = 'todas' | CategoriaServicioEstudio;
 type FiltroEstadoServicio = 'todos' | 'visibles' | 'pausados' | 'vencidos' | 'agotados';
@@ -1261,6 +1268,18 @@ export const ConsultasServiciosPanelView: React.FC<
             </button>
             <button
               type="button"
+              onClick={() => setPestana('faq')}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-[3px] text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors flex-1 sm:flex-none ${
+                pestana === 'faq'
+                  ? 'bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)]'
+                  : 'text-[var(--color-texto-oscuro-suave)] hover:text-[var(--color-texto-oscuro)]'
+              }`}
+            >
+              <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              FAQ
+            </button>
+            <button
+              type="button"
               onClick={() => setPestana('consultas')}
               className={`px-2.5 sm:px-3 py-1.5 rounded-[3px] text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors flex-1 sm:flex-none ${
                 pestana === 'consultas'
@@ -1276,13 +1295,13 @@ export const ConsultasServiciosPanelView: React.FC<
       </div>
 
       {/* Avisos de estado */}
-      {pestana !== 'consultas' && errorCatalogo && (
+      {pestana !== 'consultas' && pestana !== 'faq' && errorCatalogo && (
         <div className="p-3.5 bg-[var(--color-error-fondo)] border border-[var(--color-error-borde)] rounded-[4px] text-xs text-[var(--color-error)] flex items-start gap-2">
           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{errorCatalogo}</span>
         </div>
       )}
-      {pestana !== 'consultas' && avisoCatalogo && (
+      {pestana !== 'consultas' && pestana !== 'faq' && avisoCatalogo && (
         <div className="p-3 bg-[var(--color-exito-fondo)] border border-[var(--color-exito-borde)] rounded-[4px] text-xs text-[var(--color-exito)] flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{avisoCatalogo}</span>
@@ -1290,7 +1309,7 @@ export const ConsultasServiciosPanelView: React.FC<
       )}
 
       {/* Barra fija de cambios sin guardar */}
-      {pestana !== 'consultas' && hayCambiosSinGuardar && (
+      {pestana !== 'consultas' && pestana !== 'faq' && hayCambiosSinGuardar && (
         <div className="sticky top-2 z-20 rounded-[5px] border border-[var(--color-acento)]/70 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] px-4 py-2.5 shadow-[0_10px_24px_rgba(0,0,0,0.38)] flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-medium text-[var(--color-acento-suave)]">
             Tienes cambios sin guardar en el catálogo.
@@ -2908,6 +2927,11 @@ export const ConsultasServiciosPanelView: React.FC<
             </div>
           </div>
         </div>
+      ) : pestana === 'faq' ? (
+        /* PESTAÑA FAQ: Gestión de preguntas frecuentes (colección Firestore preguntas_frecuentes) */
+        <Suspense fallback={<LazyViewFallback variant="card" />}>
+          <FaqPanel estudioId={SERVICIOS_ESTUDIO_PRINCIPAL_ID} />
+        </Suspense>
       ) : (
         /* PESTAÑA 4: Embudo de consultas con estados, notas privadas, WhatsApp y conversión en 1 clic */
         <div className="space-y-4">

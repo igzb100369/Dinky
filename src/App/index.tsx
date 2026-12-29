@@ -27,6 +27,12 @@ const FormularioPublicoView = React.lazy(() =>
   })),
 );
 
+const FaqPublicoView = React.lazy(() =>
+  import('../components/FaqPublicoView').then((m) => ({
+    default: m.FaqPublicoView,
+  })),
+);
+
 export default function App() {
   const [invitacionCodigo, setInvitacionCodigo] = useState<string>(() =>
     leerCodigoInvitacionUrl(),
@@ -38,6 +44,7 @@ export default function App() {
     const hash = window.location.hash;
     if (hash === '#privacidad') return 'privacidad';
     if (hash === '#terminos') return 'terminos';
+    if (hash === '#faq') return 'faq';
     if (invitado) return 'publico';
     return hash === '#tatuador' ? 'tatuador' : 'publico';
   };
@@ -103,6 +110,11 @@ export default function App() {
     setNivel('publico');
   };
 
+  const irAFaq = () => {
+    window.location.hash = '#faq';
+    setNivel('faq');
+  };
+
   const irALegal = (tipo: 'privacidad' | 'terminos') => {
     if (nivel === 'publico' || nivel === 'tatuador') {
       nivelAnteriorRef.current = nivel;
@@ -124,6 +136,7 @@ export default function App() {
       !esUrlEnModoInvitado() &&
       window.location.hash !== '#privacidad' &&
       window.location.hash !== '#terminos' &&
+      window.location.hash !== '#faq' &&
       debeMostrarIntroPrimeraVez(),
   );
 
@@ -134,7 +147,8 @@ export default function App() {
           {mostrarIntroInicial &&
             !modoInvitado &&
             nivel !== 'privacidad' &&
-            nivel !== 'terminos' && (
+            nivel !== 'terminos' &&
+            nivel !== 'faq' && (
               <IntroPrimeraVezOverlay
                 key="dinky-intro-primera-vez"
                 onEntrar={() => setMostrarIntroInicial(false)}
@@ -154,6 +168,21 @@ export default function App() {
                 onVolver={volverDeLegal}
                 onCambiarTipo={irALegal}
               />
+            ) : nivel === 'faq' ? (
+              <Suspense
+                fallback={
+                  <LazyViewFallback
+                    variant="page"
+                    labelKey="faq.loading"
+                  />
+                }
+              >
+                <FaqPublicoView
+                  onVolverInicio={irAPublico}
+                  onIrAAccesoTatuador={irATatuador}
+                  ocultarAccesoTatuador={modoInvitado}
+                />
+              </Suspense>
             ) : nivel === 'publico' || modoInvitado ? (
               <Suspense
                 fallback={
@@ -165,6 +194,7 @@ export default function App() {
               >
                 <FormularioPublicoView
                   onIrAAccesoTatuador={irATatuador}
+                  onIrAFaq={irAFaq}
                   invitacionCodigoInicial={invitacionCodigo}
                   esModoInvitado={modoInvitado}
                 />

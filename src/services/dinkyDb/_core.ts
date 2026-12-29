@@ -1183,6 +1183,48 @@ export function sanitizarCamposOperativosSesion(
         ? s.Firma_tatuador
         : '';
   }
+  if (Array.isArray(s.Material_planeado)) {
+    out.Material_planeado = sanitizarMaterialUsado(s.Material_planeado);
+  }
+  if (Array.isArray(s.Merma_resumen)) {
+    out.Merma_resumen = sanitizarMermaResumen(s.Merma_resumen);
+  }
+  if (typeof s.Hora_inicio_real === 'string') {
+    out.Hora_inicio_real = recortar(
+      s.Hora_inicio_real,
+      BLUEPRINT_LIMITS.sesion.Hora_inicio_real,
+    );
+  }
+  if (typeof s.Hora_cierre_real === 'string') {
+    out.Hora_cierre_real = recortar(
+      s.Hora_cierre_real,
+      BLUEPRINT_LIMITS.sesion.Hora_cierre_real,
+    );
+  }
+  if (s.Duracion_real_min !== undefined) {
+    if (s.Duracion_real_min === null) {
+      out.Duracion_real_min = null;
+    } else if (typeof s.Duracion_real_min === 'number' && Number.isFinite(s.Duracion_real_min)) {
+      out.Duracion_real_min = Math.max(
+        0,
+        Math.min(BLUEPRINT_LIMITS.sesion.maxDuracionRealMin, Math.round(s.Duracion_real_min)),
+      );
+    }
+  }
+  if (typeof s.Resultado_diseno === 'string') {
+    const r = s.Resultado_diseno.trim();
+    out.Resultado_diseno =
+      r === 'Aprobado' || r === 'Pendiente de retoque' ? r : '';
+  }
+  if (s.Necesita_retoque === null || typeof s.Necesita_retoque === 'boolean') {
+    out.Necesita_retoque = s.Necesita_retoque;
+  }
+  if (typeof s.Nota_cliente_cierre === 'string') {
+    out.Nota_cliente_cierre = recortar(
+      s.Nota_cliente_cierre,
+      BLUEPRINT_LIMITS.sesion.Nota_cliente_cierre,
+    );
+  }
   return out;
 }
 
@@ -1205,6 +1247,57 @@ export function sanitizarMaterialUsado(
       : 'Unidad';
     resultado.push({ item_id: itemId, cantidad, unidad });
     if (resultado.length >= lim.maxMaterialUsadoItems) break;
+  }
+  return resultado;
+}
+
+export function sanitizarMermaResumen(
+  lista?: Array<{
+    item_id?: string;
+    unidad?: string;
+    planeado?: number;
+    usado?: number;
+    merma?: number;
+  }>,
+): Array<{
+  item_id: string;
+  unidad: UnidadInventario;
+  planeado: number;
+  usado: number;
+  merma: number;
+}> {
+  if (!Array.isArray(lista) || lista.length === 0) return [];
+  const lim = BLUEPRINT_LIMITS.sesion;
+  const maxCant = lim.maxMaterialUsadoCantidad;
+  const resultado: Array<{
+    item_id: string;
+    unidad: UnidadInventario;
+    planeado: number;
+    usado: number;
+    merma: number;
+  }> = [];
+  for (const raw of lista) {
+    if (!raw || typeof raw !== 'object') continue;
+    const itemId = recortar(
+      String(raw.item_id ?? ''),
+      BLUEPRINT_LIMITS.inventarioItem.ID_item,
+    );
+    if (!itemId || !BLUEPRINT_LIMITS.ID_PATTERN.test(itemId)) continue;
+    const planeadoNum = Number(raw.planeado);
+    const usadoNum = Number(raw.usado);
+    if (!Number.isFinite(planeadoNum) || planeadoNum < 0) continue;
+    if (!Number.isFinite(usadoNum) || usadoNum < 0) continue;
+    const planeado = Math.round(Math.min(planeadoNum, maxCant) * 10000) / 10000;
+    const usado = Math.round(Math.min(usadoNum, maxCant) * 10000) / 10000;
+    const merma = Math.round((usado - planeado) * 10000) / 10000;
+    const unidadRaw = String(raw.unidad ?? '').trim();
+    const unidad: UnidadInventario = (
+      UNIDADES_INVENTARIO as readonly string[]
+    ).includes(unidadRaw)
+      ? (unidadRaw as UnidadInventario)
+      : 'Unidad';
+    resultado.push({ item_id: itemId, unidad, planeado, usado, merma });
+    if (resultado.length >= lim.maxMermaItems) break;
   }
   return resultado;
 }

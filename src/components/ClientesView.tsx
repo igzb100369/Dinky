@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ChevronDown,
+  ChevronUp,
   Download,
   Edit3,
   Plus,
@@ -50,6 +52,7 @@ import {
   MetalBadge,
 } from './DinkyMotifs';
 import { TelefonoInput } from './TelefonoInput';
+import { FasesClienteCard } from './FasesClienteCard';
 
 interface ClientesViewProps {
   clientes: Cliente[];
@@ -173,12 +176,13 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
   onLimpiarClienteSeleccionadoInicial,
   codigoPais = CODIGO_PAIS_POR_DEFECTO,
 }) => {
-  useTranslation();
+  const { t } = useTranslation();
   const [busqueda, setBusqueda] = useState('');
   const [filtroArquetipo, setFiltroArquetipo] = useState<string>('TODOS');
   const [soloRitualRecurrente, setSoloRitualRecurrente] = useState(false);
   const [clienteActivoId, setClienteActivoId] = useState<string | null>(null);
   const fichaClienteRef = useRef<HTMLDivElement | null>(null);
+  const [fichaCompletaAbierta, setFichaCompletaAbierta] = useState(false);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [modoEdicion, setModoEdicion] = useState(false);
   const [form, setForm] = useState<ClienteFormState>(crearEstadoInicial);
@@ -949,6 +953,36 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               </div>
             </div>
 
+            <FasesClienteCard
+              cliente={clienteActivo}
+              sesiones={sesionesClienteActivo}
+              onEditarCliente={abrirEditarCliente}
+              onSeleccionarSesion={onSeleccionarSesion}
+              onNuevaSesionParaCliente={onNuevaSesionParaCliente}
+            />
+
+            <div className="border-t border-[var(--color-texto-oscuro)]/15 pt-4">
+              <button
+                type="button"
+                onClick={() => setFichaCompletaAbierta((v) => !v)}
+                aria-expanded={fichaCompletaAbierta}
+                className="w-full min-h-[38px] px-3 py-2 rounded-[4px] border border-[var(--color-texto-oscuro)]/20 bg-[var(--color-papel-claro)]/75 hover:bg-[var(--color-papel)] text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro)] flex items-center justify-between gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento-secundario)]"
+              >
+                <span>
+                  {fichaCompletaAbierta
+                    ? t('flujo.fichaOcultar')
+                    : t('flujo.fichaMostrar')}
+                </span>
+                {fichaCompletaAbierta ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+
+            {fichaCompletaAbierta && (
+            <>
             <div className="space-y-5">
               <div className="grid grid-cols-2 gap-4 text-xs pb-4 border-b border-[var(--color-texto-oscuro)]/15">
                 <div>
@@ -1316,55 +1350,9 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                   </div>
                 )}
               </section>
-
-              <section className="border-t border-[var(--color-texto-oscuro)]/12 pt-4 space-y-2.5">
-                <h3 className="text-xs font-heading uppercase tracking-wider font-semibold text-[var(--color-texto-oscuro-suave)]">
-                  Sesiones registradas ({sesionesClienteActivo.length})
-                </h3>
-
-                {sesionesClienteActivo.length === 0 ? (
-                  <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
-                    Este cliente aún no tiene sesiones registradas.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[var(--color-texto-oscuro)]/15 border border-[var(--color-texto-oscuro)]/20 rounded-[4px] bg-[var(--color-papel-claro)]/60">
-                    {sesionesClienteActivo.map((s, idx) => (
-                      <button
-                        key={s.ID_sesion}
-                        type="button"
-                        onClick={() => onSeleccionarSesion(s.ID_sesion)}
-                        className="w-full text-left px-3.5 py-2.5 hover:bg-[var(--color-papel)]/70 transition-colors flex items-center justify-between gap-3"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium text-[var(--color-texto-oscuro)] truncate">
-                            <span className="font-mono text-xs text-[var(--color-texto-oscuro-suave)] mr-1.5 tabular-nums">
-                              #{idx + 1}
-                            </span>
-                            <span
-                              className={
-                                s.Arquetipo && s.Arquetipo !== 'No definido'
-                                  ? 'text-[var(--color-acento-secundario)] font-semibold'
-                                  : 'text-[var(--color-texto-oscuro-suave)]'
-                              }
-                            >
-                              {s.Arquetipo || 'No definido'}
-                            </span>
-                            {' · '}
-                            {s.Zona || 'Zona sin definir'}
-                          </div>
-                          <div className="text-xs font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums mt-0.5">
-                            {s.Fecha_sesión || 'Sin fecha'} · {s.Estado} · {s.ID_sesion}
-                          </div>
-                        </div>
-                        <span className="text-xs font-medium text-[var(--color-acento-secundario)] whitespace-nowrap shrink-0">
-                          Ver detalle
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </section>
             </div>
+            </>
+            )}
           </div>
         )}
       </div>

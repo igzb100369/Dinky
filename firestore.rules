@@ -493,13 +493,16 @@ service cloud.firestore {
         'Recordatorio_48h_estado', 'Recordatorio_48h_para', 'Recordatorio_48h_enviado_at',
         'Artista_ID', 'Google_calendar_event_id', 'Material_usado',
         'Pendiente_consulta', 'Firma_cliente', 'Firma_tutor', 'Firma_tatuador',
-        'Invitacion_codigo'
+        'Invitacion_codigo',
+        'Material_planeado', 'Merma_resumen',
+        'Hora_inicio_real', 'Hora_cierre_real', 'Duracion_real_min',
+        'Resultado_diseno', 'Necesita_retoque', 'Nota_cliente_cierre'
       ]) &&
       isValidId(data.ID_sesion) &&
       isValidId(data.Cliente_ID) &&
       isValidCorreoKey(data.Correo_cliente) &&
       data.Estado in ['Pendiente', 'Confirmada', 'En proceso', 'Finalizada', 'Cancelada'] &&
-      data.Tipo_monto in ['', 'Fijo', 'Por sesión', 'A convenir', 'Permuta', 'Seña + saldo'] &&
+      (!('Tipo_monto' in data) || data.Tipo_monto in ['', 'Fijo', 'Por sesión', 'A convenir', 'Permuta', 'Seña + saldo']) &&
       (!('Fecha_sesión' in data) || isStringWithMax(data['Fecha_sesión'], 64)) &&
       (!('Notas_pago' in data) || isStringWithMax(data.Notas_pago, 500)) &&
       (!('Presupuesto_cliente' in data) || isStringWithMax(data.Presupuesto_cliente, 80)) &&
@@ -551,7 +554,10 @@ service cloud.firestore {
         'Recordatorio_48h_estado', 'Recordatorio_48h_para', 'Recordatorio_48h_enviado_at',
         'Artista_ID', 'Google_calendar_event_id', 'Material_usado',
         'Pendiente_consulta', 'Firma_cliente', 'Firma_tutor', 'Firma_tatuador',
-        'Invitacion_codigo'
+        'Invitacion_codigo',
+        'Material_planeado', 'Merma_resumen',
+        'Hora_inicio_real', 'Hora_cierre_real', 'Duracion_real_min',
+        'Resultado_diseno', 'Necesita_retoque', 'Nota_cliente_cierre'
       ]) &&
       isValidId(data.ID_sesion) &&
       isValidId(data.Cliente_ID) &&
@@ -626,7 +632,15 @@ service cloud.firestore {
         (!('Material_usado' in data) || isValidMaterialUsadoList(data.Material_usado)) &&
         (!('Firma_cliente' in data) || isValidDataImageOrUrl(data.Firma_cliente, 150000)) &&
         (!('Firma_tutor' in data) || isValidDataImageOrUrl(data.Firma_tutor, 150000)) &&
-        (!('Firma_tatuador' in data) || isValidDataImageOrUrl(data.Firma_tatuador, 150000));
+        (!('Firma_tatuador' in data) || isValidDataImageOrUrl(data.Firma_tatuador, 150000)) &&
+        (!('Material_planeado' in data) || isValidMaterialUsadoList(data.Material_planeado)) &&
+        (!('Merma_resumen' in data) || isValidMermaList(data.Merma_resumen)) &&
+        (!('Hora_inicio_real' in data) || isStringWithMax(data.Hora_inicio_real, 64)) &&
+        (!('Hora_cierre_real' in data) || isStringWithMax(data.Hora_cierre_real, 64)) &&
+        (!('Duracion_real_min' in data) || data.Duracion_real_min == null || (data.Duracion_real_min is int && data.Duracion_real_min >= 0 && data.Duracion_real_min <= 1440)) &&
+        (!('Resultado_diseno' in data) || data.Resultado_diseno in ['', 'Aprobado', 'Pendiente de retoque']) &&
+        (!('Necesita_retoque' in data) || data.Necesita_retoque == null || data.Necesita_retoque is bool) &&
+        (!('Nota_cliente_cierre' in data) || isStringWithMax(data.Nota_cliente_cierre, 1000));
     }
 
     function isValidMaterialUsadoItem(m) {
@@ -635,7 +649,7 @@ service cloud.firestore {
         m.keys().hasOnly(['item_id', 'cantidad', 'unidad']) &&
         isValidId(m.item_id) &&
         m.cantidad is number && m.cantidad >= 0 && m.cantidad <= 1000000 &&
-        m.unidad in ['ml', 'Unidad', 'Par', 'Caja'];
+        m.unidad in ['Unidad', 'Caja', 'Botella', 'ml', 'Rollo', 'Par', 'Hoja', 'Set', 'Otro'];
     }
 
     function isValidMaterialUsadoList(lista) {
@@ -644,6 +658,26 @@ service cloud.firestore {
         (lista.size() == 0 || (
           isValidMaterialUsadoItem(lista[0]) &&
           isValidMaterialUsadoItem(lista[lista.size() - 1])
+        ));
+    }
+
+    function isValidMermaItem(m) {
+      return m is map &&
+        m.keys().hasAll(['item_id', 'unidad', 'planeado', 'usado', 'merma']) &&
+        m.keys().hasOnly(['item_id', 'unidad', 'planeado', 'usado', 'merma']) &&
+        isValidId(m.item_id) &&
+        m.unidad in ['Unidad', 'Caja', 'Botella', 'ml', 'Rollo', 'Par', 'Hoja', 'Set', 'Otro'] &&
+        m.planeado is number && m.planeado >= 0 && m.planeado <= 1000000 &&
+        m.usado is number && m.usado >= 0 && m.usado <= 1000000 &&
+        m.merma is number && m.merma >= -1000000 && m.merma <= 1000000;
+    }
+
+    function isValidMermaList(lista) {
+      return lista is list &&
+        lista.size() <= 40 &&
+        (lista.size() == 0 || (
+          isValidMermaItem(lista[0]) &&
+          isValidMermaItem(lista[lista.size() - 1])
         ));
     }
 
@@ -656,7 +690,10 @@ service cloud.firestore {
         'Curacion_limpieza', 'Curacion_crema', 'Curacion_proteccion', 'Fecha_retoque', 'Curacion_notas',
         'Recordatorio_48h_estado', 'Recordatorio_48h_para', 'Recordatorio_48h_enviado_at',
         'Artista_ID', 'Google_calendar_event_id', 'Material_usado',
-        'Firma_cliente', 'Firma_tutor', 'Firma_tatuador'
+        'Firma_cliente', 'Firma_tutor', 'Firma_tatuador',
+        'Material_planeado', 'Merma_resumen',
+        'Hora_inicio_real', 'Hora_cierre_real', 'Duracion_real_min',
+        'Resultado_diseno', 'Necesita_retoque', 'Nota_cliente_cierre'
       ]);
     }
 
@@ -885,7 +922,9 @@ service cloud.firestore {
         isValidBloqueII(data.Bloque_II) &&
         isValidBloqueIII(data.Bloque_III) &&
         isValidBloqueIV(data.Bloque_IV) &&
-        (!('Matiz_III' in data) || data.Matiz_III == '') &&
+        // Tarea C: el flujo público permite enviar un matiz opcional en Bloque III (máx. 40 chars).
+        // Antes exigía '' estricto, lo que rechazaba todo el writeBatch (clientes/sesiones/correos_unicos).
+        (!('Matiz_III' in data) || isStringWithMax(data.Matiz_III, 40)) &&
         (!('Consistencia_peso' in data) || data.Consistencia_peso == '') &&
         (!('Consistencia_ritmo' in data) || data.Consistencia_ritmo == '') &&
         (!('Consistencia_vacio' in data) || data.Consistencia_vacio == '') &&
@@ -1166,7 +1205,11 @@ service cloud.firestore {
           'Consistencia_peso', 'Consistencia_ritmo', 'Consistencia_vacio', 'Consistencia_puntaje',
           'Piezas', 'Historial_estados', 'Notas_internas',
           'Artista_ID', 'Google_calendar_event_id', 'Material_usado',
-          'Pendiente_consulta', 'Firma_cliente', 'Firma_tutor', 'Firma_tatuador'
+          'Pendiente_consulta', 'Firma_cliente', 'Firma_tutor', 'Firma_tatuador',
+          'Invitacion_codigo',
+          'Material_planeado', 'Merma_resumen',
+          'Hora_inicio_real', 'Hora_cierre_real', 'Duracion_real_min',
+          'Resultado_diseno', 'Necesita_retoque', 'Nota_cliente_cierre'
         ] : [
           'Correo_cliente', 'Fecha_sesión', 'Hora_sesión', 'Duracion_estimada', 'Horas_estimadas',
           'Bloque_I', 'Bloque_II', 'Bloque_III', 'Bloque_IV',
@@ -1185,7 +1228,10 @@ service cloud.firestore {
           'Consistencia_peso', 'Consistencia_ritmo', 'Consistencia_vacio', 'Consistencia_puntaje',
           'Piezas', 'Historial_estados', 'Notas_internas',
           'Google_calendar_event_id', 'Material_usado',
-          'Pendiente_consulta', 'Firma_cliente', 'Firma_tutor', 'Firma_tatuador'
+          'Pendiente_consulta', 'Firma_cliente', 'Firma_tutor', 'Firma_tatuador',
+          'Material_planeado', 'Merma_resumen',
+          'Hora_inicio_real', 'Hora_cierre_real', 'Duracion_real_min',
+          'Resultado_diseno', 'Necesita_retoque', 'Nota_cliente_cierre'
         ]
       );
     }
@@ -1318,6 +1364,10 @@ service cloud.firestore {
     }
 
     // Proyección pública sin PII para enlaces/QR de invitación por artista o estudio
+    // Tarea C: el dueño del estudio (isStudioOwner) puede reasignar/limpiar Artista_ID
+    // al guardar perfiles_invitacion/dinky u otros enlaces (p. ej. si el doc previo tenía
+    // otro Artista_ID). Para artistas regulares (no dueños) Artista_ID sigue siendo inmutable
+    // y acotado estrictamente a su propio UID.
     match /perfiles_invitacion/{invitacionCodigo} {
       allow get: if isValidInvitacionCodigo(invitacionCodigo);
       allow list: if isStudioOwner();
@@ -1328,19 +1378,33 @@ service cloud.firestore {
         );
       allow update: if isValidInvitacionCodigo(invitacionCodigo) &&
         isValidPerfilInvitacion(incoming(), invitacionCodigo) &&
-        incoming().Codigo == existing().Codigo &&
-        incoming().Artista_ID == existing().Artista_ID &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'Nombre_publico', 'Nombre_estudio', 'WhatsApp_publico',
-          'Correo_publico', 'Instagram', 'Portafolio_url',
-          'Especialidad_publica', 'Bio_publica', 'Ubicacion_publica',
-          'Estilos_trabaja', 'Estilos_no_trabaja', 'Modalidades_servicio', 'Condiciones_publicas',
-          'Fotos_portafolio', 'Etiquetas_portafolio',
-          'Estado_laboral', 'Dias_activos', 'Hora_inicio', 'Hora_fin',
-          'Activo', 'Actualizado_en'
-        ]) && (
-          isStudioOwner() ||
-          (isActiveArtista() && existing().Artista_ID == request.auth.uid)
+        incoming().Codigo == existing().Codigo && (
+          (
+            isStudioOwner() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'Artista_ID', 'Nombre_publico', 'Nombre_estudio', 'WhatsApp_publico',
+              'Correo_publico', 'Instagram', 'Portafolio_url',
+              'Especialidad_publica', 'Bio_publica', 'Ubicacion_publica',
+              'Estilos_trabaja', 'Estilos_no_trabaja', 'Modalidades_servicio', 'Condiciones_publicas',
+              'Fotos_portafolio', 'Etiquetas_portafolio',
+              'Estado_laboral', 'Dias_activos', 'Hora_inicio', 'Hora_fin',
+              'Activo', 'Actualizado_en'
+            ])
+          ) ||
+          (
+            isActiveArtista() &&
+            existing().Artista_ID == request.auth.uid &&
+            incoming().Artista_ID == existing().Artista_ID &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'Nombre_publico', 'Nombre_estudio', 'WhatsApp_publico',
+              'Correo_publico', 'Instagram', 'Portafolio_url',
+              'Especialidad_publica', 'Bio_publica', 'Ubicacion_publica',
+              'Estilos_trabaja', 'Estilos_no_trabaja', 'Modalidades_servicio', 'Condiciones_publicas',
+              'Fotos_portafolio', 'Etiquetas_portafolio',
+              'Estado_laboral', 'Dias_activos', 'Hora_inicio', 'Hora_fin',
+              'Activo', 'Actualizado_en'
+            ])
+          )
         );
       allow delete: if isStudioOwner() && isValidInvitacionCodigo(invitacionCodigo);
     }
@@ -2513,6 +2577,40 @@ service cloud.firestore {
         (!('actualizadoEn' in data) || isStringWithMax(data.actualizadoEn, 64));
     }
 
+    function isValidPreguntaFrecuenteDoc(data, docId) {
+      return data.keys().hasAll(['id', 'titulo', 'respuesta', 'orden', 'activa', 'estudioId']) &&
+        data.keys().hasOnly([
+          'id', 'titulo', 'respuesta', 'categoria', 'orden', 'activa', 'estudioId', 'actualizadoEn'
+        ]) &&
+        isValidId(docId) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 64 &&
+        data.id.matches('^[a-zA-Z0-9_-]+$') &&
+        data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 200 &&
+        data.respuesta is string && data.respuesta.size() >= 1 && data.respuesta.size() <= 2500 &&
+        (!('categoria' in data) || isStringWithMax(data.categoria, 60)) &&
+        data.orden is number && data.orden >= 0 && data.orden <= 1000 &&
+        data.activa is bool &&
+        isValidId(data.estudioId) &&
+        docId == data.estudioId + '__' + data.id &&
+        (!('actualizadoEn' in data) || isStringWithMax(data.actualizadoEn, 64));
+    }
+
+    function isValidCostoOperativoDoc(data, estudioId) {
+      return data.keys().hasAll(['estudioId', 'costoMesaPorHora', 'manoDeObraPorHora', 'margenGanancia']) &&
+        data.keys().hasOnly([
+          'estudioId', 'costoMesaPorHora', 'manoDeObraPorHora',
+          'margenGanancia', 'sesionesMuestra', 'actualizadoEn'
+        ]) &&
+        isValidId(estudioId) &&
+        data.estudioId is string &&
+        data.estudioId == estudioId &&
+        data.costoMesaPorHora is number && data.costoMesaPorHora >= 0 && data.costoMesaPorHora <= 10000 &&
+        data.manoDeObraPorHora is number && data.manoDeObraPorHora >= 0 && data.manoDeObraPorHora <= 10000 &&
+        data.margenGanancia is number && data.margenGanancia >= 0 && data.margenGanancia <= 500 &&
+        (!('sesionesMuestra' in data) || (data.sesionesMuestra is number && data.sesionesMuestra >= 1 && data.sesionesMuestra <= 100)) &&
+        (!('actualizadoEn' in data) || isStringWithMax(data.actualizadoEn, 64));
+    }
+
     function isValidCategoriasServicioList(lista) {
       return lista is list &&
         lista.size() >= 1 &&
@@ -2773,6 +2871,54 @@ service cloud.firestore {
         ]) &&
         isServiciosEstudioOwner(existing().estudioId);
       allow delete: if isValidId(categoriaDocId) &&
+        isServiciosEstudioOwner(existing().estudioId);
+    }
+
+    // SECCIÓN 18: PREGUNTAS FRECUENTES / FAQ (/preguntas_frecuentes/{estudioId}__{id})
+    // Qué permite: lectura pública SOLO de preguntas con activa == true; gestión completa (crear, editar,
+    // reordenar, ocultar/mostrar, eliminar) exclusiva del estudio dueño (docId == estudioId + '__' + id).
+    // Por qué: mantiene aislamiento entre estudios y oculta borradores o preguntas desactivadas al portal público.
+    match /preguntas_frecuentes/{preguntaDocId} {
+      allow get: if isValidId(preguntaDocId) && (
+        resource.data.activa == true || isServiciosEstudioOwner(resource.data.estudioId)
+      );
+      allow list: if isStudioOwner() ||
+        resource.data.activa == true ||
+        (isActiveArtista() && resource.data.estudioId == request.auth.uid);
+      allow create: if isValidId(preguntaDocId) &&
+        isValidPreguntaFrecuenteDoc(incoming(), preguntaDocId) &&
+        isServiciosEstudioOwner(incoming().estudioId);
+      allow update: if isValidId(preguntaDocId) &&
+        isValidPreguntaFrecuenteDoc(incoming(), preguntaDocId) &&
+        incoming().estudioId == existing().estudioId &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'titulo', 'respuesta', 'categoria', 'orden', 'activa', 'actualizadoEn'
+        ]) &&
+        isServiciosEstudioOwner(existing().estudioId);
+      allow delete: if isValidId(preguntaDocId) &&
+        isServiciosEstudioOwner(existing().estudioId);
+    }
+
+    // SECCIÓN 19: COSTOS OPERATIVOS (/costos_operativos/{estudioId})
+    // Qué permite: lectura y escritura privadas exclusivamente del estudio dueño o artista dueño del UID.
+    // Por qué: protege márgenes, costos de mesa y mano de obra (datos financieros sensibles sin acceso público).
+    match /costos_operativos/{estudioId} {
+      allow get: if isValidId(estudioId) && isServiciosEstudioOwner(estudioId);
+      allow list: if isStudioOwner() ||
+        (isActiveArtista() && resource.data.estudioId == request.auth.uid);
+      allow create: if isValidId(estudioId) &&
+        isValidCostoOperativoDoc(incoming(), estudioId) &&
+        isServiciosEstudioOwner(estudioId);
+      allow update: if isValidId(estudioId) &&
+        isValidCostoOperativoDoc(incoming(), estudioId) &&
+        incoming().estudioId == existing().estudioId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'costoMesaPorHora', 'manoDeObraPorHora', 'margenGanancia',
+          'sesionesMuestra', 'actualizadoEn'
+        ]) &&
+        isServiciosEstudioOwner(existing().estudioId);
+      allow delete: if isValidId(estudioId) &&
         isServiciosEstudioOwner(existing().estudioId);
     }
   }

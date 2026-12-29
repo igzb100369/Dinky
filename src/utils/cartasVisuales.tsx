@@ -455,14 +455,14 @@ export const CartaRitualOpcion: React.FC<{
   return (
     <div
       className={`w-full h-full flex flex-col justify-between text-left border rounded-[8px] ${
-        compactoMovil ? 'p-2 sm:p-3.5 gap-1.5 sm:gap-3' : 'p-2.5 sm:p-3.5 gap-2 sm:gap-3'
+        compactoMovil ? 'p-1.5 sm:p-3.5 gap-1 sm:gap-3' : 'p-2.5 sm:p-3.5 gap-2 sm:gap-3'
       } transition-shadow select-none min-w-0 ${
         seleccionado
           ? 'border-[var(--color-acento-secundario)] bg-white text-[var(--color-texto-oscuro)] shadow-[0_14px_28px_rgba(158,42,43,0.24),0_0_20px_rgba(212,163,115,0.36)]'
           : 'border-[var(--color-tinta-acento-claro)]/35 bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro-suave)] shadow-[0_4px_10px_rgba(24,24,24,0.14)] hover:border-[var(--color-cobre)] hover:text-[var(--color-texto-oscuro)] hover:shadow-[0_10px_24px_rgba(200,125,85,0.28)]'
       }`}
     >
-      <div className={`${compactoMovil ? 'space-y-1.5 sm:space-y-3' : 'space-y-2 sm:space-y-3'} min-w-0`}>
+      <div className={`${compactoMovil ? 'space-y-1 sm:space-y-3' : 'space-y-2 sm:space-y-3'} min-w-0`}>
         {indicadorSuperior && (
           <div
             className={`flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 ${
@@ -486,7 +486,7 @@ export const CartaRitualOpcion: React.FC<{
             delayVolteoMs={delayVolteoMs}
             className={
               compactoMovil
-                ? 'h-[clamp(96px,17dvh,132px)] sm:h-auto w-auto sm:w-full max-w-full shrink-0 mx-auto aspect-[385/600]'
+                ? 'h-[clamp(80px,14dvh,120px)] sm:h-auto w-auto sm:w-full max-w-full shrink-0 mx-auto aspect-[385/600]'
                 : 'w-full max-w-[132px] sm:max-w-none mx-auto aspect-[385/600]'
             }
           />
@@ -502,7 +502,7 @@ export const CartaRitualOpcion: React.FC<{
           <div className="flex items-start justify-between gap-1.5">
             <span
               className={`font-display font-bold uppercase tracking-wide ${
-                compactoMovil ? 'text-[11px] sm:text-sm leading-tight sm:leading-snug' : 'text-xs sm:text-sm leading-snug'
+                compactoMovil ? 'text-[10.5px] sm:text-sm leading-tight sm:leading-snug' : 'text-xs sm:text-sm leading-snug'
               } text-[var(--color-texto-oscuro)]`}
             >
               {opcion}
@@ -521,7 +521,7 @@ export const CartaRitualOpcion: React.FC<{
             <p
               className={`${
                 compactoMovil
-                  ? 'text-[10px] sm:text-xs leading-[1.3] sm:leading-relaxed'
+                  ? 'text-[9.5px] sm:text-xs leading-[1.24] sm:leading-relaxed'
                   : 'text-[11px] sm:text-xs leading-snug sm:leading-relaxed'
               } text-[var(--color-texto-oscuro-suave)] break-words`}
             >

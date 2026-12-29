@@ -8,11 +8,14 @@ import {
   CalendarCheck,
   Clock,
   Link2,
+  Play,
   RefreshCw,
   Stethoscope,
   Users,
 } from 'lucide-react';
 import {
+  guardarHorarioArtista,
+  iniciarSesionReal,
   obtenerCapturasInvitadosUnaVez,
   obtenerDatosParaPanelOperativo,
   obtenerHorarioArtista,
@@ -54,8 +57,10 @@ import {
   EstadoMetalBadge,
   MetalBadge,
 } from './DinkyMotifs';
+import { calcularFaltantesSesion } from '../utils/flujoCliente';
 import { HorarioRelojWidget } from './HorarioRelojWidget';
 import { InvitacionQrCard } from './InvitacionQrCard';
+import { ModoSesionModal } from './ModoSesionModal';
 import { RecordatoriosLista } from './RecordatoriosView';
 
 function capitalizarPrimera(texto: string): string {
@@ -99,7 +104,7 @@ export const HoyView: React.FC<HoyViewProps> = ({
   perfilEstudio = null,
   artistas = [],
 }) => {
-  const { regionLocale } = useTranslation();
+  const { t, regionLocale } = useTranslation();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [sesiones, setSesiones] = useState<Sesion[]>([]);
   const [capturas, setCapturas] = useState<CapturaInvitado[]>([]);
@@ -110,6 +115,9 @@ export const HoyView: React.FC<HoyViewProps> = ({
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [calculadoEn, setCalculadoEn] = useState<Date>(() => new Date());
+  const [sesionModoId, setSesionModoId] = useState<string | null>(null);
+  const [iniciandoSesionId, setIniciandoSesionId] = useState<string | null>(null);
+  const [avisoModoSesion, setAvisoModoSesion] = useState<string | null>(null);
 
   const uidPropio = perfilActual?.uid?.trim() ?? '';
   const handleEstadoEnlaceChange = useCallback((activo: boolean) => {
@@ -250,6 +258,85 @@ export const HoyView: React.FC<HoyViewProps> = ({
   const citasHoyPendientes = useMemo(
     () => citasHoyActivas.filter((s) => s.Estado === 'Pendiente').length,
     [citasHoyActivas],
+  );
+
+  const sesionDestacadaHoy = useMemo(() => {
+    return (
+      citasHoyActivas.find((s) => s.Estado === 'En proceso') ??
+      citasHoyActivas.find(
+        (s) => s.Estado === 'Confirmada' || s.Estado === 'Pendiente',
+      ) ??
+      null
+    );
+  }, [citasHoyActivas]);
+
+  const sesionEnModo = useMemo(
+    () => (sesionModoId ? sesiones.find((s) => s.ID_sesion === sesionModoId) ?? null : null),
+    [sesionModoId, sesiones],
+  );
+
+  const actualizarEstadoLaboralBestEffort = useCallback(
+    async (nuevoEstado: 'activo' | 'en_sesion') => {
+      if (!uidPropio || !horarioArtista) return;
+      try {
+        const actualizado = await guardarHorarioArtista({
+          ...horarioArtista,
+          Artista_ID: uidPropio,
+          Estado_laboral: nuevoEstado,
+        });
+        setHorarioArtista(actualizado);
+      } catch {
+        // Mejor esfuerzo: no bloquear el flujo de sesión
+      }
+    },
+    [uidPropio, horarioArtista],
+  );
+
+  const handleEmpezarOContinuarSesion = useCallback(
+    async (sesion: Sesion) => {
+      setAvisoModoSesion(null);
+      if (sesion.Estado === 'En proceso') {
+        setSesionModoId(sesion.ID_sesion);
+        return;
+      }
+      setIniciandoSesionId(sesion.ID_sesion);
+      try {
+        const res = await iniciarSesionReal(sesion);
+        setSesiones((prev) =>
+          prev.map((item) =>
+            item.ID_sesion === sesion.ID_sesion ? { ...item, ...res } : item,
+          ),
+        );
+        void actualizarEstadoLaboralBestEffort('en_sesion');
+        setSesionModoId(sesion.ID_sesion);
+      } catch (err) {
+        setError(
+          extraerMensajeError(
+            err,
+            'No se pudo iniciar la sesión. Intenta de nuevo.',
+          ),
+        );
+      } finally {
+        setIniciandoSesionId(null);
+      }
+    },
+    [actualizarEstadoLaboralBestEffort],
+  );
+
+  const handleSesionCerradaDesdeModo = useCallback(
+    (sesionActualizada: Sesion) => {
+      setSesiones((prev) =>
+        prev.map((item) =>
+          item.ID_sesion === sesionActualizada.ID_sesion
+            ? sesionActualizada
+            : item,
+        ),
+      );
+      setSesionModoId(null);
+      setAvisoModoSesion(t('flujo.modo.cerradoOk'));
+      void actualizarEstadoLaboralBestEffort('activo');
+    },
+    [actualizarEstadoLaboralBestEffort, t],
   );
 
   const ingresosDia = useMemo(
@@ -676,6 +763,52 @@ export const HoyView: React.FC<HoyViewProps> = ({
               </span>
             </div>
 
+            {avisoModoSesion && (
+              <div
+                role="status"
+                className="p-3 rounded-[4px] border border-[var(--color-exito-borde)] bg-[var(--color-exito-fondo)] text-xs text-[var(--color-exito)] font-medium"
+              >
+                {avisoModoSesion}
+              </div>
+            )}
+
+            {!cargando && sesionDestacadaHoy && (() => {
+              const cliDest = buscarClienteDeSesion(sesionDestacadaHoy, mapaClientes);
+              const nombreDest = cliDest?.Nombre || sesionDestacadaHoy.Correo_cliente;
+              const faltantesDest = calcularFaltantesSesion(sesionDestacadaHoy, cliDest);
+              const enProceso = sesionDestacadaHoy.Estado === 'En proceso';
+              return (
+                <div className="p-3.5 rounded-[4px] border border-[var(--color-acento-secundario)]/40 bg-[var(--color-papel-claro)]/85 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-sm font-semibold text-[var(--color-texto-oscuro)]">
+                      {t('flujo.hoyBanner', { nombre: nombreDest })}
+                    </p>
+                    <p className="text-[11px] font-mono text-[var(--color-texto-oscuro-suave)] tabular-nums">
+                      {extraerHoraDeSesion(sesionDestacadaHoy)} · {sesionDestacadaHoy.Estado} · {sesionDestacadaHoy.ID_sesion}
+                    </p>
+                    {faltantesDest.length > 0 && (
+                      <p className="text-[11px] text-[var(--color-advertencia)]">
+                        {t('flujo.faltan', { items: faltantesDest.join(', ') })}
+                      </p>
+                    )}
+                  </div>
+                  <DinkyMotionButton
+                    type="button"
+                    disabled={iniciandoSesionId === sesionDestacadaHoy.ID_sesion}
+                    onClick={() => void handleEmpezarOContinuarSesion(sesionDestacadaHoy)}
+                    className="shrink-0 min-h-[38px] px-4 py-2 text-xs font-semibold rounded-[4px] bg-[var(--color-acento-secundario)] text-[var(--color-texto-claro)] hover:bg-[var(--color-acento-secundario-oscuro)] inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {enProceso
+                        ? t('flujo.btn.continuarSesion')
+                        : t('flujo.btn.empezarSesion')}
+                    </span>
+                  </DinkyMotionButton>
+                </div>
+              );
+            })()}
+
             {cargando ? (
               <div className="space-y-2.5">
                 <div className="h-12 bg-[var(--color-papel-claro)] rounded-[4px] animate-pulse" />
@@ -694,45 +827,71 @@ export const HoyView: React.FC<HoyViewProps> = ({
                     <tr className="border-b border-[var(--color-texto-oscuro)]/15 text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
                       <th className="py-2 pr-3 whitespace-nowrap">Hora</th>
                       <th className="py-2 pr-3 whitespace-nowrap">Cliente</th>
-                      <th className="py-2 pr-3 whitespace-nowrap">Zona</th>
                       <th className="py-2 pr-3 whitespace-nowrap">Estado</th>
-                      <th className="py-2 text-right whitespace-nowrap">Detalle</th>
+                      <th className="py-2 text-right whitespace-nowrap">Acción</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-texto-oscuro)]/12 text-xs sm:text-sm">
                     {citasHoy.map((s) => {
                       const cli = buscarClienteDeSesion(s, mapaClientes);
+                      const faltantes =
+                        s.Estado !== 'Cancelada'
+                          ? calcularFaltantesSesion(s, cli)
+                          : [];
+                      const puedeIniciar =
+                        s.Estado === 'Pendiente' ||
+                        s.Estado === 'Confirmada' ||
+                        s.Estado === 'En proceso';
                       return (
                         <tr
                           key={s.ID_sesion}
-                          className="hover:bg-[var(--color-papel-claro)]/70 transition-colors"
+                          className="hover:bg-[var(--color-papel-claro)]/70 transition-colors align-top"
                         >
                           <td className="py-3 pr-3 font-mono text-xs tabular-nums text-[var(--color-texto-oscuro-suave)] whitespace-nowrap">
                             {extraerHoraDeSesion(s)}
                           </td>
-                          <td className="py-3 pr-3 min-w-[140px]">
-                            <div className="font-medium text-[var(--color-texto-oscuro)] truncate max-w-[200px]">
+                          <td className="py-3 pr-3 min-w-[160px]">
+                            <div className="font-medium text-[var(--color-texto-oscuro)] truncate max-w-[210px]">
                               {cli?.Nombre || s.Correo_cliente}
                             </div>
                             <div className="font-mono text-[11px] text-[var(--color-texto-oscuro-suave)] tabular-nums">
-                              {s.ID_sesion}
+                              {s.ID_sesion} · {s.Zona || 'Por definir'}
                             </div>
-                          </td>
-                          <td className="py-3 pr-3 text-[var(--color-texto-oscuro)]">
-                            {s.Zona || 'Por definir'}
+                            {faltantes.length > 0 && (
+                              <div className="text-[11px] text-[var(--color-advertencia)] mt-0.5 leading-snug">
+                                {t('flujo.faltan', { items: faltantes.join(', ') })}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 pr-3 whitespace-nowrap">
                             <EstadoMetalBadge estado={s.Estado} />
                           </td>
                           <td className="py-3 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => onVerDetalleSesion(s.ID_sesion)}
-                              className="text-xs font-medium text-[var(--color-acento-secundario)] hover:underline inline-flex items-center gap-1"
-                            >
-                              Ver detalle
-                              <ArrowRight className="w-3 h-3" aria-hidden="true" />
-                            </button>
+                            <div className="inline-flex flex-col items-end gap-1.5">
+                              {puedeIniciar && (
+                                <button
+                                  type="button"
+                                  disabled={iniciandoSesionId === s.ID_sesion}
+                                  onClick={() => void handleEmpezarOContinuarSesion(s)}
+                                  className="min-h-[30px] px-2.5 py-1 text-[11px] font-semibold rounded-[4px] bg-[var(--color-acento-secundario)] text-[var(--color-texto-claro)] hover:bg-[var(--color-acento-secundario-oscuro)] inline-flex items-center gap-1 disabled:opacity-50"
+                                >
+                                  <Play className="w-3 h-3" aria-hidden="true" />
+                                  <span>
+                                    {s.Estado === 'En proceso'
+                                      ? t('flujo.btn.continuarSesion')
+                                      : t('flujo.btn.empezarSesion')}
+                                  </span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => onVerDetalleSesion(s.ID_sesion)}
+                                className="min-h-[26px] text-xs font-medium text-[var(--color-acento-secundario)] hover:underline inline-flex items-center gap-1"
+                              >
+                                Ver detalle
+                                <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -740,6 +899,15 @@ export const HoyView: React.FC<HoyViewProps> = ({
                   </tbody>
                 </table>
               </div>
+            )}
+
+            {sesionEnModo && (
+              <ModoSesionModal
+                sesion={sesionEnModo}
+                cliente={buscarClienteDeSesion(sesionEnModo, mapaClientes)}
+                onClose={() => setSesionModoId(null)}
+                onSesionCerrada={handleSesionCerradaDesdeModo}
+              />
             )}
           </section>
 

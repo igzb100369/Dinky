@@ -2364,6 +2364,12 @@ export function useFormularioPublico({
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
+    const raf = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [modo, pasoBloque, pasoVerbalizacion, pasoCita, tieneConfirmacion]);
 
   const setBloqueActualValor = (valor: string) => {
@@ -2442,11 +2448,11 @@ export function useFormularioPublico({
 
   const pasoKey = `${confirmacion ? 'confirmacion' : modo}-${pasoBloque}-${pasoVerbalizacion}-${pasoCita}`;
   const esPantallaRitualCentrada =
-    Boolean(confirmacion) ||
     modo === 'descubrimiento_carta0' ||
     modo === 'descubrimiento_bloques' ||
     modo === 'descubrimiento_verbalizacion' ||
-    modo === 'descubrimiento_datos';
+    modo === 'descubrimiento_datos' ||
+    modo === 'descubrimiento_filtro';
 
   const screenMotionProps = {
     initial: reducedMotion ? { opacity: 0 } : { opacity: 0, y: 24 },

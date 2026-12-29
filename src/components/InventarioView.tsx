@@ -33,6 +33,7 @@ import {
   guardarParametrosEstudio,
   guardarProveedorInventario,
   guardarRecetaInventario,
+  obtenerCostosOperativos,
   obtenerItemsInventarioUnaVez,
   obtenerParametrosEstudio,
   obtenerRecetasInventarioUnaVez,
@@ -86,9 +87,15 @@ import {
   formatearDiferenciaPricing,
   formatearHorasPricing,
   formatearMontoPricing,
+  indexarInventarioParaPricing,
   MENSAJE_FALTAN_DATOS_PRICING,
   resumenCortoRangoVsSugerido,
 } from '../utils/inventarioPricing';
+import {
+  calcularCostoHoraEstadistico,
+  type CostosOperativosConfig,
+} from '../utils/costoHoraEstadistico';
+import { CostosOperativosCard } from './CostosOperativosCard';
 import {
   buscarClienteDeSesion,
   construirMapaClientes,
@@ -433,6 +440,9 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
   const [parametrosGuardados, setParametrosGuardados] =
     useState<ParametrosEstudio | null>(null);
   const [paramExisteEnDb, setParamExisteEnDb] = useState<boolean | null>(null);
+  const [costosOperativos, setCostosOperativos] =
+    useState<CostosOperativosConfig | null>(null);
+  const [costosOperativosExiste, setCostosOperativosExiste] = useState(false);
   const [paramActualizadoEn, setParamActualizadoEn] = useState('');
   const [paramActualizadoPor, setParamActualizadoPor] = useState('');
   const codigoPaisEfectivo = paramCodigoPais || codigoPais || CODIGO_PAIS_POR_DEFECTO;
@@ -460,8 +470,15 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
     setCargandoParam(true);
     setErrorParam(null);
     try {
-      const { parametros, existeEnDb } = await obtenerParametrosEstudio();
+      const [{ parametros, existeEnDb }, costosRes] = await Promise.all([
+        obtenerParametrosEstudio(),
+        obtenerCostosOperativos().catch(() => null),
+      ]);
       if (reqId !== paramReqIdRef.current) return;
+      if (costosRes) {
+        setCostosOperativos(costosRes.config);
+        setCostosOperativosExiste(costosRes.existeEnDb);
+      }
       setParamCostoHora(String(parametros.Costo_hora));
       setParamMargen(String(parametros.Margen_seguridad));
       setParamMoneda(parametros.Moneda_base);
@@ -514,6 +531,18 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
     [clientes],
   );
 
+  const desgloseCostoHoraPricing = useMemo(() => {
+    if (!costosOperativosExiste || !costosOperativos) return null;
+    const indice = indexarInventarioParaPricing(items, recetas);
+    return calcularCostoHoraEstadistico({
+      sesiones,
+      indice,
+      costosOperativos,
+      maxSesiones: costosOperativos.sesionesMuestra,
+      horasEstandar: parametrosGuardados?.Horas_sesion_estandar ?? 2,
+    });
+  }, [costosOperativosExiste, costosOperativos, items, recetas, sesiones, parametrosGuardados]);
+
   // INV.7 — Pricing real (calculado solo al mostrar la pestaña Pricing)
   const pricingData = useMemo(() => {
     if (tab !== 'pricing') return null;
@@ -530,6 +559,12 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
       recetas,
       parametrosGuardados,
       paramExisteEnDb === true,
+      desgloseCostoHoraPricing && desgloseCostoHoraPricing.costoHoraCalculado > 0
+        ? {
+            costoHoraCalculado: desgloseCostoHoraPricing.costoHoraCalculado,
+            desgloseCostoHora: desgloseCostoHoraPricing,
+          }
+        : undefined,
     );
     let calculables = 0;
     let incompletas = 0;
@@ -563,6 +598,7 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
     recetas,
     parametrosGuardados,
     paramExisteEnDb,
+    desgloseCostoHoraPricing,
   ]);
 
   const analisisMaterial = useMemo(() => {
@@ -4083,12 +4119,19 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                           <td className="py-2.5 px-3 align-top text-right min-w-[170px]">
                             {pricing.calculable &&
                             pricing.precioSugerido !== null ? (
-                              <span className="font-mono font-semibold text-sm text-[var(--color-texto-oscuro)] tabular-nums whitespace-nowrap">
-                                {formatearMontoPricing(
-                                  pricing.precioSugerido,
-                                  pricing.monedaBase,
+                              <div className="space-y-0.5 text-right">
+                                <span className="block font-mono font-semibold text-sm text-[var(--color-texto-oscuro)] tabular-nums whitespace-nowrap">
+                                  {formatearMontoPricing(
+                                    pricing.precioSugerido,
+                                    pricing.monedaBase,
+                                  )}
+                                </span>
+                                {pricing.origenCostoHora === 'estadistico' && (
+                                  <span className="block text-[10px] font-medium text-[var(--color-tinta-acento)] whitespace-nowrap">
+                                    Costo/h estadístico
+                                  </span>
                                 )}
-                              </span>
+                              </div>
                             ) : (
                               <div className="space-y-0.5 text-right">
                                 <span className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)]">
@@ -4916,6 +4959,23 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                 </div>
               </form>
             )}
+
+            <CostosOperativosCard
+              sesiones={sesiones}
+              items={items}
+              recetas={recetas}
+              horasEstandar={
+                Number.isFinite(Number(paramHorasSesion)) && Number(paramHorasSesion) > 0
+                  ? Number(paramHorasSesion)
+                  : (parametrosGuardados?.Horas_sesion_estandar ?? 2)
+              }
+              configActual={costosOperativos}
+              existeEnDb={costosOperativosExiste}
+              onGuardado={(guardado) => {
+                setCostosOperativos(guardado);
+                setCostosOperativosExiste(true);
+              }}
+            />
           </div>
         )}
       </section>

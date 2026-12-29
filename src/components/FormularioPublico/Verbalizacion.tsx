@@ -262,7 +262,7 @@ export const FormularioVerbalizacionSection: React.FC<{ ctx: FormularioPublicoCt
             <motion.section
               key={`verbalizacion-${pasoVerbalizacion}`}
               {...screenMotionProps}
-              className="dinky-paper-sheet p-4 sm:p-8 space-y-4 sm:space-y-6"
+              className="dinky-paper-sheet p-3.5 sm:p-8 space-y-3.5 sm:space-y-6"
             >
               <BinderClip align="right" />
             {pasoVerbalizacion === 0 && (

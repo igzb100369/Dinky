@@ -15,6 +15,7 @@ import {
   type EstadoDesviacionPresupuesto,
   obtenerAnalisisPresupuestoDeSesion,
 } from './presupuestoAnalisis';
+import type { DesgloseCostoHora } from './costoHoraEstadistico';
 
 export const MENSAJE_FALTAN_DATOS_PRICING =
   'Faltan datos para calcular el precio sugerido.';
@@ -104,6 +105,8 @@ export interface PricingSesionResultado {
   hayItemSinPrecio: boolean;
   hayMonedaBaseNoUsd: boolean;
   totalMaterialesReceta: number;
+  origenCostoHora: 'estadistico' | 'manual' | 'ninguno';
+  desgloseCostoHora: DesgloseCostoHora | null;
 }
 
 export interface CalcularPricingSesionInput {
@@ -115,6 +118,8 @@ export interface CalcularPricingSesionInput {
   parametros: ParametrosEstudio | null;
   parametrosExiste: boolean;
   indice: IndiceInventarioPricing;
+  costoHoraCalculado?: number | null;
+  desgloseCostoHora?: DesgloseCostoHora | null;
 }
 
 export function calcularPricingSesion({
@@ -126,6 +131,8 @@ export function calcularPricingSesion({
   parametros,
   parametrosExiste,
   indice,
+  costoHoraCalculado = null,
+  desgloseCostoHora = null,
 }: CalcularPricingSesionInput): PricingSesionResultado {
   const monedaBase: MonedaBaseParametros =
     parametrosExiste && parametros
@@ -146,12 +153,28 @@ export function calcularPricingSesion({
 
   const faltantes: string[] = [];
 
-  const costoHoraRaw =
-    parametrosExiste && parametros ? Number(parametros.Costo_hora) : Number.NaN;
-  const costoHora =
-    Number.isFinite(costoHoraRaw) && costoHoraRaw > EPSILON
-      ? redondear4(costoHoraRaw)
+  const costoHoraEstadisticoVal =
+    typeof costoHoraCalculado === 'number' &&
+    Number.isFinite(costoHoraCalculado) &&
+    costoHoraCalculado > EPSILON
+      ? redondear4(costoHoraCalculado)
       : null;
+
+  const costoHoraManualRaw =
+    parametrosExiste && parametros ? Number(parametros.Costo_hora) : Number.NaN;
+  const costoHoraManual =
+    Number.isFinite(costoHoraManualRaw) && costoHoraManualRaw > EPSILON
+      ? redondear4(costoHoraManualRaw)
+      : null;
+
+  const usandoEstadistico = costoHoraEstadisticoVal !== null;
+  const costoHora = usandoEstadistico ? costoHoraEstadisticoVal : costoHoraManual;
+  const origenCostoHora: 'estadistico' | 'manual' | 'ninguno' = usandoEstadistico
+    ? 'estadistico'
+    : costoHoraManual !== null
+      ? 'manual'
+      : 'ninguno';
+
   if (costoHora === null) {
     faltantes.push('costo por hora en Parámetros');
   }
@@ -258,12 +281,13 @@ export function calcularPricingSesion({
   const monedaDistinta =
     parametrosExiste && monedaSesionEfectiva !== monedaBase;
 
-  const calculable =
-    faltantes.length === 0 &&
-    costoManoObra !== null &&
-    materialEstimado !== null &&
-    margenGananciaPct !== null &&
-    reinversionPct !== null;
+  const calculable = usandoEstadistico
+    ? costoHora !== null && horasVal !== null
+    : faltantes.length === 0 &&
+      costoManoObra !== null &&
+      materialEstimado !== null &&
+      margenGananciaPct !== null &&
+      reinversionPct !== null;
 
   let subtotal: number | null = null;
   let margenGananciaMonto: number | null = null;
@@ -271,7 +295,31 @@ export function calcularPricingSesion({
   let alquilerEspacio: number | null = null;
   let precioSugerido: number | null = null;
 
-  if (
+  if (usandoEstadistico && calculable && costoManoObra !== null && horasVal !== null) {
+    subtotal = redondear4(costoManoObra);
+    margenGananciaMonto = desgloseCostoHora
+      ? redondear4(desgloseCostoHora.gananciaPorHora * horasVal)
+      : 0;
+    reinversionMonto = 0;
+    const baseSinAlquiler = subtotal;
+
+    let alquiler = 0;
+    if (modeloNegocio === 'estudio' && alquilerEspacioTipo !== 'no') {
+      if (alquilerEspacioTipo === 'por_dia') {
+        alquiler = alquilerMontoConfig / sesionesDiaSeguras;
+      } else if (alquilerEspacioTipo === 'por_cliente') {
+        alquiler = alquilerMontoConfig;
+      } else if (alquilerEspacioTipo === 'porcentaje') {
+        const ingresoBase =
+          montoAcordadoNum !== null && !monedaDistinta
+            ? montoAcordadoNum
+            : baseSinAlquiler;
+        alquiler = (alquilerMontoConfig / 100) * ingresoBase;
+      }
+    }
+    alquilerEspacio = redondear2(alquiler);
+    precioSugerido = redondear2(baseSinAlquiler + alquilerEspacio);
+  } else if (
     calculable &&
     costoManoObra !== null &&
     materialEstimado !== null &&
@@ -339,6 +387,8 @@ export function calcularPricingSesion({
     hayItemSinPrecio,
     hayMonedaBaseNoUsd,
     totalMaterialesReceta,
+    origenCostoHora,
+    desgloseCostoHora: usandoEstadistico ? desgloseCostoHora : null,
   };
 }
 
@@ -353,6 +403,10 @@ export function calcularPricingSesiones(
   recetas: readonly RecetaInventario[],
   parametros: ParametrosEstudio | null,
   parametrosExiste: boolean,
+  opcionesEstadisticas?: {
+    costoHoraCalculado?: number | null;
+    desgloseCostoHora?: DesgloseCostoHora | null;
+  },
 ): FilaPricingSesion[] {
   const indice = indexarInventarioParaPricing(items, recetas);
 
@@ -385,6 +439,8 @@ export function calcularPricingSesiones(
         parametros,
         parametrosExiste,
         indice,
+        costoHoraCalculado: opcionesEstadisticas?.costoHoraCalculado ?? null,
+        desgloseCostoHora: opcionesEstadisticas?.desgloseCostoHora ?? null,
       }),
     };
   });

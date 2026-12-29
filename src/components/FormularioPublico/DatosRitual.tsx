@@ -244,7 +244,7 @@ export const FormularioDatosRitualSection: React.FC<{
             <motion.section
               key="datos-ritual"
               {...screenMotionProps}
-              className="dinky-paper-sheet p-4 sm:p-8 space-y-4 sm:space-y-6"
+              className="dinky-paper-sheet p-3.5 sm:p-8 space-y-3.5 sm:space-y-6"
             >
               <BinderClip align="right" />
               <div className="space-y-2 border-b border-[var(--color-texto-oscuro)]/15 pb-4">
@@ -401,7 +401,7 @@ export const FormularioDatosRitualSection: React.FC<{
           <motion.section
             key="filtro-demografico"
             {...screenMotionProps}
-            className="dinky-paper-sheet p-4 sm:p-8 space-y-4 sm:space-y-6"
+            className="dinky-paper-sheet p-3.5 sm:p-8 space-y-3.5 sm:space-y-6"
           >
             <BinderClip align="right" />
             <div className="space-y-2 border-b border-[var(--color-texto-oscuro)]/15 pb-4">

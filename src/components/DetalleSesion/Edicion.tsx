@@ -1,5 +1,9 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatFechaHora, formatNumero } from '../../utils/formatoRegional';
+import {
+  calcularMermaMaterial,
+  formatearDuracionMin,
+} from '../../utils/flujoCliente';
 import { useTranslation } from '../../i18n';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -222,6 +226,7 @@ export const DetalleSesionEdicionSection: React.FC<{ ctx: DetalleSesionCtx }> = 
     avisoCalendar,
     avisoCorreo,
     avisoDocumentos,
+    avisoMaterialPlaneado,
     avisoMaterialUsado,
     avisoRecordatorio48h,
     avisoWhatsApp,
@@ -262,20 +267,25 @@ export const DetalleSesionEdicionSection: React.FC<{ ctx: DetalleSesionCtx }> = 
     guardandoFirmaAutor,
     guiaPreparacionConsulta,
     handleActualizarCantidadMaterial,
+    handleActualizarCantidadMaterialPlaneado,
     handleActualizarFotoCedulaRapida,
     handleAgendarSesionDiagnostica,
+    handleAgregarMaterialPlaneado,
     handleAgregarMaterialUsado,
     handleCambioEstado,
     handleConfirmarCambioEstado,
+    handleEliminarMaterialPlaneado,
     handleEliminarMaterialUsado,
     handleEnviarRecordatorioAhora,
     handleGuardarCambios,
     handleGuardarFirmaTatuador,
     handleGuardarRitualBloqueV,
     handlePrellenarMaterialDesdeReceta,
+    handlePrellenarPlaneadoDesdeReceta,
     horasEstimadasInput,
     inconsistencia,
     indicePricing,
+    listaMaterialPlaneado,
     listaMaterialUsado,
     mensajeArquetipoCopiado,
     mostrarAgendarDiagnostica,
@@ -285,6 +295,10 @@ export const DetalleSesionEdicionSection: React.FC<{ ctx: DetalleSesionCtx }> = 
     motivoSesionDiagnostica,
     nuevoMaterialCantidad,
     nuevoMaterialItemId,
+    nuevoMaterialPlaneadoCantidad,
+    nuevoMaterialPlaneadoItemId,
+    setNuevoMaterialPlaneadoCantidad,
+    setNuevoMaterialPlaneadoItemId,
     onIrAIntegraciones,
     onSolicitarSyncGoogleCalendar,
     origenesRitual,
@@ -339,7 +353,20 @@ export const DetalleSesionEdicionSection: React.FC<{ ctx: DetalleSesionCtx }> = 
     waConfirmacion,
     waRecordatorio24h,
   } = ctx;
-  const { regionLocale } = useTranslation();
+  const { t, regionLocale } = useTranslation();
+  const resumenMermaSesion = useMemo(
+    () => calcularMermaMaterial(listaMaterialPlaneado, listaMaterialUsado),
+    [listaMaterialPlaneado, listaMaterialUsado],
+  );
+  const tieneDatosCierreReal = Boolean(
+    form &&
+      (form.Hora_inicio_real ||
+        form.Hora_cierre_real ||
+        (form.Duracion_real_min !== null && form.Duracion_real_min !== undefined) ||
+        form.Resultado_diseno ||
+        (form.Necesita_retoque !== null && form.Necesita_retoque !== undefined) ||
+        form.Nota_cliente_cierre),
+  );
   if (!form || !sesion) return null;
   return (
     <>
@@ -2212,19 +2239,31 @@ export const DetalleSesionEdicionSection: React.FC<{ ctx: DetalleSesionCtx }> = 
                                 pricingSesion.monedaBase,
                               )}
                             </span>
-                            <span className="block text-[10px] text-[var(--color-texto-oscuro-suave)] tabular-nums leading-snug">
-                              Horas:{' '}
-                              {formatearMontoPricing(
-                                pricingSesion.costoManoObra ?? 0,
-                                pricingSesion.monedaBase,
-                              )}{' '}
-                              + Mat.:{' '}
-                              {formatearMontoPricing(
-                                pricingSesion.materialEstimado ?? 0,
-                                pricingSesion.monedaBase,
-                              )}{' '}
-                              + {pricingSesion.margenSeguridadPct ?? 0}%
-                            </span>
+                            {pricingSesion.origenCostoHora === 'estadistico' &&
+                            pricingSesion.desgloseCostoHora ? (
+                              <>
+                                <span className="block text-[10px] font-medium text-[var(--color-tinta-acento)] leading-snug">
+                                  Costo/h estadístico ({pricingSesion.desgloseCostoHora.sesionesAnalizadas} ses.)
+                                </span>
+                                <span className="block text-[10px] text-[var(--color-texto-oscuro-suave)] tabular-nums leading-snug break-words">
+                                  {pricingSesion.desgloseCostoHora.textoDesglose}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="block text-[10px] text-[var(--color-texto-oscuro-suave)] tabular-nums leading-snug">
+                                Horas:{' '}
+                                {formatearMontoPricing(
+                                  pricingSesion.costoManoObra ?? 0,
+                                  pricingSesion.monedaBase,
+                                )}{' '}
+                                + Mat.:{' '}
+                                {formatearMontoPricing(
+                                  pricingSesion.materialEstimado ?? 0,
+                                  pricingSesion.monedaBase,
+                                )}{' '}
+                                + {pricingSesion.margenSeguridadPct ?? 0}%
+                              </span>
+                            )}
                           </>
                         ) : (
                           <>
@@ -2623,6 +2662,217 @@ export const DetalleSesionEdicionSection: React.FC<{ ctx: DetalleSesionCtx }> = 
                   </button>
                   <div className={grupoSeguimientoAbierto ? 'space-y-4' : 'hidden'}>
 
+                {/* FLUJO.1 — Resumen de ejecución en vivo y cierre */}
+                {tieneDatosCierreReal && (
+                  <div className="p-4 rounded-[4px] border border-[var(--color-acento-secundario)]/30 bg-[var(--color-papel-claro)]/80 space-y-2.5">
+                    <div className="flex items-center gap-2 border-b border-[var(--color-texto-oscuro)]/12 pb-2">
+                      <Clock className="w-4 h-4 text-[var(--color-acento-secundario)]" aria-hidden="true" />
+                      <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
+                        Ejecución y cierre real
+                      </h4>
+                    </div>
+                    <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      {form.Hora_inicio_real && (
+                        <div>
+                          <dt className="text-[var(--color-texto-oscuro-suave)]">Inicio real</dt>
+                          <dd className="font-mono text-[var(--color-texto-oscuro)] tabular-nums mt-0.5">
+                            {formatFechaHora(new Date(form.Hora_inicio_real), regionLocale)}
+                          </dd>
+                        </div>
+                      )}
+                      {form.Hora_cierre_real && (
+                        <div>
+                          <dt className="text-[var(--color-texto-oscuro-suave)]">Cierre real</dt>
+                          <dd className="font-mono text-[var(--color-texto-oscuro)] tabular-nums mt-0.5">
+                            {formatFechaHora(new Date(form.Hora_cierre_real), regionLocale)}
+                          </dd>
+                        </div>
+                      )}
+                      {form.Duracion_real_min !== null && form.Duracion_real_min !== undefined && (
+                        <div>
+                          <dt className="text-[var(--color-texto-oscuro-suave)]">Duración real</dt>
+                          <dd className="font-mono font-semibold text-[var(--color-texto-oscuro)] tabular-nums mt-0.5">
+                            {formatearDuracionMin(form.Duracion_real_min)}
+                          </dd>
+                        </div>
+                      )}
+                      {form.Resultado_diseno && (
+                        <div>
+                          <dt className="text-[var(--color-texto-oscuro-suave)]">Resultado del diseño</dt>
+                          <dd className="font-medium text-[var(--color-texto-oscuro)] mt-0.5">
+                            {form.Resultado_diseno}
+                          </dd>
+                        </div>
+                      )}
+                      {form.Necesita_retoque !== null && form.Necesita_retoque !== undefined && (
+                        <div>
+                          <dt className="text-[var(--color-texto-oscuro-suave)]">¿Necesita retoque?</dt>
+                          <dd className="font-medium text-[var(--color-texto-oscuro)] mt-0.5">
+                            {form.Necesita_retoque ? 'Sí' : 'No'}
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                    {form.Nota_cliente_cierre && (
+                      <div className="pt-2 border-t border-[var(--color-texto-oscuro)]/10 text-xs">
+                        <span className="text-[var(--color-texto-oscuro-suave)] block mb-0.5">
+                          Nota para el cliente
+                        </span>
+                        <p className="text-[var(--color-texto-oscuro)] whitespace-pre-wrap">
+                          {form.Nota_cliente_cierre}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* FLUJO.1 — Material planeado antes de la sesión */}
+                <div className="p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 dinky-paper-inset space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-texto-oscuro)]/15 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <Package
+                        className="w-4 h-4 text-[var(--color-acento-secundario)]"
+                        aria-hidden="true"
+                      />
+                      <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
+                        {t('flujo.merma.planeadoTitulo')}
+                      </h4>
+                      <MetalBadge
+                        label={String(listaMaterialPlaneado.length)}
+                        tono={listaMaterialPlaneado.length > 0 ? 'ok' : 'neutral'}
+                      />
+                    </div>
+                    <DinkyMotionButton
+                      type="button"
+                      disabled={cargandoPricing}
+                      onClick={handlePrellenarPlaneadoDesdeReceta}
+                      className="min-h-[30px] px-3 py-1.5 border border-[var(--color-texto-oscuro)]/25 bg-[var(--color-superficie-tarjeta)] hover:bg-[var(--color-texto-oscuro)] hover:text-[var(--color-texto-claro)] text-[var(--color-texto-oscuro)] text-[11px] font-medium rounded-[4px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                    >
+                      {t('flujo.modo.prellenarReceta')}
+                    </DinkyMotionButton>
+                  </div>
+
+                  {avisoMaterialPlaneado && (
+                    <div
+                      role={avisoMaterialPlaneado.tipo === 'error' ? 'alert' : 'status'}
+                      className={`p-2.5 rounded-[4px] border text-xs ${
+                        avisoMaterialPlaneado.tipo === 'ok'
+                          ? 'bg-[var(--color-exito-fondo)] border-[var(--color-exito-borde)] text-[var(--color-exito)]'
+                          : avisoMaterialPlaneado.tipo === 'info'
+                            ? 'bg-[var(--color-advertencia-fondo)] border-[var(--color-advertencia-borde)] text-[var(--color-advertencia)]'
+                            : 'bg-[var(--color-error-fondo)] border-[var(--color-error-borde)] text-[var(--color-error)]'
+                      }`}
+                    >
+                      {avisoMaterialPlaneado.texto}
+                    </div>
+                  )}
+
+                  {listaMaterialPlaneado.length === 0 ? (
+                    <p className="text-xs text-[var(--color-texto-oscuro-suave)]">
+                      {t('flujo.merma.vacioPlaneado')}
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {listaMaterialPlaneado.map((m, idx) => {
+                        const infoItem = pricingItems.find(
+                          (it) => it.ID_item === m.item_id,
+                        );
+                        return (
+                          <li
+                            key={`plan-${m.item_id}-${idx}`}
+                            className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-[var(--color-superficie-tarjeta)] border border-[var(--color-texto-oscuro)]/10 rounded-[4px]"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-medium text-[var(--color-texto-oscuro)] truncate">
+                                {infoItem?.Nombre || m.item_id}
+                              </p>
+                              <p className="text-[10px] font-mono text-[var(--color-texto-oscuro-suave)]">
+                                {m.item_id}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <input
+                                type="number"
+                                min="0"
+                                step="any"
+                                value={m.cantidad}
+                                aria-label={`Cantidad planeada de ${infoItem?.Nombre || m.item_id}`}
+                                onChange={(e) =>
+                                  handleActualizarCantidadMaterialPlaneado(
+                                    idx,
+                                    e.target.value,
+                                  )
+                                }
+                                className="dinky-input-paper w-20 px-2 py-1 text-xs font-mono text-right"
+                              />
+                              <span className="text-xs text-[var(--color-texto-oscuro-suave)] min-w-[44px]">
+                                {m.unidad}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleEliminarMaterialPlaneado(idx)}
+                                aria-label={`Quitar planeado ${infoItem?.Nombre || m.item_id}`}
+                                className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-[var(--color-error)] hover:bg-[var(--color-error-fondo)] rounded"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  <div className="pt-2 border-t border-[var(--color-texto-oscuro)]/10 flex flex-col sm:flex-row sm:items-end gap-2">
+                    <div className="flex-1 min-w-0">
+                      <label
+                        htmlFor="mat-planeado-item"
+                        className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1"
+                      >
+                        Ítem de inventario
+                      </label>
+                      <select
+                        id="mat-planeado-item"
+                        value={nuevoMaterialPlaneadoItemId}
+                        onChange={(e) => setNuevoMaterialPlaneadoItemId(e.target.value)}
+                        className="dinky-input-paper w-full px-2.5 py-1.5 text-xs"
+                      >
+                        <option value="">Seleccionar ítem...</option>
+                        {pricingItems.map((it) => (
+                          <option key={it.ID_item} value={it.ID_item}>
+                            {it.Nombre} ({it.Unidad})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="w-full sm:w-28">
+                      <label
+                        htmlFor="mat-planeado-cantidad"
+                        className="block text-[11px] font-medium text-[var(--color-texto-oscuro-suave)] mb-1"
+                      >
+                        Cantidad
+                      </label>
+                      <input
+                        id="mat-planeado-cantidad"
+                        type="number"
+                        min="0.01"
+                        step="any"
+                        value={nuevoMaterialPlaneadoCantidad}
+                        onChange={(e) => setNuevoMaterialPlaneadoCantidad(e.target.value)}
+                        className="dinky-input-paper w-full px-2.5 py-1.5 text-xs font-mono"
+                      />
+                    </div>
+                    <DinkyMotionButton
+                      type="button"
+                      onClick={handleAgregarMaterialPlaneado}
+                      className="min-h-[34px] px-3 py-1.5 bg-[var(--color-texto-oscuro)] hover:bg-[var(--color-superficie-oscura)] text-[var(--color-texto-claro)] text-xs font-medium rounded-[4px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      Agregar ítem
+                    </DinkyMotionButton>
+                  </div>
+                </div>
+
                 {/* MAT.1 — Registro de material usado por sesión */}
                 <div className="p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 dinky-paper-inset space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-texto-oscuro)]/15 pb-2.5">
@@ -2779,6 +3029,68 @@ export const DetalleSesionEdicionSection: React.FC<{ ctx: DetalleSesionCtx }> = 
                     Los cambios en «Material usado» se guardan al pulsar «Guardar y recalcular».
                   </p>
                 </div>
+
+                {/* FLUJO.1 — Comparativo Material planeado vs. Material usado (Merma) */}
+                {resumenMermaSesion.items.length > 0 && (
+                  <div className="p-4 rounded-[4px] border border-[var(--color-texto-oscuro)]/15 bg-[var(--color-papel-claro)]/75 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-texto-oscuro)]/12 pb-2">
+                      <span className="font-heading text-xs font-semibold uppercase tracking-wider text-[var(--color-texto-oscuro)]">
+                        {t('flujo.merma.colMerma')}
+                      </span>
+                      <span className="font-mono text-xs text-[var(--color-texto-oscuro)] tabular-nums">
+                        {t('flujo.merma.resumen', {
+                          planeado: String(resumenMermaSesion.totalPlaneado),
+                          usado: String(resumenMermaSesion.totalUsado),
+                          merma: String(resumenMermaSesion.totalMerma),
+                        })}
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-[var(--color-texto-oscuro)]/12 text-[11px] font-heading uppercase tracking-wider text-[var(--color-texto-oscuro-suave)]">
+                            <th className="py-1.5 pr-3">{t('flujo.merma.colItem')}</th>
+                            <th className="py-1.5 pr-3 text-right">{t('flujo.merma.colPlaneado')}</th>
+                            <th className="py-1.5 pr-3 text-right">{t('flujo.merma.colUsado')}</th>
+                            <th className="py-1.5 text-right">{t('flujo.merma.colMerma')}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--color-texto-oscuro)]/10">
+                          {resumenMermaSesion.items.map((row) => {
+                            const info = pricingItems.find((it) => it.ID_item === row.item_id);
+                            return (
+                              <tr key={row.item_id}>
+                                <td className="py-1.5 pr-3 text-[var(--color-texto-oscuro)]">
+                                  {info?.Nombre || row.item_id}{' '}
+                                  <span className="text-[10px] text-[var(--color-texto-oscuro-suave)]">
+                                    ({row.unidad})
+                                  </span>
+                                </td>
+                                <td className="py-1.5 pr-3 font-mono text-right tabular-nums text-[var(--color-texto-oscuro-suave)]">
+                                  {row.planeado}
+                                </td>
+                                <td className="py-1.5 pr-3 font-mono text-right tabular-nums text-[var(--color-texto-oscuro)]">
+                                  {row.usado}
+                                </td>
+                                <td
+                                  className={`py-1.5 font-mono font-semibold text-right tabular-nums ${
+                                    row.merma > 0
+                                      ? 'text-[var(--color-advertencia)]'
+                                      : row.merma < 0
+                                        ? 'text-[var(--color-exito)]'
+                                        : 'text-[var(--color-texto-oscuro-suave)]'
+                                  }`}
+                                >
+                                  {row.merma > 0 ? `+${row.merma}` : row.merma}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
 
                 {/* INV.8 — Material descontado al finalizar */}
                 {(form.Estado === 'Finalizada' ||

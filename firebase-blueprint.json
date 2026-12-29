@@ -544,6 +544,44 @@
           "type": "string",
           "maxLength": 150000,
           "description": "Firma digital opcional del tatuador para la Cédula de Autor, en PNG base64 data URL o HTTPS (CONS.1)."
+        },
+        "Material_planeado": {
+          "type": "array",
+          "description": "Lista opcional de materiales planeados antes de iniciar la sesión (máximo 40 entradas): { item_id, cantidad, unidad } (FLUJO.1)."
+        },
+        "Merma_resumen": {
+          "type": "array",
+          "description": "Comparativo calculado entre material planeado y usado por ítem (máximo 40 entradas): { item_id, unidad, planeado, usado, merma } (FLUJO.1)."
+        },
+        "Hora_inicio_real": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Marca temporal ISO del inicio real de la sesión en modo sesión (FLUJO.1)."
+        },
+        "Hora_cierre_real": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Marca temporal ISO del cierre real de la sesión (FLUJO.1)."
+        },
+        "Duracion_real_min": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1440,
+          "description": "Duración real transcurrida en minutos entre inicio y cierre (FLUJO.1)."
+        },
+        "Resultado_diseno": {
+          "type": "string",
+          "enum": ["", "Aprobado", "Pendiente de retoque"],
+          "description": "Resultado del diseño registrado en el asistente de cierre (FLUJO.1)."
+        },
+        "Necesita_retoque": {
+          "type": "boolean",
+          "description": "Indica si la pieza requiere sesión de retoque posterior (FLUJO.1)."
+        },
+        "Nota_cliente_cierre": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Nota opcional para el cliente registrada al cerrar la sesión (FLUJO.1)."
         }
       },
       "required": [
@@ -2079,6 +2117,36 @@
         "actualizadoEn": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "nombre", "orden", "activa", "estudioId"]
+    },
+    "PreguntaFrecuente": {
+      "title": "PreguntaFrecuente",
+      "description": "Pregunta frecuente (Blog / FAQ) por estudio (clave de documento: {estudioId}__{id}).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "titulo": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "respuesta": { "type": "string", "minLength": 1, "maxLength": 2500 },
+        "categoria": { "type": "string", "maxLength": 60 },
+        "orden": { "type": "number" },
+        "activa": { "type": "boolean" },
+        "estudioId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actualizadoEn": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "titulo", "respuesta", "orden", "activa", "estudioId"]
+    },
+    "CostoOperativo": {
+      "title": "CostoOperativo",
+      "description": "Configuración privada de costos operativos por estudio para calcular el costo por hora estadístico.",
+      "type": "object",
+      "properties": {
+        "estudioId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "costoMesaPorHora": { "type": "number", "minimum": 0, "maximum": 10000 },
+        "manoDeObraPorHora": { "type": "number", "minimum": 0, "maximum": 10000 },
+        "margenGanancia": { "type": "number", "minimum": 0, "maximum": 500 },
+        "sesionesMuestra": { "type": "number", "minimum": 1, "maximum": 100 },
+        "actualizadoEn": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["estudioId", "costoMesaPorHora", "manoDeObraPorHora", "margenGanancia"]
     }
   },
   "firestore": {
@@ -2209,6 +2277,14 @@
     "/categorias_servicio/{categoriaDocId}": {
       "schema": { "$ref": "#/entities/CategoriaServicio" },
       "description": "Categorías personalizadas de servicios por estudio. Lectura pública de categorías activas; escritura solo por el dueño del estudio."
+    },
+    "/preguntas_frecuentes/{preguntaDocId}": {
+      "schema": { "$ref": "#/entities/PreguntaFrecuente" },
+      "description": "Preguntas frecuentes (Blog / FAQ) por estudio. Lectura pública de preguntas activas; gestión completa exclusiva del estudio dueño."
+    },
+    "/costos_operativos/{estudioId}": {
+      "schema": { "$ref": "#/entities/CostoOperativo" },
+      "description": "Costos operativos privados por estudio (mesa, mano de obra y margen) para calcular el costo por hora estadístico."
     }
   }
 }

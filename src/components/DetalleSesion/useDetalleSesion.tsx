@@ -59,11 +59,13 @@ import {
   guardarFirmaTatuadorSesion,
   guardarFotoCedulaCliente,
   migrarSesionAlLeer,
+  obtenerCostosOperativos,
   obtenerItemsInventarioUnaVez,
   obtenerLogsSesion,
   obtenerMovimientosPorSesion,
   obtenerParametrosEstudio,
   obtenerRecetasInventarioUnaVez,
+  obtenerSesionesRecientesParaPricing,
   type ResultadoDescuentoInventarioSesion,
   ResultadoNotificacionCorreo,
   sesionRequiereMigracionCamposLimpios,
@@ -188,6 +190,10 @@ import {
   indexarInventarioParaPricing,
   MENSAJE_FALTAN_DATOS_PRICING,
 } from '../../utils/inventarioPricing';
+import {
+  calcularCostoHoraEstadistico,
+  type CostosOperativosConfig,
+} from '../../utils/costoHoraEstadistico';
 import { MENSAJE_GOOGLE_CALENDAR_NO_CONECTADO } from '../../services/googleCalendar';
 import {
   extraerHoraDeSesion,
@@ -318,6 +324,12 @@ export function useDetalleSesion({
     tipo: 'ok' | 'info' | 'error';
     texto: string;
   } | null>(null);
+  const [nuevoMaterialPlaneadoItemId, setNuevoMaterialPlaneadoItemId] = useState('');
+  const [nuevoMaterialPlaneadoCantidad, setNuevoMaterialPlaneadoCantidad] = useState('1');
+  const [avisoMaterialPlaneado, setAvisoMaterialPlaneado] = useState<{
+    tipo: 'ok' | 'info' | 'error';
+    texto: string;
+  } | null>(null);
   const inputIntento1PanelRef = useRef<HTMLInputElement | null>(null);
   const inputIntento2PanelRef = useRef<HTMLInputElement | null>(null);
   const recomendacionesRef = useRef<HTMLElement | null>(null);
@@ -345,6 +357,10 @@ export function useDetalleSesion({
   const [pricingParamsExiste, setPricingParamsExiste] = useState(false);
   const [pricingItems, setPricingItems] = useState<InventarioItem[]>([]);
   const [pricingRecetas, setPricingRecetas] = useState<RecetaInventario[]>([]);
+  const [pricingCostosOp, setPricingCostosOp] =
+    useState<CostosOperativosConfig | null>(null);
+  const [pricingCostosOpExiste, setPricingCostosOpExiste] = useState(false);
+  const [pricingSesionesRecientes, setPricingSesionesRecientes] = useState<Sesion[]>([]);
   const [cargandoPricing, setCargandoPricing] = useState(false);
   const [pricingCargado, setPricingCargado] = useState(false);
   const [errorPricing, setErrorPricing] = useState<string | null>(null);
@@ -355,16 +371,23 @@ export function useDetalleSesion({
     setCargandoPricing(true);
     setErrorPricing(null);
     try {
-      const [paramsRes, itemsRes, recetasRes] = await Promise.all([
+      const [paramsRes, itemsRes, recetasRes, costosRes, sesionesRes] = await Promise.all([
         obtenerParametrosEstudio(),
         obtenerItemsInventarioUnaVez(),
         obtenerRecetasInventarioUnaVez(),
+        obtenerCostosOperativos().catch(() => null),
+        obtenerSesionesRecientesParaPricing(40).catch(() => []),
       ]);
       if (reqId !== pricingReqIdRef.current) return;
       setPricingParams(paramsRes.parametros);
       setPricingParamsExiste(paramsRes.existeEnDb);
       setPricingItems(itemsRes);
       setPricingRecetas(recetasRes);
+      if (costosRes) {
+        setPricingCostosOp(costosRes.config);
+        setPricingCostosOpExiste(costosRes.existeEnDb);
+      }
+      setPricingSesionesRecientes(sesionesRes);
       setPricingCargado(true);
     } catch {
       if (reqId !== pricingReqIdRef.current) return;
@@ -404,8 +427,29 @@ export function useDetalleSesion({
     [pricingItems, pricingRecetas],
   );
 
+  const desgloseCostoHoraEstadistico = useMemo(() => {
+    if (!pricingCargado || !pricingCostosOpExiste || !pricingCostosOp) return null;
+    return calcularCostoHoraEstadistico({
+      sesiones: pricingSesionesRecientes,
+      indice: indicePricing,
+      costosOperativos: pricingCostosOp,
+      maxSesiones: pricingCostosOp.sesionesMuestra,
+      horasEstandar: pricingParams?.Horas_sesion_estandar ?? 2,
+    });
+  }, [
+    pricingCargado,
+    pricingCostosOpExiste,
+    pricingCostosOp,
+    pricingSesionesRecientes,
+    indicePricing,
+    pricingParams?.Horas_sesion_estandar,
+  ]);
+
   const pricingSesion = useMemo(() => {
     if (!form || !pricingCargado) return null;
+    const usarEstadistico =
+      desgloseCostoHoraEstadistico !== null &&
+      desgloseCostoHoraEstadistico.costoHoraCalculado > 0;
     return calcularPricingSesion({
       estilo: form.Estilo,
       horasEstimadas: form.Horas_estimadas,
@@ -414,6 +458,10 @@ export function useDetalleSesion({
       parametros: pricingParams,
       parametrosExiste: pricingParamsExiste,
       indice: indicePricing,
+      costoHoraCalculado: usarEstadistico
+        ? desgloseCostoHoraEstadistico.costoHoraCalculado
+        : null,
+      desgloseCostoHora: usarEstadistico ? desgloseCostoHoraEstadistico : null,
     });
   }, [
     form,
@@ -421,6 +469,7 @@ export function useDetalleSesion({
     pricingParams,
     pricingParamsExiste,
     indicePricing,
+    desgloseCostoHoraEstadistico,
   ]);
 
   // INV.8 — Movimientos de inventario vinculados a la sesión y aviso de descuento al finalizar
@@ -1265,6 +1314,144 @@ export function useDetalleSesion({
       texto: `Se cargaron ${prellenado.length} ítems de la receta de «${formSeguro.Estilo}». Revísalos o ajústalos antes de guardar.`,
     });
   };
+
+  const listaMaterialPlaneado: MaterialUsadoItem[] = Array.isArray(
+    formSeguro.Material_planeado,
+  )
+    ? formSeguro.Material_planeado
+    : [];
+
+  const handleAgregarMaterialPlaneado = () => {
+    setAvisoMaterialPlaneado(null);
+    if (!nuevoMaterialPlaneadoItemId) {
+      setAvisoMaterialPlaneado({
+        tipo: 'error',
+        texto: 'Selecciona un ítem de inventario para planear.',
+      });
+      return;
+    }
+    const cantNum = Number(nuevoMaterialPlaneadoCantidad.replace(',', '.'));
+    if (
+      !Number.isFinite(cantNum) ||
+      cantNum <= 0 ||
+      cantNum > BLUEPRINT_LIMITS.sesion.maxMaterialUsadoCantidad
+    ) {
+      setAvisoMaterialPlaneado({
+        tipo: 'error',
+        texto: 'Ingresa una cantidad válida mayor a 0.',
+      });
+      return;
+    }
+    if (
+      listaMaterialPlaneado.length >=
+      BLUEPRINT_LIMITS.sesion.maxMaterialUsadoItems
+    ) {
+      setAvisoMaterialPlaneado({
+        tipo: 'error',
+        texto: `Solo se pueden planear hasta ${BLUEPRINT_LIMITS.sesion.maxMaterialUsadoItems} ítems por sesión.`,
+      });
+      return;
+    }
+    const item = pricingItems.find(
+      (it) => it.ID_item === nuevoMaterialPlaneadoItemId,
+    );
+    if (!item) {
+      setAvisoMaterialPlaneado({
+        tipo: 'error',
+        texto: 'No se encontró el ítem seleccionado en inventario.',
+      });
+      return;
+    }
+    const redondeado = Math.round(cantNum * 1000) / 1000;
+    const existenteIdx = listaMaterialPlaneado.findIndex(
+      (m) => m.item_id === item.ID_item,
+    );
+    const siguiente: MaterialUsadoItem[] =
+      existenteIdx >= 0
+        ? listaMaterialPlaneado.map((m, idx) =>
+            idx === existenteIdx
+              ? {
+                  ...m,
+                  cantidad:
+                    Math.round((m.cantidad + redondeado) * 1000) / 1000,
+                }
+              : m,
+          )
+        : [
+            ...listaMaterialPlaneado,
+            {
+              item_id: item.ID_item,
+              cantidad: redondeado,
+              unidad: item.Unidad,
+            },
+          ];
+    setForm({ ...formSeguro, Material_planeado: siguiente });
+    setNuevoMaterialPlaneadoItemId('');
+    setNuevoMaterialPlaneadoCantidad('1');
+    setAvisoMaterialPlaneado({
+      tipo: 'ok',
+      texto: `Planeado «${item.Nombre}». Pulsa «Guardar y recalcular» para guardar.`,
+    });
+  };
+
+  const handleActualizarCantidadMaterialPlaneado = (idx: number, raw: string) => {
+    const val = Number(raw.replace(',', '.'));
+    if (
+      !Number.isFinite(val) ||
+      val < 0 ||
+      val > BLUEPRINT_LIMITS.sesion.maxMaterialUsadoCantidad
+    ) {
+      return;
+    }
+    const siguiente = listaMaterialPlaneado.map((m, i) =>
+      i === idx ? { ...m, cantidad: Math.round(val * 1000) / 1000 } : m,
+    );
+    setForm({ ...formSeguro, Material_planeado: siguiente });
+  };
+
+  const handleEliminarMaterialPlaneado = (idx: number) => {
+    setForm({
+      ...formSeguro,
+      Material_planeado: listaMaterialPlaneado.filter((_, i) => i !== idx),
+    });
+  };
+
+  const handlePrellenarPlaneadoDesdeReceta = () => {
+    setAvisoMaterialPlaneado(null);
+    const estiloClave = (formSeguro.Estilo ?? '').trim().toLowerCase();
+    if (!estiloClave) {
+      setAvisoMaterialPlaneado({
+        tipo: 'info',
+        texto: 'Esta sesión no tiene un estilo definido para buscar su receta.',
+      });
+      return;
+    }
+    const recetasEstilo = pricingRecetas.filter(
+      (r) => (r.Estilo ?? '').trim().toLowerCase() === estiloClave,
+    );
+    if (recetasEstilo.length === 0) {
+      setAvisoMaterialPlaneado({
+        tipo: 'info',
+        texto: `No hay recetas configuradas para el estilo «${formSeguro.Estilo}».`,
+      });
+      return;
+    }
+    const mapaItems = new Map(pricingItems.map((it) => [it.ID_item, it]));
+    const prellenado: MaterialUsadoItem[] = recetasEstilo
+      .slice(0, BLUEPRINT_LIMITS.sesion.maxMaterialUsadoItems)
+      .map((r) => ({
+        item_id: r.Item_ID,
+        cantidad: Number.isFinite(r.Cantidad_necesaria)
+          ? r.Cantidad_necesaria
+          : 0,
+        unidad: r.Unidad || mapaItems.get(r.Item_ID)?.Unidad || 'Unidad',
+      }));
+    setForm({ ...formSeguro, Material_planeado: prellenado });
+    setAvisoMaterialPlaneado({
+      tipo: 'ok',
+      texto: `Se cargaron ${prellenado.length} ítems planeados de la receta de «${formSeguro.Estilo}».`,
+    });
+  };
   const origenesRitual: OrigenesRitual = verbalizacion.Origenes ?? {};
   const hayOrigenes = tieneOrigenesRegistrados(origenesRitual);
   const calidadResultado: MarcaCalidadRitual | '' =
@@ -1902,13 +2089,17 @@ export function useDetalleSesion({
     guardandoFirmaAutor,
     guardarSesionCompleta,
     guiaPreparacionConsulta,
+    avisoMaterialPlaneado,
     handleActualizarCantidadMaterial,
+    handleActualizarCantidadMaterialPlaneado,
     handleActualizarFotoCedulaRapida,
     handleAgendarSesionDiagnostica,
+    handleAgregarMaterialPlaneado,
     handleAgregarMaterialUsado,
     handleCambioEstado,
     handleConfirmarCambioEstado,
     handleConfirmarEliminarCita,
+    handleEliminarMaterialPlaneado,
     handleEliminarMaterialUsado,
     handleEnviarCedulaPorCorreo,
     handleEnviarRecordatorioAhora,
@@ -1917,6 +2108,7 @@ export function useDetalleSesion({
     handleGuardarFirmaTatuador,
     handleGuardarRitualBloqueV,
     handlePrellenarMaterialDesdeReceta,
+    handlePrellenarPlaneadoDesdeReceta,
     hayAlertaCriticaRoja,
     hayOrigenes,
     historialEstados,
@@ -1927,6 +2119,7 @@ export function useDetalleSesion({
     indicePricing,
     inputIntento1PanelRef,
     inputIntento2PanelRef,
+    listaMaterialPlaneado,
     listaMaterialUsado,
     logsSesion,
     matchAlergiaNotas,
@@ -1948,6 +2141,10 @@ export function useDetalleSesion({
     notasCombinadasAlertas,
     nuevoMaterialCantidad,
     nuevoMaterialItemId,
+    nuevoMaterialPlaneadoCantidad,
+    nuevoMaterialPlaneadoItemId,
+    setNuevoMaterialPlaneadoCantidad,
+    setNuevoMaterialPlaneadoItemId,
     onAbrirManualSesion,
     onIrAIntegraciones,
     onRecomendacionesAbiertas,

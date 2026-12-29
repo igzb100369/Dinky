@@ -231,26 +231,26 @@ export const FormularioBloquesSection: React.FC<{ ctx: FormularioPublicoCtx }> =
             <motion.section
               key={`bloques-${pasoBloque}`}
               {...screenMotionProps}
-              className="dinky-paper-sheet p-2.5 sm:p-8 space-y-2 sm:space-y-6"
+              className="dinky-paper-sheet p-2 sm:p-8 space-y-1.5 sm:space-y-6"
             >
               <BinderClip align="right" />
-              <div className="space-y-1.5 sm:space-y-3 border-b border-[var(--color-texto-oscuro)]/15 pb-2 sm:pb-4">
-                <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 font-heading text-[11px] sm:text-xs uppercase tracking-wider text-[var(--color-texto-oscuro-suave)] tabular-nums">
+              <div className="space-y-1 sm:space-y-3 border-b border-[var(--color-texto-oscuro)]/15 pb-1.5 sm:pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 font-heading text-[10px] sm:text-xs uppercase tracking-wider text-[var(--color-texto-oscuro-suave)] tabular-nums">
                   <span>Bloque {pasoBloque} de 4</span>
-                  <span className="font-sans normal-case tracking-normal text-[10px] sm:text-[11px] text-[var(--color-texto-oscuro-suave)]/85">
+                  <span className="hidden sm:inline font-sans normal-case tracking-normal text-[11px] text-[var(--color-texto-oscuro-suave)]/85">
                     Avance guardado automáticamente
                   </span>
                 </div>
 
                 <div>
-                  <h1 className="font-display text-[15px] sm:text-2xl font-bold uppercase tracking-wide text-[var(--color-texto-oscuro)] leading-tight sm:leading-snug">
+                  <h1 className="font-display text-[14px] sm:text-2xl font-bold uppercase tracking-wide text-[var(--color-texto-oscuro)] leading-tight sm:leading-snug">
                     {BLOQUE_INTRODUCCIONES[pasoBloque] ||
                       'Elige la carta que más resuena contigo'}
                   </h1>
                 </div>
 
                 <div
-                  className="w-full h-1.5 bg-[var(--color-texto-oscuro)]/15 rounded-full overflow-hidden"
+                  className="w-full h-1 sm:h-1.5 bg-[var(--color-texto-oscuro)]/15 rounded-full overflow-hidden"
                   aria-hidden="true"
                 >
                   <div
@@ -263,7 +263,7 @@ export const FormularioBloquesSection: React.FC<{ ctx: FormularioPublicoCtx }> =
               {calculandoArquetipo ? (
                 renderPausaRevelacion('Interpretando tus cuatro elecciones...')
               ) : (
-                <div className="grid grid-cols-2 gap-2 sm:gap-5 py-1 sm:py-2 px-0.5 sm:px-0">
+                <div className="grid grid-cols-2 gap-1.5 sm:gap-5 py-0.5 sm:py-2 px-0.5 sm:px-0">
                   {bloqueActualOpciones.map((op, idx) => {
                     const seleccionado = bloqueActualValor === op;
                     const haySeleccion = Boolean(bloqueActualValor);
@@ -350,7 +350,7 @@ export const FormularioBloquesSection: React.FC<{ ctx: FormularioPublicoCtx }> =
               )}
 
               {!calculandoArquetipo && (
-                <div className="flex items-center justify-between gap-2 pt-2 sm:pt-4 border-t border-[var(--color-texto-oscuro)]/15">
+                <div className="flex items-center justify-between gap-2 pt-1.5 sm:pt-4 border-t border-[var(--color-texto-oscuro)]/15">
                   <DinkyMotionButton
                     type="button"
                     onClick={() => {
@@ -361,7 +361,7 @@ export const FormularioBloquesSection: React.FC<{ ctx: FormularioPublicoCtx }> =
                         entrarABloqueRitual(pasoBloque - 1);
                       }
                     }}
-                    className="px-4 py-2.5 border border-[var(--color-texto-oscuro)]/25 bg-[var(--color-papel-claro)] text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] hover:bg-white transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                    className="min-h-[36px] px-3.5 sm:px-4 py-1.5 sm:py-2.5 border border-[var(--color-texto-oscuro)]/25 bg-[var(--color-papel-claro)] text-xs font-medium text-[var(--color-texto-oscuro)] rounded-[4px] hover:bg-white transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                     Atrás
@@ -379,7 +379,7 @@ export const FormularioBloquesSection: React.FC<{ ctx: FormularioPublicoCtx }> =
                         setErrorDescubrimiento(null);
                         entrarABloqueRitual(pasoBloque + 1);
                       }}
-                      className="px-5 py-2.5 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+                      className="min-h-[36px] px-4 sm:px-5 py-1.5 sm:py-2.5 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
                     >
                       Siguiente
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -404,7 +404,7 @@ export const FormularioBloquesSection: React.FC<{ ctx: FormularioPublicoCtx }> =
                         setModo('descubrimiento_verbalizacion');
                         reproducirEfecto('whoosh');
                       }}
-                      className="px-5 py-2.5 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+                      className="min-h-[36px] px-4 sm:px-5 py-1.5 sm:py-2.5 bg-[var(--color-texto-oscuro)] text-[var(--color-texto-claro)] text-sm font-medium rounded-[4px] hover:bg-[var(--color-superficie-oscura)] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
                     >
                       Siguiente
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />

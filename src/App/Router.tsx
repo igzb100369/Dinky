@@ -1,6 +1,6 @@
 import type { TranslationKey } from '../i18n';
 
-export type NivelApp = 'publico' | 'tatuador' | 'privacidad' | 'terminos';
+export type NivelApp = 'publico' | 'tatuador' | 'privacidad' | 'terminos' | 'faq';
 export type VistaTatuador =
   | 'hoy'
   | 'agenda'
@@ -70,6 +70,7 @@ export function leerNivelDesdeHash(invitado: boolean): NivelApp {
   const hash = window.location.hash;
   if (hash === '#privacidad') return 'privacidad';
   if (hash === '#terminos') return 'terminos';
+  if (hash === '#faq') return 'faq';
   if (invitado) return 'publico';
   return hash === '#tatuador' ? 'tatuador' : 'publico';
 }

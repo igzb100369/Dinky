@@ -295,6 +295,7 @@ export function crearOrdenInicialBloques(): Record<NumeroBloqueRitual, string[]>
 
 export interface FormularioPublicoViewProps {
   onIrAAccesoTatuador: () => void;
+  onIrAFaq?: () => void;
   invitacionCodigoInicial?: string;
   esModoInvitado?: boolean;
 }

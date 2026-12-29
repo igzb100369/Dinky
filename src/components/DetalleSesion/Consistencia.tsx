@@ -284,7 +284,10 @@ export const DetalleSesionConsistenciaSection: React.FC<{
                               )}
                             </span>
                             <span className="block text-[10px] text-[var(--color-texto-oscuro-suave)]">
-                              {pricingSesion.monedaBase} · cálculo real
+                              {pricingSesion.monedaBase} ·{' '}
+                              {pricingSesion.origenCostoHora === 'estadistico'
+                                ? 'costo/h estadístico'
+                                : 'cálculo real'}
                             </span>
                           </>
                         ) : (

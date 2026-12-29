@@ -302,7 +302,7 @@ export const FormularioAgendadoSection: React.FC<{
             <motion.section
               key="confirmacion"
               {...screenMotionProps}
-              className="dinky-paper-sheet p-5 sm:p-10 text-center space-y-4 sm:space-y-5"
+              className="dinky-paper-sheet p-3.5 sm:p-10 text-center space-y-3.5 sm:space-y-5"
             >
               <BinderClip align="right" />
               <div className="dinky-seal-pop mx-auto w-14 h-14 rounded-full bg-[var(--color-acento-secundario)] border-2 border-[var(--color-cobre)]/85 shadow-[0_8px_20px_rgba(158,42,43,0.4)] flex items-center justify-center">
@@ -832,7 +832,7 @@ export const FormularioAgendadoSection: React.FC<{
           <motion.section
             key="cita-form"
             {...screenMotionProps}
-            className="dinky-paper-sheet p-4 sm:p-8 space-y-5 sm:space-y-8"
+            className="dinky-paper-sheet p-3.5 sm:p-8 space-y-4 sm:space-y-8"
           >
             <BinderClip align="right" />
             <div className="border-b border-[var(--color-texto-oscuro)]/15 pb-5">
