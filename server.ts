@@ -95,12 +95,12 @@ async function startServer() {
     "object-src 'none'",
     "form-action 'self'",
     cspFrameAncestors,
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.google.com https://www.gstatic.com https://challenges.cloudflare.com https://apis.google.com",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.google.com https://www.gstatic.com https://challenges.cloudflare.com https://apis.google.com https://pagead2.googlesyndication.com https://adservice.google.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://*.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://challenges.cloudflare.com https://www.google.com wss://*.firebaseio.com",
-    "frame-src 'self' https://challenges.cloudflare.com https://www.google.com https://*.firebaseapp.com https://accounts.google.com",
+    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://*.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://challenges.cloudflare.com https://www.google.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net wss://*.firebaseio.com",
+    "frame-src 'self' https://challenges.cloudflare.com https://www.google.com https://*.firebaseapp.com https://accounts.google.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com",
   ].join('; ');
 
   app.use((_req, res, next) => {
