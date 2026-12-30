@@ -396,7 +396,6 @@ export function crearPerfilEstudioNeutro(
     direccion: opciones.direccion ?? '',
     horarios: opciones.horarios ?? '',
     donacionesActivas: opciones.donacionesActivas ?? false,
-    paypalUrl: opciones.paypalUrl ?? '',
     binanceUrl: opciones.binanceUrl ?? '',
     donacionesNota: opciones.donacionesNota ?? '',
     actualizadoEn: '',

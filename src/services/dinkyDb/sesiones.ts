@@ -1,5 +1,11 @@
 import { BRAND_CONFIG } from '../../config/marca';
 import { formatNumero } from '../../utils/formatoRegional';
+import { verificarEnvioPublicoServidor } from '../../utils/botProtection';
+import {
+  contieneHtmlOPeligro,
+  esCorreoValido,
+  esTelefonoValidoOpcional,
+} from '../../utils/sanitizacion';
 import {
   collection,
   deleteDoc,
@@ -1289,6 +1295,9 @@ export interface FormularioPublicoData {
   estiloInteres?: string;
   estiloInteresOtro?: string;
   tamanoIdeal?: string;
+  honeypot?: string;
+  formLoadedAt?: number;
+  donationPassToken?: string;
 }
 
 /**
@@ -1336,6 +1345,29 @@ export async function enviarFormularioPublico(
   const correoNormalizado = normalizarCorreo(
     recortar(form.correo, BLUEPRINT_LIMITS.cliente.Correo),
   );
+  if (
+    contieneHtmlOPeligro(form.nombre ?? '') ||
+    contieneHtmlOPeligro(form.ideaFrase ?? '') ||
+    contieneHtmlOPeligro(form.observacionesCliente ?? '') ||
+    contieneHtmlOPeligro(form.alergias ?? '')
+  ) {
+    throw new Error('Los campos del formulario no pueden contener código HTML ni scripts.');
+  }
+  if (!esCorreoValido(correoNormalizado)) {
+    throw new Error('Ingresa un correo electrónico válido.');
+  }
+  if (!esTelefonoValidoOpcional(form.telefono ?? '')) {
+    throw new Error('Ingresa un número de teléfono válido.');
+  }
+  if (!esStudioOwnerActual()) {
+    await verificarEnvioPublicoServidor({
+      action: 'agendar_sesion',
+      correo: correoNormalizado,
+      honeypot: form.honeypot,
+      formLoadedAt: form.formLoadedAt,
+      donationPassToken: form.donationPassToken,
+    });
+  }
   const limitePublico = await evaluarLimitePublicoPorCorreo(correoNormalizado);
   const tsConsentimientoRaw = (form.timestampConsentimiento ?? '').trim();
   const ahora =

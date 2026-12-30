@@ -110,6 +110,10 @@ import {
   esUrlEnModoInvitado,
   leerCodigoInvitacionUrl,
 } from '../../utils/invitacionUrl';
+import {
+  BotDonationRequiredError,
+  type BotDonationRequiredInfo,
+} from '../../utils/botProtection';
 import { AdSensePlaceholder } from '../AdSensePlaceholder';
 import { CartaCeroOverlay } from '../CartaCeroOverlay';
 import { CitaQrCard } from '../CitaQrCard';
@@ -459,6 +463,15 @@ export function useFormularioPublico({
 
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [honeypot, setHoneypot] = useState('');
+  const [donacionAntiBot, setDonacionAntiBot] =
+    useState<BotDonationRequiredInfo | null>(null);
+  const formLoadedAtRef = useRef<number>(Date.now());
+  useEffect(() => {
+    if (modo === 'cita') {
+      formLoadedAtRef.current = Date.now();
+    }
+  }, [modo]);
   const [confirmacion, setConfirmacion] = useState<{
     nombre: string;
     clienteExistente: boolean;
@@ -1085,13 +1098,7 @@ export function useFormularioPublico({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (pasoCita < 3) {
-      handleSiguientePasoCita();
-      return;
-    }
-
+  const ejecutarEnvioCita = async (donationPassToken?: string) => {
     setError(null);
     for (const paso of [1, 2, 3] as const) {
       const err = validarPasoCita(paso);
@@ -1151,19 +1158,6 @@ export function useFormularioPublico({
       piezas: piezasParaEnviar,
     });
 
-    // Registrar la solicitud completa en la base de datos principal sin abrir WhatsApp de golpe
-    sincronizarCaptura('cita_solicitada', {
-      ID_envio: idEnvioCita,
-      Nombre: nombre.trim(),
-      Correo: correoLimpio,
-      Telefono: telefonoNormalizado,
-      Fecha_tentativa: fechaTentativa,
-      Zona: zonaPrincipal,
-      Idea: ideaFrase.trim(),
-      Presupuesto: rangoPresupuesto,
-      WhatsApp_abierto: Boolean(whatsappRitualEnviado || whatsappCitaEnviado),
-    });
-
     setEnviando(true);
     try {
       const res = await enviarFormularioPublico({
@@ -1198,6 +1192,9 @@ export function useFormularioPublico({
         observacionesCliente: '',
         piezas: piezasParaEnviar,
         pendienteConsulta: true,
+        honeypot,
+        formLoadedAt: formLoadedAtRef.current,
+        ...(donationPassToken ? { donationPassToken } : {}),
         ...(invitacionActivaCodigo
           ? {
               invitacionCodigo: invitacionActivaCodigo,
@@ -1228,6 +1225,19 @@ export function useFormularioPublico({
             }
           : {}),
       });
+      // Solo sincronizar la captura final después de superar el filtro anti-bot y guardar la sesión
+      sincronizarCaptura('cita_solicitada', {
+        ID_envio: idEnvioCita,
+        Nombre: nombre.trim(),
+        Correo: correoLimpio,
+        Telefono: telefonoNormalizado,
+        Fecha_tentativa: fechaTentativa,
+        Zona: zonaPrincipal,
+        Idea: ideaFrase.trim(),
+        Presupuesto: rangoPresupuesto,
+        WhatsApp_abierto: Boolean(whatsappRitualEnviado || whatsappCitaEnviado),
+      });
+      setDonacionAntiBot(null);
       limpiarBorradorCitaLocal(invitacionCodigo);
       limpiarIdEnvioActivoLocal(invitacionCodigo);
       setBorradorDisponible(null);
@@ -1252,6 +1262,11 @@ export function useFormularioPublico({
       setSesionIdCopiado(false);
       setResumenCopiado(false);
     } catch (err) {
+      if (err instanceof BotDonationRequiredError) {
+        setDonacionAntiBot(err.info);
+        setError(err.info.message);
+        return;
+      }
       if (esErrorPermisoCliente(err)) {
         limpiarBorradorCitaLocal(invitacionCodigo);
         limpiarIdEnvioActivoLocal(invitacionCodigo);
@@ -1287,6 +1302,20 @@ export function useFormularioPublico({
     } finally {
       setEnviando(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pasoCita < 3) {
+      handleSiguientePasoCita();
+      return;
+    }
+    await ejecutarEnvioCita();
+  };
+
+  const reintentarEnvioConPaseDonacion = (donationPassToken: string) => {
+    setDonacionAntiBot(null);
+    void ejecutarEnvioCita(donationPassToken);
   };
 
   const limpiarDescubrimiento = () => {
@@ -2922,6 +2951,11 @@ export function useFormularioPublico({
     yaReveloEnSesionRef,
     yaTatuado,
     zonaCuerpo,
+    honeypot,
+    setHoneypot,
+    donacionAntiBot,
+    setDonacionAntiBot,
+    reintentarEnvioConPaseDonacion,
   };
 }
 

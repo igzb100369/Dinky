@@ -814,8 +814,11 @@ export async function guardarCatalogoServiciosEstudio(
   const headerPrevSnap = await getDoc(headerRef);
   if (headerPrevSnap.exists()) {
     const prevOwner = (headerPrevSnap.data() as Record<string, unknown>).ownerUid;
-    if (typeof prevOwner === 'string' && prevOwner.trim()) {
-      ownerUidFinal = prevOwner.trim();
+    if (
+      typeof prevOwner === 'string' &&
+      /^[a-zA-Z0-9_-]{1,128}$/.test(prevOwner)
+    ) {
+      ownerUidFinal = prevOwner;
     }
   }
 
@@ -939,6 +942,9 @@ export async function guardarCatalogoServiciosEstudio(
     }
 
     serviciosLimpios.forEach((s, idx) => {
+      const fechaVencimientoTs = s.fechaVencimiento
+        ? fechaIsoATimestampFinDia(s.fechaVencimiento)
+        : undefined;
       batch.set(doc(serviciosRef, s.id), {
         id: s.id,
         slug: s.slug ?? normalizarSlugServicio(s.titulo, s.id),
@@ -950,9 +956,7 @@ export async function guardarCatalogoServiciosEstudio(
         subtitulo: s.subtitulo,
         destacado: Boolean(s.destacado),
         activo: s.activo !== false,
-        ...(s.fechaVencimiento && fechaIsoATimestampFinDia(s.fechaVencimiento)
-          ? { fechaVencimiento: fechaIsoATimestampFinDia(s.fechaVencimiento) }
-          : {}),
+        ...(fechaVencimientoTs ? { fechaVencimiento: fechaVencimientoTs } : {}),
         ...(s.cupoDisponible !== undefined
           ? { cupoDisponible: s.cupoDisponible }
           : {}),

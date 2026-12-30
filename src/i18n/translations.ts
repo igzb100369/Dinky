@@ -69,11 +69,53 @@ const ES_MESSAGES = {
   'footer.privacyPolicy': 'Política de Privacidad',
   'footer.termsOfService': 'Términos de Servicio',
   'footer.slogan': BRAND_CONFIG.eslogan,
+  'footer.donationsTitle': 'Donaciones con Binance Pay',
   'footer.donationNoteDefault':
-    'Aporte voluntario de agradecimiento; no otorga funciones ni beneficios dentro de la app.',
-  'footer.donatePaypal': 'Apóyanos con una donación',
-  'footer.donateBinance': 'Donar con Binance',
+    'Escanea el código QR con tu app de Binance, o haz clic en el botón para donar. El monto es flexible.',
+  'footer.donateBinance': 'Donar con Binance Pay',
+  'footer.donateBinanceExplain':
+    'Escanea el código QR con tu app de Binance, o haz clic en el botón para donar. El monto es flexible.',
+  'footer.donateBinanceQrAlt': 'Código QR de Binance Pay para donaciones a DINKY',
   'footer.rightsReserved': '© {year} {studio} · Todos los derechos reservados',
+
+  // Anti-bot donation modal
+  'antibot.title': 'Verificación de seguridad requerida',
+  'antibot.explanation':
+    'Para proteger el sistema de actividad automatizada, solicita una donación única. Una vez confirmada, podrás agendar tu cita.',
+  'antibot.amountLabel': 'Elige el monto estándar',
+  'antibot.payButton': 'Pagar con Binance Pay',
+  'antibot.qrAlt': 'Código QR de Binance Pay para verificación anti-bot de DINKY',
+  'antibot.referenceLabel': 'Referencia de verificación',
+  'antibot.countdownLabel': 'Expira en',
+  'antibot.waiting': 'Esperando confirmación de pago…',
+  'antibot.confirmed': 'Pago confirmado. Finalizando tu solicitud de cita…',
+  'antibot.expiredTitle': 'La solicitud expiró',
+  'antibot.expiredBody':
+    'Pasaron 15 minutos sin confirmar el pago. No se creó ninguna cita. Puedes cerrar y volver a intentar.',
+  'antibot.checkNow': 'Verificar ahora',
+  'antibot.close': 'Cerrar',
+
+  // Local voice & text assistant
+  'assistant.openLabel': 'Abrir asistente local del estudio',
+  'assistant.title': 'Asistente del estudio',
+  'assistant.subtitle': '100 % local · Sin IA externa',
+  'assistant.closeLabel': 'Cerrar asistente',
+  'assistant.ttsEnable': 'Activar lectura en voz alta',
+  'assistant.ttsDisable': 'Silenciar lectura en voz alta',
+  'assistant.micStart': 'Hablar comando',
+  'assistant.micStop': 'Detener micrófono',
+  'assistant.listening': 'Escuchando… di tu comando',
+  'assistant.previewLabel': 'Texto reconocido (confirma o edita antes de enviar)',
+  'assistant.inputPlaceholder': 'Escribe un comando… ej. recordatorios, inventario',
+  'assistant.send': 'Enviar',
+  'assistant.sending': 'Procesando…',
+  'assistant.unsupportedBrowser':
+    'El asistente de voz requiere Chrome o Edge. Puedes usar el modo texto.',
+  'assistant.micDenied':
+    'El asistente necesita permiso de micrófono. Actívalo en la configuración del navegador.',
+  'assistant.historyTitle': 'Historial reciente (últimos 10)',
+  'assistant.emptyHistory': 'Aún no enviaste comandos en esta sesión.',
+  'assistant.rateRemaining': '{count}/30 min',
 
   // Top bar
   'topbar.artistAccessShort': 'Acceso',
@@ -586,11 +628,53 @@ const EN_MESSAGES: Record<TranslationKey, string> = {
   'footer.termsOfService': 'Terms of Service',
   'footer.slogan':
     'No rush. An informative space to accompany your next piece.',
+  'footer.donationsTitle': 'Donations with Binance Pay',
   'footer.donationNoteDefault':
-    'Voluntary thank-you contribution; does not grant features or benefits inside the app.',
-  'footer.donatePaypal': 'Support us with a donation',
-  'footer.donateBinance': 'Donate with Binance',
+    'Scan the QR code with your Binance app, or click the button to donate. Any amount is welcome.',
+  'footer.donateBinance': 'Donate with Binance Pay',
+  'footer.donateBinanceExplain':
+    'Scan the QR code with your Binance app, or click the button to donate. Any amount is welcome.',
+  'footer.donateBinanceQrAlt': 'Binance Pay QR code for donations to DINKY',
   'footer.rightsReserved': '© {year} {studio} · All rights reserved',
+
+  // Anti-bot donation modal
+  'antibot.title': 'Security verification required',
+  'antibot.explanation':
+    'To protect the system from automated activity, a one-time donation is required. Once confirmed, you can book your appointment.',
+  'antibot.amountLabel': 'Choose a standard amount',
+  'antibot.payButton': 'Pay with Binance Pay',
+  'antibot.qrAlt': 'Binance Pay QR code for DINKY anti-bot verification',
+  'antibot.referenceLabel': 'Verification reference',
+  'antibot.countdownLabel': 'Expires in',
+  'antibot.waiting': 'Waiting for payment confirmation…',
+  'antibot.confirmed': 'Payment confirmed. Completing your booking request…',
+  'antibot.expiredTitle': 'Request expired',
+  'antibot.expiredBody':
+    '15 minutes passed without payment confirmation. No appointment was created. You can close and try again.',
+  'antibot.checkNow': 'Check now',
+  'antibot.close': 'Close',
+
+  // Local voice & text assistant
+  'assistant.openLabel': 'Open local studio assistant',
+  'assistant.title': 'Studio Assistant',
+  'assistant.subtitle': '100% local · No external AI',
+  'assistant.closeLabel': 'Close assistant',
+  'assistant.ttsEnable': 'Enable read aloud',
+  'assistant.ttsDisable': 'Mute read aloud',
+  'assistant.micStart': 'Speak command',
+  'assistant.micStop': 'Stop microphone',
+  'assistant.listening': 'Listening… speak your command',
+  'assistant.previewLabel': 'Recognized text (confirm or edit before sending)',
+  'assistant.inputPlaceholder': 'Type a command… e.g. reminders, inventory',
+  'assistant.send': 'Send',
+  'assistant.sending': 'Processing…',
+  'assistant.unsupportedBrowser':
+    'Voice assistant requires Chrome or Edge. You can use text mode.',
+  'assistant.micDenied':
+    'The assistant needs microphone permission. Enable it in your browser settings.',
+  'assistant.historyTitle': 'Recent history (last 10)',
+  'assistant.emptyHistory': 'You have not sent any commands this session.',
+  'assistant.rateRemaining': '{count}/30 min',
 
   // Top bar
   'topbar.artistAccessShort': 'Sign in',

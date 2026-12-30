@@ -2504,7 +2504,7 @@ service cloud.firestore {
         val == '' ||
         (val.size() <= 500 && val.matches('^/[^/].*$')) ||
         (val.size() <= 500 && val.matches('^https?://[^\\s]+$')) ||
-        (val.size() >= 30 && val.size() <= 280000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        (val.size() >= 30 && val.size() <= 280000 && val[0:24].matches('^data:image/(jpeg|jpg|png|webp);base64,.*$'))
       );
     }
 
@@ -2759,12 +2759,30 @@ service cloud.firestore {
           (isActiveArtista() && estudioId == request.auth.uid && incoming().ownerUid == request.auth.uid)
         );
       allow update: if isValidId(estudioId) &&
-        isValidConfiguracionServicios(incoming(), estudioId) &&
-        incoming().estudioId == existing().estudioId && (
-          (isServiciosEstudioOwner(estudioId) && incoming().ownerUid == existing().ownerUid) ||
+        isValidConfiguracionServicios(incoming(), estudioId) && (
+          (
+            isServiciosEstudioOwner(estudioId) &&
+            (
+              ('estudioId' in existing() && incoming().estudioId == existing().estudioId) ||
+              (!('estudioId' in existing()) && isStudioOwner())
+            ) &&
+            (
+              ('ownerUid' in existing() && incoming().ownerUid == existing().ownerUid) ||
+              (
+                isStudioOwner() && (
+                  !('ownerUid' in existing()) ||
+                  !(existing().ownerUid is string) ||
+                  existing().ownerUid == '' ||
+                  !isValidId(existing().ownerUid)
+                )
+              )
+            )
+          ) ||
           (
             estudioId == 'principal' &&
             isPanelStaff() &&
+            'estudioId' in existing() &&
+            incoming().estudioId == existing().estudioId &&
             incoming().diff(existing()).affectedKeys().hasOnly(['tasaBcvPublica', 'actualizadoEn'])
           )
         );
@@ -2787,9 +2805,16 @@ service cloud.firestore {
         allow update: if isValidId(estudioId) && isValidId(servicioId) &&
           isServiciosEstudioOwner(estudioId) &&
           isValidServicioPublico(incoming(), estudioId, servicioId) &&
-          incoming().id == existing().id &&
-          incoming().estudioId == existing().estudioId &&
-          incoming().diff(existing()).affectedKeys().hasOnly([
+          (!('id' in existing()) || incoming().id == existing().id) &&
+          (!('estudioId' in existing()) || incoming().estudioId == existing().estudioId) &&
+          incoming().diff(existing()).addedKeys().hasOnly([
+            'id', 'estudioId', 'orden', 'categoria', 'codigo', 'slug', 'titulo', 'subtitulo',
+            'destacado', 'activo', 'imagenUrl', 'precioEtiqueta', 'precioUsd',
+            'fechaVencimiento', 'cupoDisponible', 'cupoTotal',
+            'explicacionCliente', 'incluyeCliente', 'condicionesCliente',
+            'mensajeWhatsApp', 'variables', 'actualizadoEn'
+          ]) &&
+          incoming().diff(existing()).changedKeys().hasOnly([
             'orden', 'categoria', 'codigo', 'slug', 'titulo', 'subtitulo',
             'destacado', 'activo', 'imagenUrl', 'precioEtiqueta', 'precioUsd',
             'fechaVencimiento', 'cupoDisponible', 'cupoTotal',
@@ -2813,9 +2838,12 @@ service cloud.firestore {
         allow update: if isValidId(estudioId) && isValidId(servicioId) &&
           isServiciosEstudioOwner(estudioId) &&
           isValidGuiaServicioInterna(incoming(), estudioId, servicioId) &&
-          incoming().id == existing().id &&
-          incoming().estudioId == existing().estudioId &&
-          incoming().diff(existing()).affectedKeys().hasOnly([
+          (!('id' in existing()) || incoming().id == existing().id) &&
+          (!('estudioId' in existing()) || incoming().estudioId == existing().estudioId) &&
+          incoming().diff(existing()).addedKeys().hasOnly([
+            'id', 'estudioId', 'guiaTatuador', 'checklistTatuador', 'actualizadoEn'
+          ]) &&
+          incoming().diff(existing()).changedKeys().hasOnly([
             'guiaTatuador', 'checklistTatuador', 'actualizadoEn'
           ]);
         allow delete: if isValidId(estudioId) && isValidId(servicioId) &&

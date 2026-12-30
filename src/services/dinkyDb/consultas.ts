@@ -14,6 +14,13 @@ import {
   handleFirestoreError,
   OperationType,
 } from '../../firebase';
+import {
+  contieneHtmlOPeligro,
+  esCorreoValido,
+  esTelefonoValidoOpcional,
+  sanitizarTextoPlano,
+} from '../../utils/sanitizacion';
+import { obtenerTokenCaptcha } from '../../utils/botProtection';
 
 export const CONSULTAS_SERVICIOS_COL = 'consultas_servicios';
 
@@ -47,6 +54,7 @@ export interface CrearConsultaServicioPublicaInput {
   interes: string;
   servicioInteresId?: string;
   servicioInteresTitulo?: string;
+  honeypot?: string;
 }
 
 /**
@@ -58,28 +66,46 @@ export interface CrearConsultaServicioPublicaInput {
 export async function crearConsultaServicioPublica(
   input: CrearConsultaServicioPublicaInput,
 ): Promise<{ id: string; persistidoRemoto: boolean }> {
-  const nombre = input.nombre.trim().slice(0, 160);
-  const correo = input.correo.trim().toLowerCase().slice(0, 180);
-  const telefono = (input.telefono ?? '').trim().slice(0, 40);
-  const interes = input.interes.trim().slice(0, 1500);
-  const servicioInteresId = (input.servicioInteresId ?? '')
-    .trim()
-    .slice(0, 64)
+  const honeypot = (input.honeypot ?? '').trim();
+  if (honeypot) {
+    throw new Error('Solicitud rechazada por validación de seguridad.');
+  }
+  const nombre = sanitizarTextoPlano(input.nombre, 160);
+  const correo = sanitizarTextoPlano(input.correo, 180).toLowerCase();
+  const telefono = sanitizarTextoPlano(input.telefono ?? '', 40);
+  const interes = sanitizarTextoPlano(input.interes, 1500);
+  const servicioInteresId = sanitizarTextoPlano(input.servicioInteresId ?? '', 64)
     .replace(/[^a-zA-Z0-9_-]/g, '');
-  const servicioInteresTitulo = (input.servicioInteresTitulo ?? '')
-    .trim()
-    .slice(0, 120);
+  const servicioInteresTitulo = sanitizarTextoPlano(
+    input.servicioInteresTitulo ?? '',
+    120,
+  );
 
+  if (
+    contieneHtmlOPeligro(nombre) ||
+    contieneHtmlOPeligro(correo) ||
+    contieneHtmlOPeligro(telefono) ||
+    contieneHtmlOPeligro(interes) ||
+    contieneHtmlOPeligro(servicioInteresTitulo)
+  ) {
+    throw new Error('Los campos no pueden contener código HTML ni scripts.');
+  }
   if (!nombre) {
     throw new Error('El nombre es obligatorio.');
   }
-  if (!correo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+  if (!esCorreoValido(correo)) {
     throw new Error('Ingresa un correo electrónico válido.');
+  }
+  if (!esTelefonoValidoOpcional(telefono)) {
+    throw new Error('Ingresa un número de teléfono válido.');
   }
   if (!interes) {
     throw new Error('Indica qué servicio te interesa.');
   }
 
+  const captchaToken = await obtenerTokenCaptcha('consulta_servicio');
+
+  let rechazoServidor: Error | null = null;
   try {
     const response = await fetch('/api/consultas-servicios', {
       method: 'POST',
@@ -91,9 +117,16 @@ export async function crearConsultaServicioPublica(
         interes,
         ...(servicioInteresId ? { servicioInteresId } : {}),
         ...(servicioInteresTitulo ? { servicioInteresTitulo } : {}),
+        ...(captchaToken ? { captchaToken } : {}),
+        website: honeypot,
       }),
     });
-    if (response.ok) {
+    if (response.status === 403 || response.status === 429 || response.status === 400) {
+      const errData = (await response.json().catch(() => ({}))) as { error?: string };
+      rechazoServidor = new Error(
+        errData.error || 'No pudimos enviar tu consulta en este momento.',
+      );
+    } else if (response.ok) {
       const data = (await response.json().catch(() => ({}))) as {
         id?: string;
         persistidoRemoto?: boolean;
@@ -126,6 +159,9 @@ export async function crearConsultaServicioPublica(
     }
   } catch {
     // Fallback directo a Firestore cumpliendo las reglas públicas estrictas
+  }
+  if (rechazoServidor) {
+    throw rechazoServidor;
   }
 
   const id = `CON-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;

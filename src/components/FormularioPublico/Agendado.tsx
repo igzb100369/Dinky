@@ -295,6 +295,8 @@ export const FormularioAgendadoSection: React.FC<{
     whatsappCitaEnviado,
     whatsappRitualEnviado,
     zonaCuerpo,
+    honeypot,
+    setHoneypot,
   } = ctx;
   if (vista === "confirmacion") {
     if (!confirmacion) return null;
@@ -964,6 +966,19 @@ export const FormularioAgendadoSection: React.FC<{
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Campo trampa invisible para detectar envíos automatizados */}
+              <div className="sr-only" aria-hidden="true">
+                <label htmlFor="booking-website-hp">Website</label>
+                <input
+                  id="booking-website-hp"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                />
+              </div>
               {pasoCita === 1 && (() => {
                 const itemsConocidos: Array<{
                   clave: CampoPersonalConocido;

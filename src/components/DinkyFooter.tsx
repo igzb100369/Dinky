@@ -1,21 +1,37 @@
-import React from 'react';
-import { Coins, Heart } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Coins, ExternalLink } from 'lucide-react';
+import QRCode from 'qrcode';
 import { BRAND_CONFIG } from '../config/marca';
 import { useTranslation } from '../i18n';
 import type { PerfilEstudio } from '../types/dinky';
 import { DinkyLogo } from './DinkyLogo';
 import { LanguageSelector } from './LanguageSelector';
 
+export const BINANCE_PAY_DONACION_URL = 'https://app.binance.com/uni-qr/SLEpwzHd';
+
 const NOTA_DONACION_DEFAULT =
-  'Aporte voluntario de agradecimiento; no otorga funciones ni beneficios dentro de la app.';
+  'Escanea el código QR con tu app de Binance, o haz clic en el botón para donar. El monto es flexible.';
+
+function validarUrlBinanceHttps(raw?: string): string {
+  const limpio = (raw ?? '').trim();
+  if (!limpio) return '';
+  try {
+    const parsed = new URL(limpio);
+    return parsed.protocol === 'https:' ? limpio : '';
+  } catch {
+    return '';
+  }
+}
 
 export function resolverDatosDonacion(perfil?: Partial<PerfilEstudio> | null) {
-  const paypal = (perfil?.paypalUrl ?? '').trim();
-  const binance = (perfil?.binanceUrl ?? '').trim();
-  const tieneAlgunEnlace = Boolean(paypal || binance);
-  const activas = perfil?.donacionesActivas !== false && tieneAlgunEnlace;
+  const binanceConfigurado = validarUrlBinanceHttps(perfil?.binanceUrl);
+  const binance =
+    perfil && typeof perfil.binanceUrl === 'string'
+      ? binanceConfigurado
+      : BINANCE_PAY_DONACION_URL;
+  const activas = perfil?.donacionesActivas !== false && Boolean(binance);
   const nota = (perfil?.donacionesNota ?? '').trim();
-  return { activas, paypal, binance, nota };
+  return { activas, binance, nota };
 }
 
 interface DinkyFooterProps {
@@ -34,7 +50,39 @@ export const DinkyFooter: React.FC<DinkyFooterProps> = ({
   const { t } = useTranslation();
   const anio = new Date().getFullYear();
   const donacion = resolverDatosDonacion(perfilEstudio);
-  const notaDonacion = donacion.nota || t('footer.donationNoteDefault') || NOTA_DONACION_DEFAULT;
+  const notaDonacion =
+    donacion.nota || t('footer.donateBinanceExplain') || NOTA_DONACION_DEFAULT;
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+
+  useEffect(() => {
+    let cancelado = false;
+    if (!donacion.activas || !donacion.binance) {
+      setQrDataUrl('');
+      return () => {
+        cancelado = true;
+      };
+    }
+
+    QRCode.toDataURL(donacion.binance, {
+      errorCorrectionLevel: 'M',
+      margin: 2,
+      width: 240,
+      color: {
+        dark: '#141517',
+        light: '#FFFFFF',
+      },
+    })
+      .then((url) => {
+        if (!cancelado) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelado) setQrDataUrl('');
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [donacion.activas, donacion.binance]);
 
   return (
     <footer
@@ -97,37 +145,65 @@ export const DinkyFooter: React.FC<DinkyFooterProps> = ({
           </div>
         </div>
 
-        {/* Sección de apoyo voluntario */}
-        {donacion.activas && (
-          <div className="border-t border-white/10 pt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
-            <p className="text-[11px] text-[var(--color-texto-claro-suave)] leading-relaxed break-words">
-              {notaDonacion}
-            </p>
-            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto sm:shrink-0">
-              {donacion.paypal && (
-                <a
-                  href={donacion.paypal}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[36px] px-3 py-2 sm:py-1.5 rounded-[4px] border border-[var(--color-acento)]/55 bg-[var(--color-superficie-oscura)] hover:border-[var(--color-acento)] hover:bg-[var(--color-superficie-borde)] text-[var(--color-texto-claro)] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors text-center"
-                >
-                  <Heart className="w-3.5 h-3.5 text-[var(--color-acento)] shrink-0" aria-hidden="true" />
-                  <span>{t('footer.donatePaypal')}</span>
-                </a>
-              )}
-              {donacion.binance && (
+        {/* Donaciones con Binance Pay (QR + botón) */}
+        {donacion.activas && donacion.binance && (
+          <section
+            aria-labelledby="dinky-donaciones-binance-titulo"
+            className="border-t border-white/10 pt-5"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 rounded-[4px] border border-white/12 bg-[var(--color-superficie-oscura)]/80 p-4">
+              {qrDataUrl && (
                 <a
                   href={donacion.binance}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[36px] px-3 py-2 sm:py-1.5 rounded-[4px] border border-[var(--color-borde)]/60 bg-[var(--color-fondo-elevado)] hover:border-[var(--color-acento)]/80 hover:bg-[var(--color-superficie-borde)] text-[var(--color-papel-claro)] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors text-center"
+                  className="mx-auto sm:mx-0 shrink-0 rounded-[4px] bg-white p-1.5 border border-[var(--color-acento)]/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento)]"
                 >
-                  <Coins className="w-3.5 h-3.5 text-[var(--color-acento)] shrink-0" aria-hidden="true" />
-                  <span>{t('footer.donateBinance')}</span>
+                  <img
+                    src={qrDataUrl}
+                    alt={t('footer.donateBinanceQrAlt')}
+                    width={112}
+                    height={112}
+                    className="block w-28 h-28 sm:w-24 sm:h-24 object-contain"
+                  />
                 </a>
               )}
+
+              <div className="flex-1 min-w-0 text-center sm:text-left space-y-2">
+                <h3
+                  id="dinky-donaciones-binance-titulo"
+                  className="font-heading text-xs sm:text-sm font-semibold uppercase tracking-[0.12em] text-[var(--color-texto-claro)] inline-flex items-center justify-center sm:justify-start gap-1.5"
+                >
+                  <Coins
+                    className="w-4 h-4 text-[var(--color-acento)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{t('footer.donationsTitle')}</span>
+                </h3>
+                <p className="text-xs text-[var(--color-texto-claro-suave)] leading-relaxed break-words max-w-xl mx-auto sm:mx-0">
+                  {notaDonacion}
+                </p>
+                <div className="pt-1 flex justify-center sm:justify-start">
+                  <a
+                    href={donacion.binance}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[44px] min-w-[44px] px-4 py-2.5 rounded-[4px] border border-[var(--color-acento)] bg-[var(--color-fondo-elevado)] hover:bg-[var(--color-superficie-borde)] text-[var(--color-texto-claro)] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-acento)]"
+                  >
+                    <Coins
+                      className="w-4 h-4 text-[var(--color-acento)] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{t('footer.donateBinance')}</span>
+                    <ExternalLink
+                      className="w-3.5 h-3.5 opacity-80 shrink-0"
+                      aria-hidden="true"
+                    />
+                  </a>
+                </div>
+              </div>
             </div>
-          </div>
+          </section>
         )}
       </div>
 

@@ -31,6 +31,7 @@ import {
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { AgendaView } from '../components/AgendaView';
 import { ArtistasView } from '../components/ArtistasView';
+import { AsistenteVoz } from '../components/AsistenteVoz';
 import { AuthGate, resolverPerfilPanel } from '../components/AuthGate';
 import {
   debeMostrarAvisoBackupSemanal,
@@ -2297,6 +2298,18 @@ export function PanelTatuador({
           onResultadoGcalRef.current = null;
           navegar('integraciones');
         }}
+      />
+
+      <AsistenteVoz
+        artistaNombre={
+          perfilEstudio.nombreTatuador ||
+          perfilActual.nombre ||
+          userEmail.split('@')[0]
+        }
+        clientes={clientes}
+        sesiones={sesiones}
+        onNavegar={(destino) => navegar(destino)}
+        onAbrirSesion={(sesionId) => abrirDetalleSesion(sesionId)}
       />
     </div>
   );

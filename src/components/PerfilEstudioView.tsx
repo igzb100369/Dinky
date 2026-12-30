@@ -23,6 +23,7 @@ import { BinderClip, DinkyMotionButton } from './DinkyMotifs';
 import { InvitacionQrCard } from './InvitacionQrCard';
 import { RelojVisualCompacto } from './RelojVisualCompacto';
 import { SeguridadEstudioCard } from './SeguridadEstudioCard';
+import { DonacionesAntiBotPanel } from './DonacionesAntiBotPanel';
 import { TelefonoInput } from './TelefonoInput';
 import { LanguageSelector, RegionalLocaleSelector } from './LanguageSelector';
 import { useTranslation } from '../i18n';
@@ -93,13 +94,8 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
       return;
     }
 
-    const paypalTrim = (form.paypalUrl ?? '').trim();
-    if (paypalTrim && !/^https?:\/\/[^\s]+$/i.test(paypalTrim)) {
-      setError('El enlace de PayPal debe comenzar por https:// (o déjalo vacío).');
-      return;
-    }
     const binanceTrim = (form.binanceUrl ?? '').trim();
-    if (binanceTrim && !/^https?:\/\/[^\s]+$/i.test(binanceTrim)) {
+    if (binanceTrim && !/^https:\/\/[^\s]+$/i.test(binanceTrim)) {
       setError('El enlace de Binance Pay debe comenzar por https:// (o déjalo vacío).');
       return;
     }
@@ -115,7 +111,6 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
         telefono: telCheck.valor,
         whatsapp: waCheck.valor,
         donacionesActivas: form.donacionesActivas !== false,
-        paypalUrl: paypalTrim,
         binanceUrl: binanceTrim,
         donacionesNota: (form.donacionesNota ?? '').trim(),
       });
@@ -322,7 +317,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                     Apoyo voluntario (Donaciones)
                   </h3>
                   <p className="text-[11px] text-[var(--color-texto-oscuro-suave)] mt-0.5">
-                    Configura tus enlaces de PayPal y Binance. Se muestran automáticamente en el portal del cliente y en el pie de página.
+                    Configura tu enlace de Binance Pay. El portal público genera automáticamente el código QR y el botón de donación en el pie de página.
                   </p>
                 </div>
                 <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--color-texto-oscuro)] cursor-pointer shrink-0 select-none">
@@ -338,33 +333,14 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                 </label>
               </div>
 
-              {!(form.paypalUrl ?? '').trim() && !(form.binanceUrl ?? '').trim() && (
+              {!(form.binanceUrl ?? '').trim() && (
                 <p className="text-[11px] text-[var(--color-texto-oscuro-suave)] bg-[var(--color-papel-crema)] border border-[var(--color-texto-oscuro)]/10 rounded-[4px] px-3 py-2">
-                  Los botones de donación permanecen ocultos en el pie de página hasta que configures al menos un enlace real de PayPal o Binance aquí.
+                  La sección de donaciones permanece oculta en el pie de página hasta que configures tu enlace de Binance Pay aquí.
                 </p>
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label
-                    htmlFor="perfil-paypal-url"
-                    className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
-                  >
-                    Enlace de PayPal.me
-                  </label>
-                  <input
-                    id="perfil-paypal-url"
-                    type="url"
-                    value={form.paypalUrl ?? ''}
-                    onChange={(e) =>
-                      setForm({ ...form, paypalUrl: e.target.value })
-                    }
-                    placeholder="https://paypal.me/tu_usuario"
-                    className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
-                  />
-                </div>
-
-                <div>
+                <div className="md:col-span-2">
                   <label
                     htmlFor="perfil-binance-url"
                     className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
@@ -378,7 +354,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                     onChange={(e) =>
                       setForm({ ...form, binanceUrl: e.target.value })
                     }
-                    placeholder="https://pay.binance.com/..."
+                    placeholder="https://app.binance.com/uni-qr/..."
                     className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -388,7 +364,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                     htmlFor="perfil-donaciones-nota"
                     className="block text-xs font-medium text-[var(--color-texto-oscuro)] mb-1"
                   >
-                    Mensaje de agradecimiento
+                    Texto explicativo
                   </label>
                   <input
                     id="perfil-donaciones-nota"
@@ -398,7 +374,7 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
                     onChange={(e) =>
                       setForm({ ...form, donacionesNota: e.target.value })
                     }
-                    placeholder="Aporte voluntario de agradecimiento; no otorga funciones ni beneficios dentro de la app."
+                    placeholder="Escanea el código QR con tu app de Binance, o haz clic en el botón para donar. El monto es flexible."
                     className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -406,15 +382,11 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
 
               {form.donacionesActivas !== false && (
                 <div className="p-3 dinky-paper-inset rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--color-texto-oscuro-suave)]">
-                  <span>Vista previa rápida de botones:</span>
+                  <span>Vista previa rápida del botón:</span>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2.5 py-1 rounded-[4px] border border-[var(--color-texto-oscuro)]/25 bg-white text-[var(--color-texto-oscuro)] font-medium inline-flex items-center gap-1.5">
-                      <Heart className="w-3 h-3 text-[var(--color-acento-secundario)]" aria-hidden="true" />
-                      Apóyanos con una donación
-                    </span>
                     <span className="px-2.5 py-1 rounded-[4px] border border-[var(--color-tinta-acento-claro)]/45 bg-[var(--color-papel-claro)] text-[var(--color-texto-oscuro)] font-medium inline-flex items-center gap-1.5">
                       <Coins className="w-3 h-3 text-[var(--color-tinta-acento-claro)]" aria-hidden="true" />
-                      Donar con Binance
+                      Donar con Binance Pay
                     </span>
                   </div>
                 </div>
@@ -477,6 +449,9 @@ export const PerfilEstudioView: React.FC<PerfilEstudioViewProps> = ({
 
       {/* Panel de seguridad y verificación en 2 pasos (solo Dueño) */}
       <SeguridadEstudioCard />
+
+      {/* Confirmación manual de donaciones anti-bot (solo Dueño) */}
+      <DonacionesAntiBotPanel />
 
       {/* Enlace y QR de invitación en modo invitado */}
       <section className="dinky-paper-sheet p-6 space-y-3">

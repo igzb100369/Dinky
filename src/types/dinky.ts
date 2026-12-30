@@ -1,4 +1,4 @@
-import { BRAND_CONFIG } from '../config/marca';
+import { BRAND_CONFIG } from '../config/marca.ts';
 
 export interface Cliente {
   ID_cliente: string;
@@ -457,7 +457,6 @@ export interface PerfilEstudio {
   direccion: string;
   horarios: string;
   donacionesActivas?: boolean;
-  paypalUrl?: string;
   binanceUrl?: string;
   donacionesNota?: string;
   actualizadoEn?: string;
@@ -743,10 +742,9 @@ export const PERFIL_ESTUDIO_INICIAL: PerfilEstudio = {
   direccion: '',
   horarios: '',
   donacionesActivas: true,
-  paypalUrl: '',
-  binanceUrl: '',
+  binanceUrl: 'https://app.binance.com/uni-qr/SLEpwzHd',
   donacionesNota:
-    'Aporte voluntario de agradecimiento; no otorga funciones ni beneficios dentro de la app.',
+    'Escanea el código QR con tu app de Binance, o haz clic en el botón para donar. El monto es flexible.',
   actualizadoEn: '',
 };
 

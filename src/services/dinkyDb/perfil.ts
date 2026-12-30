@@ -508,14 +508,10 @@ function sanitizarPerfilEstudio(raw: Partial<PerfilEstudio>): PerfilEstudio {
     direccion: recortar(raw.direccion, 260),
     horarios: recortar(raw.horarios, 220),
     donacionesActivas: raw.donacionesActivas !== false,
-    paypalUrl: sanitizarUrlHttpOpcional(
-      typeof raw.paypalUrl === 'string' ? raw.paypalUrl : undefined,
-      300,
-    ),
-    binanceUrl: sanitizarUrlHttpOpcional(
-      typeof raw.binanceUrl === 'string' ? raw.binanceUrl : undefined,
-      300,
-    ),
+    binanceUrl:
+      typeof raw.binanceUrl === 'string'
+        ? sanitizarUrlHttpOpcional(raw.binanceUrl, 300)
+        : PERFIL_ESTUDIO_INICIAL.binanceUrl,
     donacionesNota:
       recortar(raw.donacionesNota, 260) || PERFIL_ESTUDIO_INICIAL.donacionesNota,
     actualizadoEn: recortar(raw.actualizadoEn, 64) || new Date().toISOString(),

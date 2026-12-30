@@ -34,6 +34,13 @@ import {
 } from '../utils/tasaBcv';
 import type { PerfilEstudio } from '../types/dinky';
 import { useTranslation } from '../i18n';
+import {
+  contieneHtmlOPeligro,
+  esCorreoValido,
+  esTelefonoValidoOpcional,
+  sanitizarTextoPlano,
+} from '../utils/sanitizacion';
+import { obtenerTokenCaptcha } from '../utils/botProtection';
 import { BinderClip, DinkyMotionButton } from './DinkyMotifs';
 
 interface ConsultaServiciosViewProps {
@@ -65,11 +72,13 @@ export const ConsultaServiciosView: React.FC<ConsultaServiciosViewProps> = ({
   const [correo, setCorreo] = useState('');
   const [telefono, setTelefono] = useState('');
   const [interes, setInteres] = useState('');
+  const [websiteHp, setWebsiteHp] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [erroresCampo, setErroresCampo] = useState<{
     nombre?: string;
     correo?: string;
+    telefono?: string;
     interes?: string;
   }>({});
   const [enviado, setEnviado] = useState(false);
@@ -256,20 +265,37 @@ export const ConsultaServiciosView: React.FC<ConsultaServiciosViewProps> = ({
     e.preventDefault();
     setError(null);
 
-    const nombreLimpio = nombre.trim();
-    const correoLimpio = correo.trim().toLowerCase();
-    const telefonoLimpio = telefono.trim();
-    const interesLimpio = interes.trim();
+    if (websiteHp.trim()) {
+      setError('Solicitud rechazada por validación de seguridad.');
+      return;
+    }
 
-    const nuevosErrores: { nombre?: string; correo?: string; interes?: string } = {};
+    const nombreLimpio = sanitizarTextoPlano(nombre, 160);
+    const correoLimpio = sanitizarTextoPlano(correo, 180).toLowerCase();
+    const telefonoLimpio = sanitizarTextoPlano(telefono, 40);
+    const interesLimpio = sanitizarTextoPlano(interes, 1500);
+
+    const nuevosErrores: {
+      nombre?: string;
+      correo?: string;
+      telefono?: string;
+      interes?: string;
+    } = {};
     if (!nombreLimpio) {
       nuevosErrores.nombre = t('servicios.errNameRequired');
+    } else if (contieneHtmlOPeligro(nombreLimpio)) {
+      nuevosErrores.nombre = 'El nombre no puede contener código HTML ni scripts.';
     }
-    if (!correoLimpio || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLimpio)) {
+    if (!esCorreoValido(correoLimpio)) {
       nuevosErrores.correo = t('servicios.errEmailInvalid');
+    }
+    if (!esTelefonoValidoOpcional(telefonoLimpio)) {
+      nuevosErrores.telefono = 'Ingresa un número de teléfono válido.';
     }
     if (!interesLimpio) {
       nuevosErrores.interes = t('servicios.errMessageRequired');
+    } else if (contieneHtmlOPeligro(interesLimpio)) {
+      nuevosErrores.interes = 'El mensaje no puede contener código HTML ni scripts.';
     }
     if (Object.keys(nuevosErrores).length > 0) {
       setErroresCampo(nuevosErrores);
@@ -280,6 +306,7 @@ export const ConsultaServiciosView: React.FC<ConsultaServiciosViewProps> = ({
 
     setEnviando(true);
     try {
+      const captchaToken = await obtenerTokenCaptcha('consulta_servicio');
       const response = await fetch('/api/consultas-servicios', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -288,6 +315,8 @@ export const ConsultaServiciosView: React.FC<ConsultaServiciosViewProps> = ({
           correo: correoLimpio,
           telefono: telefonoLimpio,
           interes: interesLimpio,
+          website: websiteHp,
+          ...(captchaToken ? { captchaToken } : {}),
           ...(servicioInteres
             ? {
                 servicioInteresId: servicioInteres.id,
@@ -309,6 +338,7 @@ export const ConsultaServiciosView: React.FC<ConsultaServiciosViewProps> = ({
       setCorreo('');
       setTelefono('');
       setInteres('');
+      setWebsiteHp('');
       setServicioInteres(null);
     } catch (err) {
       setError(
@@ -814,12 +844,45 @@ export const ConsultaServiciosView: React.FC<ConsultaServiciosViewProps> = ({
                   <input
                     id="consulta-servicio-telefono"
                     type="tel"
+                    maxLength={40}
+                    aria-invalid={Boolean(erroresCampo.telefono)}
+                    aria-describedby={
+                      erroresCampo.telefono ? 'error-consulta-telefono' : undefined
+                    }
                     value={telefono}
-                    onChange={(e) => setTelefono(e.target.value)}
+                    onChange={(e) => {
+                      setTelefono(e.target.value);
+                      if (erroresCampo.telefono) {
+                        setErroresCampo((prev) => ({ ...prev, telefono: undefined }));
+                      }
+                    }}
                     placeholder="+58 412 000 0000"
                     className="dinky-input-paper w-full px-3.5 py-2.5 text-sm"
                   />
+                  {erroresCampo.telefono && (
+                    <p
+                      id="error-consulta-telefono"
+                      role="alert"
+                      className="mt-1 text-xs text-[var(--color-error)]"
+                    >
+                      {erroresCampo.telefono}
+                    </p>
+                  )}
                 </div>
+              </div>
+
+              {/* Campo honeypot anti-bots (oculto a usuarios reales) */}
+              <div className="sr-only" aria-hidden="true">
+                <label htmlFor="consulta-servicio-website">Sitio web</label>
+                <input
+                  id="consulta-servicio-website"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={websiteHp}
+                  onChange={(e) => setWebsiteHp(e.target.value)}
+                />
               </div>
 
               <div>

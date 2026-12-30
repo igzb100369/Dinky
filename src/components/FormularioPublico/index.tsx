@@ -130,6 +130,7 @@ import {
   normalizarTelefono,
 } from '../../utils/telefono';
 import { BinderClip, DinkyMotionButton } from '../DinkyMotifs';
+import { DonacionAntiBotModal } from '../DonacionAntiBotModal';
 import { TelefonoInput } from '../TelefonoInput';
 import { MiCitaView } from '../MiCitaView';
 import { EscenaRitualId, RitualEscenaLayer } from '../RitualEscenaLayer';
@@ -232,6 +233,9 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = (prop
     confirmarSalirRitual,
     modalSalirRitualAbierto,
     setModalSalirRitualAbierto,
+    donacionAntiBot,
+    setDonacionAntiBot,
+    reintentarEnvioConPaseDonacion,
   } = ctx;
 
   return (
@@ -346,6 +350,12 @@ export const FormularioPublicoView: React.FC<FormularioPublicoViewProps> = (prop
         )}
 
       </main>
+
+      <DonacionAntiBotModal
+        solicitud={donacionAntiBot}
+        onCerrar={() => setDonacionAntiBot(null)}
+        onConfirmado={(token) => reintentarEnvioConPaseDonacion(token)}
+      />
     </div>
   );
 };
